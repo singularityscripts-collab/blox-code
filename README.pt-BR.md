@@ -1,0 +1,144 @@
+<p align="center"><img src="docs/icon.png" width="96" alt="Bit, o mascote do Blox Code"></p>
+
+<h1 align="center">Blox Code</h1>
+
+<p align="center">
+  Um launcher de Roblox de código aberto para <b>Windows</b> e <b>Linux</b>.<br>
+  Presets gráficos, Fast Flags, mods e otimização com um clique, com um mascote que anda na barra de progresso.
+</p>
+
+<p align="center">
+  <a href="https://github.com/singularityscripts-collab/blox-code/releases/latest"><img src="https://img.shields.io/github/v/release/singularityscripts-collab/blox-code?label=vers%C3%A3o&color=4ADE9A" alt="Versão mais recente"></a>
+  <a href="https://github.com/singularityscripts-collab/blox-code/actions/workflows/build.yml"><img src="https://github.com/singularityscripts-collab/blox-code/actions/workflows/build.yml/badge.svg?branch=main" alt="Estado da compilação"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/singularityscripts-collab/blox-code" alt="Licença MIT"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Português</b></p>
+
+<p align="center"><img src="docs/images/launch.gif" width="560" alt="A janela de abertura: o Bit anda na barra de progresso enquanto o Roblox baixa"></p>
+
+## Baixar
+
+| Sistema | Arquivo | Como o Roblox roda |
+| --- | --- | --- |
+| **Windows** 10/11 | [**BloxCode.exe**](https://github.com/singularityscripts-collab/blox-code/releases/latest/download/BloxCode.exe) | O Blox Code baixa e abre o Roblox para Windows |
+| **Linux** (Arch, CachyOS, Manjaro, Ubuntu, Mint, Debian…) | [**BloxCode-x86_64.AppImage**](https://github.com/singularityscripts-collab/blox-code/releases/latest/download/BloxCode-x86_64.AppImage) | Pelo [Sober](https://sober.vinegarhq.org/), que o Blox Code instala para você |
+
+Não precisa de admin. O que mudou em cada versão está no [log de atualizações](CHANGELOG.md).
+
+> **Apareceu "O Windows protegeu o computador"?** O `BloxCode.exe` ainda não tem assinatura de código, então o
+> SmartScreen não o conhece. Clique em **Mais informações → Executar mesmo assim**. Veja a
+> [política de assinatura](#política-de-assinatura).
+
+## O que ele faz
+
+O app está em inglês por enquanto.
+
+### Otimiza para o seu PC (Windows)
+
+Um clique sugere o que ajuda no seu hardware, mostra cada mudança antes de aplicar e desfaz tudo com outro
+clique. Também aponta o que segura o PC, como memória cheia ou driver de vídeo antigo. Sem admin e sem
+prometer FPS.
+
+<p align="center"><img src="docs/images/optimize.png" width="760" alt="A página Optimize com a lista de mudanças, cada uma com uma caixa de marcar"></p>
+
+### Presets gráficos e Fast Flags
+
+Auto, Lowest, Low, Medium e High, feitos só com flags da
+[allowlist do Roblox](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569).
+O editor adiciona, importa, exporta, busca e confere flags, e avisa quais o Roblox ignora. Dá para salvar
+conjuntos como perfis.
+
+<p align="center"><img src="docs/images/flags.png" width="760" alt="A página Fast Flags com os presets gráficos e uma sugestão para a placa de vídeo"></p>
+
+### Mods sem fuçar pasta
+
+Cursores antigos, sons antigos do personagem e estilos de emoji com um clique, ou o seu próprio cursor, sons e
+fonte. **Reset** traz os originais de volta.
+
+<p align="center"><img src="docs/images/mods.png" width="760" alt="A página Mods com presets de cursor, som e emoji"></p>
+
+### E também
+
+| | Windows | Linux |
+| --- | :---: | :---: |
+| Abre os links `roblox://` do navegador | ✓ | ✓ |
+| Se atualiza sozinho por um feed assinado | ✓ | ✓ |
+| Jogos recentes e tempo jogado | ✓ | jogos recentes |
+| Mostra onde fica o servidor quando você entra | ✓ | ✓ |
+| Status no Discord (Rich Presence) | ✓ | pelo Sober |
+| Escolher servidor, várias janelas, versão fixa do Roblox | ✓ | |
+| Roblox Studio | ✓ | |
+| Opções do próprio Sober, explicadas | | ✓ |
+| Temas escuro e claro | ✓ | ✓ |
+
+## Instalar
+
+**Windows:** abra o `BloxCode.exe` e clique em **Install**. Ele vai para `%LocalAppData%\BloxCode`, ganha atalhos
+e uma entrada em Aplicativos, e passa a abrir os links do Roblox. Para remover, use Configurações →
+Aplicativos. Sem instalar também funciona, como cópia portátil, que não se atualiza sozinha.
+
+**Linux:** deixe o AppImage executável e abra:
+
+```bash
+chmod +x BloxCode-x86_64.AppImage && ./BloxCode-x86_64.AppImage
+```
+
+Depois clique em **Install**, e em **Install Sober** se ainda não tiver. Se o AppImage não abrir, falta o FUSE:
+`sudo pacman -S --needed fuse3` (Arch) ou `sudo apt install fuse3` (Debian/Ubuntu), ou rode com
+`--appimage-extract-and-run`. O Sober precisa do Flatpak.
+
+## Perguntas
+
+**O Roblox permite?** O Blox Code é um projeto de fã, sem afiliação com o Roblox. Os presets só usam Fast
+Flags da allowlist do próprio Roblox. Trocar arquivos do Roblox (mods), abrir várias janelas e fixar uma versão antiga vão contra o
+[aviso do Roblox sobre launchers de terceiros](https://devforum.roblox.com/t/5027773); tudo isso vem desligado, e usar é
+escolha sua.
+
+**Ele coleta alguma coisa?** Não tem conta, anúncio, análise de uso nem telemetria. Veja [Privacy](README.md#privacy)
+(em inglês).
+
+**Deu problema?** [Abra uma issue](https://github.com/singularityscripts-collab/blox-code/issues/new/choose), em português
+ou inglês.
+
+## Compilar e contribuir
+
+Precisa do SDK do .NET 10.
+
+```bash
+dotnet run --project windows
+```
+
+```bash
+dotnet publish windows/BloxCode.csproj -c Release -o dist
+```
+
+O AppImage é gerado no Linux com `bash linux/packaging/build-appimage.sh`. Comece pelo
+[CONTRIBUTING.md](CONTRIBUTING.md). Como o projeto é organizado e como sai uma versão está em
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+Se gostou do Blox Code, uma estrela ajuda outras pessoas a encontrarem.
+
+## Política de assinatura
+
+O `BloxCode.exe` ainda não tem certificado de assinatura de código, por isso o aviso do SmartScreen na primeira vez.
+
+- **As atualizações são assinadas mesmo assim.** O app só aceita um `latest.json` assinado com a chave do Blox Code
+  (ECDSA P-256) e confere o SHA-256 de cada arquivo antes de instalar.
+- **De onde vêm os arquivos:** só dos releases
+  [deste repositório](https://github.com/singularityscripts-collab/blox-code/releases), compilados pelo
+  [GitHub Actions](.github/workflows/build.yml) a partir deste código.
+- **Mantenedor, revisor e quem aprova cada release:** [singularityscripts-collab](https://github.com/singularityscripts-collab)
+- **Mudanças no sistema:** o instalador avisa o que vai fazer antes de fazer (a pasta em `%LocalAppData%\BloxCode`,
+  atalhos no menu Iniciar e na área de trabalho, links `roblox://` e uma entrada em Aplicativos). Para desinstalar,
+  use Configurações → Aplicativos ou a página Settings do app.
+
+## Créditos
+
+Projeto de fã, sob a licença [MIT](LICENSE), sem afiliação com Roblox Corporation, Anthropic, a equipe do Bloxstrap, o
+MultiBloxy (Zgoly) ou a VinegarHQ (Sober). O fluxo de atualização e abertura foi estudado no Bloxstrap 2.11.4 e o jeito de
+abrir várias janelas no MultiBloxy; os dois foram reescritos do zero (veja
+[docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md)). Os arquivos dos presets de mods vêm do
+[Bloxstrap](https://github.com/bloxstraplabs/bloxstrap) (MIT, licença em [shared/ModPresets](shared/ModPresets)). As fontes
+[Inter](https://github.com/rsms/inter) e [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) usam a SIL Open Font
+License 1.1 (licenças em [shared/Fonts](shared/Fonts)).

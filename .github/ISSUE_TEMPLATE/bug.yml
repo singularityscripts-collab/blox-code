@@ -1,0 +1,40 @@
+name: Bug report / Relatar um problema
+description: Something doesn't work as it should. Algo não funciona como deveria.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: What you did, what happened, and what you expected. O que você fez, o que aconteceu e o que esperava.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Blox Code version / Versão do Blox Code
+      description: It's in the bottom right corner of the window. Fica no canto inferior direito da janela.
+      placeholder: "1.14.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System / Sistema
+      options:
+        - Windows 11
+        - Windows 10
+        - Arch, CachyOS, EndeavourOS, Manjaro
+        - Ubuntu, Mint, Pop!_OS, Zorin
+        - Debian
+        - Other / Outro
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        Windows: About → Open logs. Linux: Settings. Look at it before pasting: it can include folder names from your
+        computer. Dê uma olhada antes de colar: pode ter nomes de pastas do seu computador.
+      render: text

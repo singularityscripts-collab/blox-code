@@ -1,0 +1,21 @@
+name: Idea / Ideia
+description: Something you'd like Blox Code to do. Algo que você queria que o Blox Code fizesse.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like? / O que você queria?
+      description: Say what it would help you do. Conte no que isso ajudaria.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where? / Onde?
+      options:
+        - Windows and Linux / Windows e Linux
+        - Windows
+        - Linux
+    validations:
+      required: true
