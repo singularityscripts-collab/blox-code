@@ -18,6 +18,8 @@
     <CornerRadius x:Key="Radius.Pill">4</CornerRadius>
     <!-- The side margin of a page's content -->
     <Thickness x:Key="Page.Margin">32,0</Thickness>
+    <!-- Around a page's PagePanel: what is left under its last section -->
+    <Thickness x:Key="Page.End">0,0,0,32</Thickness>
 
     <Style x:Key="Window.Claude" TargetType="Window" BasedOn="{StaticResource Base.Window}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />

@@ -35,7 +35,7 @@
     </UserControl.Resources>
 
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Look" Description="Style, colours, motion and language." />
 
             <ui:Section Title="Style">
@@ -131,6 +131,6 @@
                     </ui:SettingRow>
                 </ui:RowsPanel>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

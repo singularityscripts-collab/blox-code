@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using BloxCode.Core;
 
@@ -68,7 +69,19 @@ public abstract class Block : ContentControl
 /// <summary>A page's title, its one-line introduction (Description) and what acts on the whole page.</summary>
 public sealed class PageBand : Block
 {
+    private static readonly DependencyPropertyKey ScrollsKey = DependencyProperty.RegisterReadOnly(nameof(Scrolls), typeof(bool), typeof(PageBand), new PropertyMetadata(false));
+    public static readonly DependencyProperty ScrollsProperty = ScrollsKey.DependencyProperty;
+
+    /// <summary>It goes up and down with the page's sections. False on a page whose list scrolls instead.</summary>
+    public bool Scrolls => (bool)GetValue(ScrollsProperty);
+
     public PageBand() => Loaded += (_, _) => (Window.GetWindow(this) as MainWindow)?.Shell.ShowBand(this);
+
+    protected override void OnVisualParentChanged(DependencyObject oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        SetValue(ScrollsKey, VisualTreeHelper.GetParent(this) is StackPanel);
+    }
 }
 
 /// <summary>A titled group of a page. The style draws it by its place: in the level each one is a layer of ground deeper.</summary>
@@ -92,6 +105,22 @@ public sealed class Section : Block
         if (Parent is Panel panel)
             foreach (var section in panel.Children.OfType<Section>().Where(s => s.Visibility == Visibility.Visible))
                 section.SetValue(IndexKey, index++);
+    }
+}
+
+/// <summary>What a page's pieces go in, one under the other. The last section takes what is left of the window, so its ground goes down to the bottom.</summary>
+public sealed class PagePanel : StackPanel
+{
+    protected override Size ArrangeOverride(Size size)
+    {
+        var used = base.ArrangeOverride(size);
+        double left = size.Height - DesiredSize.Height + Margin.Top + Margin.Bottom;
+        if (left > 0 && InternalChildren.OfType<UIElement>().LastOrDefault(c => c.Visibility == Visibility.Visible) is Section last)
+        {
+            double top = LayoutInformation.GetLayoutSlot(last).Y;
+            last.Arrange(new Rect(0, top, size.Width, last.DesiredSize.Height + left));
+        }
+        return used;
     }
 }
 
