@@ -2,206 +2,156 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Settings" Style="{StaticResource Text.H1}" />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,0,0,20" Text="How Blox Code updates and launches Roblox." />
+    <ScrollViewer Style="{StaticResource Page.Scroll}">
+        <StackPanel Margin="0,0,0,32">
+            <ui:PageBand Title="Settings" Description="How Roblox opens and what happens while you play." />
 
-            <TextBlock Text="launching" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <TextBox x:Name="ChannelBox" AutomationProperties.Name="Roblox channel" DockPanel.Dock="Right" Width="180" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
-                                 Tag="production" TextChanged="OnChannelChanged" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Roblox channel" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Stay on production unless you know you need another one. Unknown channels fall back to production." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="PinButton" Style="{StaticResource Button.Ghost}" Content="Pin current" Margin="0,0,6,0" Click="OnPinCurrent" />
-                            <TextBox x:Name="PinBox" AutomationProperties.Name="Roblox version" Width="200" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
-                                     Tag="latest" TextChanged="OnPinChanged" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Roblox version" />
-                            <TextBlock x:Name="PinText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Cleanup" AutomationProperties.Name="Clean up old versions" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Clean up old versions" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Delete previous Roblox versions and stale downloads after an update." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="PrefetchToggle" AutomationProperties.Name="Download Roblox updates while you play" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Download Roblox updates while you play" />
-                            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="A new Roblox version is fetched in the background after a couple of minutes in a game, so the next launch only has to unpack it." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Confirm" AutomationProperties.Name="Ask before launching" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Ask before launching" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Confirm when a website or shortcut asks Blox Code to start Roblox." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Launching">
+                <ui:RowsPanel>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Roblox channel" Description="Leave it on production unless you know you need another one."
+                                   ToolTip="Stay on production unless you know you need another one. Unknown channels fall back to production.">
+                        <ui:SettingRow.Actions>
+                            <TextBox x:Name="ChannelBox" AutomationProperties.Name="Roblox channel" Width="220" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
+                                     Tag="production" TextChanged="OnChannelChanged" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="PinRow" ui:RowsPanel.Wide="True" Title="Roblox version"
+                                   ToolTip="Stay on one version (version-…) instead of updating. Roblox may refuse old versions after a while.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="PinButton" Style="{StaticResource Button.Ghost}" Content="Pin current" Click="OnPinCurrent" />
+                                <TextBox x:Name="PinBox" AutomationProperties.Name="Roblox version" Width="220" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
+                                         Tag="latest" TextChanged="OnPinChanged" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                        <TextBlock x:Name="PinError" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}" Visibility="Collapsed"
+                                   Text="That isn't a version name: it looks like version-0123456789abcdef. Until it is, Roblox stays up to date." />
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Clean up old versions" Description="Deletes old Roblox versions and leftover downloads after an update.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Cleanup" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Download updates while you play" Description="So Roblox opens faster the next time."
+                                   ToolTip="A new Roblox version is fetched in the background after a couple of minutes in a game, so the next launch only has to unpack it.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="PrefetchToggle" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Ask before launching" Description="When a website or shortcut wants to open Roblox.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Confirm" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <TextBlock Text="while you play" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Discord" AutomationProperties.Name="Show the game on Discord" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Show the game on Discord" />
-                            <TextBlock x:Name="DiscordText" Style="{StaticResource Text.Muted}" Text="Your Discord status shows the game you're in, who made it and for how long." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="DiscordJoin" AutomationProperties.Name="Let friends join from Discord" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Let friends join from Discord" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Adds a &quot;Join server&quot; button to that status. Never shown for private servers." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Location" AutomationProperties.Name="Show where the server is" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Show where the server is" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="A small notice in the corner after you join, e.g. &quot;São Paulo, BR&quot;. The server's address is looked up on ipinfo.io." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Remember" AutomationProperties.Name="Remember the games I play" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <Button x:Name="ClearHistoryButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Clear" Margin="0,0,10,0" Click="OnClearHistory" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Remember the games I play" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Recent games and play time on Home. Kept only on this PC; clear it any time." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Multi" AutomationProperties.Name="Run several Roblox windows at once" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <Button x:Name="CloseAllButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Close all" Margin="0,0,10,0" Click="OnCloseAll" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Run several Roblox windows at once" />
-                            <TextBlock x:Name="MultiText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
+            <ui:Section Title="While you play">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="DiscordRow" Title="Show the game on Discord" Description="Your status shows the game, who made it and for how long.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Discord" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Let friends join from Discord" Description="A &quot;Join server&quot; button in your status. Never for private servers.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="DiscordJoin" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Show where the server is" Description="A notice when you join, like &quot;São Paulo, BR&quot;. Looked up on ipinfo.io."
+                                   ToolTip="A small notice in the corner after you join, e.g. &quot;São Paulo, BR&quot;. The server's address is looked up on ipinfo.io.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Location" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Remember the games I play" Description="Recent games and play time. They stay only on this PC.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Remember" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                        <Button x:Name="ClearHistoryButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left" Margin="-16,-8,0,-8" Content="Clear" Click="OnClearHistory" />
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="MultiRow" Title="Several Roblox windows at once">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Multi" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                        <Button x:Name="CloseAllButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left" Margin="-16,-8,0,-8" Content="Close all" Click="OnCloseAll" />
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Remind me to take a break" Description="A notice after that long without stopping."
+                                   ToolTip="A small notice after that long without stopping. Ten minutes away from games starts the count over.">
+                        <ui:SettingRow.Actions>
                             <ui:Flow x:Name="BreakSegments" />
-                        </Border>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Remind me to take a break" />
-                            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="A small notice after that long without stopping. Ten minutes away from games starts the count over." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Add a program…" Click="OnAddIntegration" VerticalAlignment="Top" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Open with Roblox" />
-                            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap"
-                                       Text="OBS, a FPS counter… They open with Roblox; switched on, they close again when the last Roblox window does." />
-                            <StackPanel x:Name="IntegrationList" Margin="0,6,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Open with Roblox" Description="OBS, an FPS counter… The switch closes the program together with Roblox."
+                                   ToolTip="OBS, a FPS counter… They open with Roblox; switched on, they close again when the last Roblox window does.">
+                        <ui:SettingRow.Actions>
+                            <Button Style="{StaticResource Button.Secondary}" Content="Add a program…" Click="OnAddIntegration" />
+                        </ui:SettingRow.Actions>
+                        <StackPanel x:Name="IntegrationList" />
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <TextBlock Text="maintenance" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="RegisterButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Open links with Blox Code" Click="OnRegister" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Default Roblox launcher" />
-                            <TextBlock x:Name="HandlerText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <StackPanel x:Name="ImportButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Bring settings from another launcher" />
-                            <TextBlock x:Name="ImportText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="BackupButton" Style="{StaticResource Button.Secondary}" Content="Save a backup" Click="OnBackup" />
-                            <Button x:Name="RestoreButton" Style="{StaticResource Button.Secondary}" Content="Restore" Margin="6,0,0,0" Click="OnRestore" />
-                        </StackPanel>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Back up your setup" />
-                            <TextBlock x:Name="BackupText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="Settings, Fast Flags, profiles, pinned games and mods in one file, for another PC or a clean Windows." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="CleanButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Clean up" Click="OnCleanUp" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Free up space" />
-                            <TextBlock x:Name="CleanText" Style="{StaticResource Text.Muted}" Text="Measuring…" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Reinstall next launch" Click="OnForceReinstall" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Repair Roblox" />
-                            <TextBlock x:Name="ReinstallText" Style="{StaticResource Text.Muted}" Text="Re-download and re-extract every package (cached files are re-verified)." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Maintenance">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="HandlerRow" ui:RowsPanel.Wide="True" Title="Default Roblox launcher">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="RegisterButton" Style="{StaticResource Button.Secondary}" Content="Open links with Blox Code" Click="OnRegister" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="ImportRow" ui:RowsPanel.Wide="True" Title="Bring settings from another launcher">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow x:Name="ImportButtons" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="BackupRow" ui:RowsPanel.Wide="True" Title="Back up your setup" Description="Settings, flags, profiles, pinned games and mods in one file."
+                                   ToolTip="Settings, Fast Flags, profiles, pinned games and mods in one file, for another PC or a clean Windows.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="BackupButton" Style="{StaticResource Button.Secondary}" Content="Save a backup" Click="OnBackup" />
+                                <Button x:Name="RestoreButton" Style="{StaticResource Button.Secondary}" Content="Restore" Click="OnRestore" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="CleanRow" ui:RowsPanel.Wide="True" Title="Free up space" Description="Measuring…">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="CleanButton" Style="{StaticResource Button.Secondary}" Content="Clean up" Click="OnCleanUp" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="ReinstallRow" ui:RowsPanel.Wide="True" Title="Repair Roblox" Description="Downloads the whole of Roblox again the next time it opens."
+                                   ToolTip="Re-download and re-extract every package (cached files are re-verified).">
+                        <ui:SettingRow.Actions>
+                            <Button Style="{StaticResource Button.Secondary}" Content="Reinstall next launch" Click="OnForceReinstall" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <TextBlock Text="blox code" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="AutoUpdate" AutomationProperties.Name="Update Blox Code automatically" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Update Blox Code automatically" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Every time it starts, Blox Code checks for a new release and reinstalls itself before carrying on." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Check now" Click="OnCheckUpdates" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock x:Name="UpdateTitle" Text="Blox Code updates" />
-                            <TextBlock x:Name="UpdateText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Blox Code">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Update by itself" Description="Looks for a new version every time it opens."
+                                   ToolTip="Every time it starts, Blox Code checks for a new release and reinstalls itself before carrying on.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="AutoUpdate" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="UpdateRow" ui:RowsPanel.Wide="True" Title="Blox Code updates">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="CheckUpdatesButton" Style="{StaticResource Button.Secondary}" Content="Check now" Click="OnCheckUpdates" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <Border Style="{StaticResource Card}" Margin="0,24,0,12" BorderBrush="{DynamicResource Brush.Danger}">
-                <DockPanel>
-                    <Button x:Name="UninstallButton" DockPanel.Dock="Right" Style="{StaticResource Button.Danger}" Content="Uninstall" Click="OnUninstall" VerticalAlignment="Center" />
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Uninstall Blox Code" Foreground="{DynamicResource Brush.Danger}" />
-                        <TextBlock Style="{StaticResource Text.Muted}" Text="Removes shortcuts, registry entries and everything under %LocalAppData%\BloxCode." />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
+            <ui:Section Title="Uninstall">
+                <ui:RowsPanel>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Uninstall Blox Code" Description="Removes the app, its shortcuts and everything it saved on this PC, your mods included.">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="UninstallButton" Style="{StaticResource Button.Danger}" Content="Uninstall" Click="OnUninstall" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
