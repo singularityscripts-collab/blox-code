@@ -7,8 +7,8 @@
             <ui:PageBand Title="Mods" Description="Swap Roblox's own files for yours.">
                 <ui:PageBand.Actions>
                     <ui:Flow>
-                        <Button x:Name="ResetAllButton" Style="{StaticResource Button.Ghost}" Content="Reset all" Click="OnResetAll" />
                         <Button Style="{StaticResource Button.Secondary}" Content="Open folder" Click="OnOpenFolder" />
+                        <Button x:Name="ResetAllButton" Style="{StaticResource Button.Ghost}" Content="Reset all" Click="OnResetAll" />
                     </ui:Flow>
                 </ui:PageBand.Actions>
             </ui:PageBand>

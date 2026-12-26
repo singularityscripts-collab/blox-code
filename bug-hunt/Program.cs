@@ -1588,7 +1588,7 @@ Check("I6", "o app em português: frases com valores, presets, e volta ao inglê
         Expect(L.IsPortuguese && L.T("Cancel") == "Cancelar", L.T("Cancel"));
         Expect(L.F($"Delete {"Meu perfil"}?") == "Excluir Meu perfil?", L.F($"Delete {"Meu perfil"}?"));
         Expect(GraphicsPresetText.Name(GraphicsPreset.Potato) == "Batata", GraphicsPresetText.Name(GraphicsPreset.Potato));
-        Expect(GameProfiles.Describe(GameProfiles.PresetPrefix + "Low") == "preset Baixo", GameProfiles.Describe(GameProfiles.PresetPrefix + "Low") ?? "null");
+        Expect(GameProfiles.Describe(GameProfiles.PresetPrefix + "Low") == "qualidade Baixo", GameProfiles.Describe(GameProfiles.PresetPrefix + "Low") ?? "null");
         Expect(ModCatalog.Slots.Single(s => s.Id == "death").Title == "Morte", "catálogo de mods em inglês");
         Expect(GameHistory.Ago(DateTime.UtcNow.AddHours(-3)) == "há 3 h", GameHistory.Ago(DateTime.UtcNow.AddHours(-3)));
         Expect(L.T("A text nobody translated") == "A text nobody translated", "texto novo não pode sumir");
