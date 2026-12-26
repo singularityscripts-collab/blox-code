@@ -2,148 +2,126 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
-    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Optimize" Style="{StaticResource Text.H1}" />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,0,0,20"
-                       Text="Makes room for Roblox on this PC. Every change is remembered and can be undone." />
+    <ScrollViewer x:Name="Scroller" Style="{StaticResource Page.Scroll}">
+        <StackPanel Margin="0,0,0,32">
+            <ui:PageBand Title="Optimize" Description="Makes room for Roblox on this PC. You can undo it all later." />
 
             <!-- One click: shows what it would change, then does what stayed ticked -->
-            <Border Style="{StaticResource Card}">
+            <ui:Section>
                 <StackPanel>
-                    <DockPanel>
-                        <Button x:Name="OptimizeButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Optimize for this PC" Click="OnOptimize" VerticalAlignment="Center" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock x:Name="PcName" Style="{StaticResource Text.H2}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="PcDetails" Style="{StaticResource Text.Muted}" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Border Style="{StaticResource Segmented}" HorizontalAlignment="Left" Margin="0,14,0,0">
-                        <ui:Flow x:Name="GoalSegments" />
-                    </Border>
-                    <TextBlock x:Name="GoalHint" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
-
-                    <Border x:Name="PlanPanel" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Medium}" Padding="14,12" Margin="0,14,0,0" Visibility="Collapsed">
-                        <StackPanel>
-                            <TextBlock Text="This is what would change. Untick what you don't want." FontWeight="Medium" TextWrapping="Wrap" />
-                            <StackPanel x:Name="PlanItems" Margin="0,4,0,0" />
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                <Button x:Name="ApplyButton" Style="{StaticResource Button.Primary}" Content="Apply" Click="OnApply" Margin="0,0,8,0" />
-                                <Button Style="{StaticResource Button.Ghost}" Content="Not now" Click="OnCancelPlan" />
+                    <ui:PartsStrip Margin="0,0,0,18" />
+                    <ui:Split>
+                        <DockPanel>
+                            <TextBlock Text="1" Style="{StaticResource Text.Step}" Margin="-7,8,10,0" VerticalAlignment="Top" />
+                            <StackPanel>
+                                <TextBlock Text="What do you want?" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
+                                <ui:ChoiceGrid x:Name="GoalSegments" />
+                                <TextBlock x:Name="GoalHint" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
+                                <DockPanel x:Name="ResultRow" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <ui:CheckMark x:Name="ResultTick" Colour="Brush.Success" VerticalAlignment="Top" Margin="-4,-1,6,0" />
+                                    <TextBlock x:Name="ResultText" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                </DockPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock x:Name="ResultText" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,12,0,0" Visibility="Collapsed" />
-
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="UndoButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Undo everything" Click="OnUndo" VerticalAlignment="Center" />
-                        <TextBlock Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,16,0"
-                                   Text="Turns off the options below and puts back the Fast Flags, FPS limit, resolution, power plan, priorities and graphics card choice from before." />
-                    </DockPanel>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Text="2" Style="{StaticResource Text.Step}" Margin="-7,8,10,0" VerticalAlignment="Top" />
+                            <StackPanel>
+                                <TextBlock Text="Apply it" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
+                                <StackPanel x:Name="StartButtons">
+                                    <Button x:Name="OptimizeButton" Style="{StaticResource Button.Main}" Padding="8,0" Content="Optimize this PC" Click="OnOptimize" />
+                                    <Button x:Name="UndoButton" Style="{StaticResource Button.Ghost}" Margin="0,4,0,0" Content="Undo everything" Click="OnUndo" ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Turns off the options below and puts back the Fast Flags, FPS limit, resolution, power plan, priorities and graphics card choice from before." />
+                                </StackPanel>
+                                <StackPanel x:Name="PlanButtons" Visibility="Collapsed">
+                                    <Button x:Name="ApplyButton" Style="{StaticResource Button.Main}" Padding="8,0" Content="Apply" Click="OnApply" />
+                                    <Button Style="{StaticResource Button.Ghost}" Margin="0,4,0,0" Content="Not now" Click="OnCancelPlan" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </ui:Split>
+                    <ui:Callout x:Name="PlanPanel" Title="This is what will change. Untick what you don't want." Margin="0,14,0,0" Visibility="Collapsed">
+                        <ui:RowsPanel x:Name="PlanItems" />
+                    </ui:Callout>
                 </StackPanel>
-            </Border>
+            </ui:Section>
 
-            <DockPanel>
-                <Button x:Name="CheckButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Check again" Click="OnCheck" VerticalAlignment="Bottom" Margin="0,0,0,-7" />
-                <TextBlock Text="what holds this pc back" Style="{StaticResource Text.Group}" />
-            </DockPanel>
-            <Border Style="{StaticResource Card}">
+            <ui:Section Title="What holds this PC back">
+                <ui:Section.Actions>
+                    <Button x:Name="CheckButton" Style="{StaticResource Button.Ghost}" Margin="0,0,-16,0" Content="Check again" Click="OnCheck" />
+                </ui:Section.Actions>
                 <StackPanel>
-                    <TextBlock x:Name="FindingsNote" Style="{StaticResource Text.Muted}" Margin="0,4" />
-                    <StackPanel x:Name="Findings" />
+                    <TextBlock x:Name="FindingsNote" Style="{StaticResource Text.Muted}" Margin="0,6" />
+                    <ui:RowsPanel x:Name="Findings" />
                 </StackPanel>
-            </Border>
+            </ui:Section>
 
-            <TextBlock Text="measure" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="MeasureButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Measure FPS" Click="OnMeasure" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Is it really faster?" />
-                            <TextBlock x:Name="MeasureText" Style="{StaticResource Text.Muted}" Text="With a game open, counts its frames for 10 seconds. Measure before and after a change, standing in the same place." />
-                        </StackPanel>
-                    </DockPanel>
-                    <StackPanel x:Name="Readings" />
-                    <StackPanel x:Name="LastGame" Visibility="Collapsed">
-                        <Border Style="{StaticResource Divider}" />
-                        <TextBlock Text="Your last game" Margin="0,4,0,0" />
-                        <TextBlock x:Name="LastGameText" Style="{StaticResource Text.Muted}" />
-                        <StackPanel x:Name="LastGameFindings" Margin="0,4,0,0" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="While you play">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Roblox first in line" Description="Fewer hitches when something else keeps the PC busy."
+                                   ToolTip="Above-normal priority, and no slowing down to save power. Fewer hitches when something else is busy; no difference when nothing is.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Prioritize" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="QuietRow" Title="Keep Blox Code out of the way" Description="It uses less memory while a game is open.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Quiet" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Close the hidden Roblox" Description="Half a minute after you close the game. It frees memory."
+                                   ToolTip="After you close the game, Roblox can stay in the tray using memory. Half a minute with no window open and it is asked to close, then ended. A Roblox with a window is never touched. It opens a little slower next time.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="CloseHidden" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <TextBlock Text="while you play" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Prioritize" AutomationProperties.Name="Roblox first in line for the processor" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Roblox first in line for the processor" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Above-normal priority, and no slowing down to save power. Fewer hitches when something else is busy; no difference when nothing is." />
+            <ui:Section Title="On Windows">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="PowerRow" Title="High performance mode">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Power" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="GpuRow" Title="Fast graphics card">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="FastGpu" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="ResolutionRow" Title="Lower resolution while you play">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="ResolutionButton" AutomationProperties.Name="Lower resolution while you play" Style="{StaticResource Button.Secondary}" Click="OnResolution" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Quiet these programs" Description="They give way to Roblox while you play and go back to normal after."
+                                   ToolTip="They run at low priority while you play and go back to normal after. Or have one closed, as its X button would: it isn't forced and isn't reopened.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Calm" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                        <StackPanel>
+                            <StackPanel x:Name="ProgramList" />
+                            <Button x:Name="AddButton" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left" Margin="-16,0,0,0" Content="Add a program…" Click="OnAddProgram" />
                         </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Quiet" AutomationProperties.Name="Keep Blox Code out of the way" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Keep Blox Code out of the way" />
-                            <TextBlock x:Name="QuietText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="CloseHidden" AutomationProperties.Name="Close the hidden Roblox" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Close the hidden Roblox" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="After you close the game, Roblox can stay in the tray using memory. Half a minute with no window open and it is asked to close, then ended. A Roblox with a window is never touched. It opens a little slower next time." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <TextBlock Text="windows" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
+            <ui:Section Title="Did it get faster?">
                 <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Power" AutomationProperties.Name="High performance power plan" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="High performance power plan" />
-                            <TextBlock x:Name="PowerText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Button x:Name="ResolutionButton" AutomationProperties.Name="Lower resolution while you play" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Click="OnResolution" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Lower resolution while you play" />
-                            <TextBlock x:Name="ResolutionText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="FastGpu" AutomationProperties.Name="Fast graphics card for Roblox" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Fast graphics card for Roblox" />
-                            <TextBlock x:Name="GpuText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Calm" AutomationProperties.Name="Quiet these programs" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Add…" Click="OnAddProgram" Margin="0,0,10,0" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Quiet these programs" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="They run at low priority while you play and go back to normal after. Or have one closed, as its X button would: it isn't forced and isn't reopened." />
-                        </StackPanel>
-                    </DockPanel>
-                    <StackPanel x:Name="ProgramList" />
+                    <ui:RowsPanel>
+                        <ui:SettingRow x:Name="MeasureRow" ui:RowsPanel.Wide="True"
+                                       Description="With a game open, counts its frames for 10 seconds. Measure before and after a change, standing in the same place.">
+                            <ui:SettingRow.Actions>
+                                <Button x:Name="MeasureButton" Style="{StaticResource Button.Secondary}" Content="Measure FPS" Click="OnMeasure" />
+                            </ui:SettingRow.Actions>
+                            <StackPanel x:Name="Readings" />
+                        </ui:SettingRow>
+                        <ui:SettingRow x:Name="LastGame" ui:RowsPanel.Wide="True" Title="Your last game" Visibility="Collapsed" />
+                    </ui:RowsPanel>
+                    <ui:RowsPanel x:Name="LastGameFindings" />
                 </StackPanel>
-            </Border>
+            </ui:Section>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

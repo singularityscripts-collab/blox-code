@@ -31,23 +31,23 @@ public partial class OptimizePage : UserControl
         Localizer.Apply(this);
 
         var pc = PcProfile.Current;
-        PcName.Text = PcInspector.ProcessorName is { Length: > 0 } cpu ? cpu : L.T("This PC");
-        PcDetails.Text = L.F($"{pc.Threads} threads · {Math.Round(pc.RamBytes / (double)(1L << 30))} GB of memory · {pc.Gpu?.Describe() ?? L.T("graphics card not recognised")}");
-        QuietText.Text = L.T("Low priority, less memory and fewer checks while a game runs.")
+        QuietRow.ToolTip = L.T("Low priority, less memory and fewer checks while a game runs.")
             + (pc.IsWeak ? L.T(" On this PC, Roblox updates also wait until you stop playing to download.") : "");
         FastGpu.IsEnabled = pc.HasTwoGpus || Store.Settings.Optimizer.PreferFastGpu;
-        GpuText.Text = pc.HasTwoGpus
-            ? L.T("The same per-app choice as Windows' Graphics settings, made for every Roblox version. Counts from the next launch.")
-            : L.T("For PCs with two graphics cards. This one has a single card, so there's nothing to choose.");
+        GpuRow.Description = pc.HasTwoGpus
+            ? L.T("Windows runs Roblox on the faster of the two. Counts from the next time it opens.")
+            : L.T("Only for PCs with two graphics cards. This one has one.");
+        if (pc.HasTwoGpus)
+            GpuRow.ToolTip = L.T("The same per-app choice as Windows' Graphics settings, made for every Roblox version. Counts from the next launch.");
         foreach (var (label, goal, hint) in Goals)
         {
-            var segment = new RadioButton { Content = L.T(label), GroupName = "goal" + GetHashCode(), IsChecked = goal == _goal };
+            var segment = new RadioButton { Content = L.T(label), GroupName = "goal" + GetHashCode(), IsChecked = goal == _goal, Height = 40, Padding = new Thickness(16, 0, 16, 0) };
             segment.SetResourceReference(StyleProperty, "Segment");
             segment.Checked += async (_, _) =>
             {
                 _goal = goal;
                 GoalHint.Text = L.T(hint);
-                ResultText.Visibility = Visibility.Collapsed;
+                HideResult();
                 if (PlanPanel.Visibility == Visibility.Visible)
                     await ShowPlanAsync();
             };
@@ -77,7 +77,7 @@ public partial class OptimizePage : UserControl
         UndoButton.IsEnabled = Optimizer.HasSomethingToUndo;
     }
 
-    // ---- Optimize for this PC --------------------------------------------------------------------
+    // ---- Optimize this PC --------------------------------------------------------------------
 
     private async void OnOptimize(object sender, RoutedEventArgs e) => await ShowPlanAsync();
 
@@ -94,7 +94,7 @@ public partial class OptimizePage : UserControl
     {
         var goal = _goal;
         OptimizeButton.IsEnabled = false;
-        ResultText.Visibility = Visibility.Collapsed;
+        HideResult();
         List<PlanItem> items;
         try
         {
@@ -118,26 +118,24 @@ public partial class OptimizePage : UserControl
         PlanItems.Children.Clear();
         foreach (var item in items)
         {
-            var box = new CheckBox { IsChecked = item.Selected, Margin = new Thickness(0, 1, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            // Its square lines up with the title beside it; the rest of what can be clicked goes around.
+            var box = new CheckBox { IsChecked = item.Selected, Margin = new Thickness(-6, -6, -6, -6), VerticalAlignment = VerticalAlignment.Top };
             box.SetResourceReference(StyleProperty, "Check");
             box.Checked += (_, _) => ApplyButton.IsEnabled = true;
             box.Unchecked += (_, _) => ApplyButton.IsEnabled = _plan.Any(p => p.Box.IsChecked == true);
             System.Windows.Automation.AutomationProperties.SetName(box, item.Title);
-            DockPanel.SetDock(box, Dock.Left);
-
-            var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = item.Title, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(Muted(item.OutsideRoblox ? L.F($"Changes a Windows setting. {item.Detail}") : item.Detail));
-
-            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-            row.Children.Add(box);
-            row.Children.Add(text);
-            PlanItems.Children.Add(row);
+            PlanItems.Children.Add(new SettingRow
+            {
+                Title = item.Title,
+                Description = item.OutsideRoblox ? L.F($"Changes a Windows setting. {item.Detail}") : item.Detail,
+                Picture = box,
+            });
             _plan.Add((item, box));
         }
         ApplyButton.IsEnabled = _plan.Any(p => p.Box.IsChecked == true);
-        PlanPanel.Visibility = Visibility.Visible;
-        OptimizeButton.IsEnabled = false;
+        PlanPanel.Visibility = PlanButtons.Visibility = Visibility.Visible;
+        StartButtons.Visibility = Visibility.Collapsed;
+        ApplyButton.Focus();
     }
 
     private void OnApply(object sender, RoutedEventArgs e)
@@ -148,14 +146,15 @@ public partial class OptimizePage : UserControl
         Sync();
         ShowResult(done
             ? L.F($"Done: {string.Join(", ", chosen.Select(c => c.Title))}. Graphics changes count from the next time you open Roblox.")
-            : L.T("Nothing was changed: Blox Code couldn't save how things were before."));
+            : L.T("Nothing was changed: Blox Code couldn't save how things were before."), done);
     }
 
     private void OnCancelPlan(object sender, RoutedEventArgs e) => ClosePlan();
 
     private void ClosePlan()
     {
-        PlanPanel.Visibility = Visibility.Collapsed;
+        PlanPanel.Visibility = PlanButtons.Visibility = Visibility.Collapsed;
+        StartButtons.Visibility = Visibility.Visible;
         OptimizeButton.IsEnabled = true;
     }
 
@@ -172,10 +171,19 @@ public partial class OptimizePage : UserControl
             : L.F($"Everything is back as it was, except {kept} Fast Flag{(kept == 1 ? "" : "s")} you changed yourself since.")) + left);
     }
 
-    private void ShowResult(string text)
+    /// <summary>What came of it, where the goal's explanation was.</summary>
+    private void ShowResult(string text, bool good = true)
     {
         ResultText.Text = text;
-        ResultText.Visibility = Visibility.Visible;
+        ResultTick.Visibility = good ? Visibility.Visible : Visibility.Collapsed;
+        ResultRow.Visibility = Visibility.Visible;
+        GoalHint.Visibility = Visibility.Collapsed;
+    }
+
+    private void HideResult()
+    {
+        ResultRow.Visibility = Visibility.Collapsed;
+        GoalHint.Visibility = Visibility.Visible;
     }
 
     // ---- Measuring -------------------------------------------------------------------------------
@@ -191,27 +199,27 @@ public partial class OptimizePage : UserControl
             var player = Optimizer.Pc.Processes(Optimizer.PlayerProcess).FirstOrDefault(p => owners?.Contains(p.Pid) == true);
             if (player is null)
             {
-                MeasureText.Text = L.T("Open a game first, then come back and click Measure FPS.");
+                MeasureRow.Description = L.T("Open a game first, then come back and click Measure FPS.");
                 return;
             }
             for (int left = 5; left > 0; left--)
             {
-                MeasureText.Text = L.F($"Go to the game now: counting starts in {left}…");
+                MeasureRow.Description = L.F($"Go to the game now: counting starts in {left}…");
                 await Task.Delay(1000);
             }
-            MeasureText.Text = L.F($"Counting frames for {MeasureFor.TotalSeconds:0} seconds. Stay in the game…");
+            MeasureRow.Description = L.F($"Counting frames for {MeasureFor.TotalSeconds:0} seconds. Stay in the game…");
             IntPtr window;
             using (var process = System.Diagnostics.Process.GetProcessById(player.Pid))
                 window = process.MainWindowHandle;
             var times = await FrameMeter.MeasureAsync(window, MeasureFor);
             if (times is null)
             {
-                MeasureText.Text = L.T("This Windows doesn't let other programs count frames. It needs Windows 10 version 1903 or newer.");
+                MeasureRow.Description = L.T("This Windows doesn't let other programs count frames. It needs Windows 10 version 1903 or newer.");
                 return;
             }
             if (FrameStats.From(times) is not { } result)
             {
-                MeasureText.Text = L.T("Almost no frames appeared. Was the game minimized, or closed? Try again with it on the screen.");
+                MeasureRow.Description = L.T("Almost no frames appeared. Was the game minimized, or closed? Try again with it on the screen.");
                 return;
             }
             Store.State.FrameReadings.Insert(0, new FrameReading { At = DateTime.Now, Fps = result.Fps, LowFps = result.LowFps, Setup = FastFlagPresets.CurrentGraphicsPreset?.ToString() ?? "Custom" });
@@ -219,7 +227,7 @@ public partial class OptimizePage : UserControl
                 Store.State.FrameReadings.RemoveRange(FrameStats.Keep, Store.State.FrameReadings.Count - FrameStats.Keep);
             Store.SaveState();
             Logger.Info("OptimizePage::Measure", $"{result.Fps:0.0} FPS, slowest 1% at {result.LowFps:0.0}");
-            MeasureText.Text = Optimizer.Pc.CurrentDisplayMode() is { } screen && result.Fps >= screen.Hz * 0.97
+            MeasureRow.Description = Optimizer.Pc.CurrentDisplayMode() is { } screen && result.Fps >= screen.Hz * 0.97
                 ? L.F($"{result.Fps:0} FPS. That is all your screen can show ({screen.Hz} Hz), so the game may be doing even better.")
                 : L.F($"{result.Fps:0} FPS. The slowest moments were at {result.LowFps:0}.");
             ShowReadings();
@@ -227,7 +235,7 @@ public partial class OptimizePage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("OptimizePage::Measure", ex.Message);
-            MeasureText.Text = L.F($"Couldn't measure: {ex.Message}");
+            MeasureRow.Description = L.F($"Couldn't measure: {ex.Message}");
         }
         finally
         {
@@ -240,11 +248,18 @@ public partial class OptimizePage : UserControl
         Readings.Children.Clear();
         foreach (var reading in Store.State.FrameReadings)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var number = new TextBlock { Text = L.F($"{reading.Fps:0} FPS"), Width = 76 };
-            number.SetResourceReference(StyleProperty, "Text.Mono");
-            row.Children.Add(number);
-            row.Children.Add(Muted(L.F($"slowest at {reading.LowFps:0} · {L.T(reading.Setup)} graphics · {reading.At:g}")));
+            var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            void Cell(double width, TextBlock text)
+            {
+                Grid.SetColumn(text, row.ColumnDefinitions.Count);
+                text.VerticalAlignment = VerticalAlignment.Center;
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width > 0 ? new GridLength(width) : new GridLength(1, GridUnitType.Star) });
+                row.Children.Add(text);
+            }
+            Cell(84, new TextBlock { Text = L.F($"{reading.Fps:0} FPS") }.Styled("Text.H2"));
+            Cell(150, Muted(L.F($"slowest at {reading.LowFps:0}")));
+            Cell(170, Muted(L.F($"Quality: {L.T(reading.Setup)}")));
+            Cell(0, Muted($"{reading.At:g}"));
             Readings.Children.Add(row);
         }
     }
@@ -260,10 +275,10 @@ public partial class OptimizePage : UserControl
             parts.Add(L.F($"processor {cpu * 100:0}%"));
         if (last.LeastFreeMemory is { } memory)
             parts.Add(L.F($"never less than {PcCheck.Gb(memory)} of memory free"));
-        LastGameText.Text = string.Join(" · ", parts);
+        LastGame.Description = string.Join(", ", parts);
         LastGameFindings.Children.Clear();
         foreach (var finding in last.Judge())
-            LastGameFindings.Children.Add(Row(finding, first: LastGameFindings.Children.Count == 0));
+            LastGameFindings.Children.Add(Row(finding));
         LastGame.Visibility = Visibility.Visible;
     }
 
@@ -274,9 +289,12 @@ public partial class OptimizePage : UserControl
         string? chosen = Store.Settings.Optimizer.PlayResolution;
         ResolutionButton.Content = chosen?.Replace("x", " × ") ?? L.T("Off");
         ResolutionButton.IsEnabled = chosen is not null || Optimizer.PlayResolutions().Count > 0;
-        ResolutionText.Text = ResolutionButton.IsEnabled
-            ? L.T("Fewer pixels to draw helps a weak graphics card, for a softer picture. The whole main screen changes while a game is open and goes back when it closes.")
+        ResolutionRow.Description = ResolutionButton.IsEnabled
+            ? L.T("Helps a weak graphics card. The picture gets a little softer.")
             : L.T("Your screen has no smaller size of the same shape, or a game is open now.");
+        ResolutionRow.ToolTip = ResolutionButton.IsEnabled
+            ? L.T("Fewer pixels to draw helps a weak graphics card, for a softer picture. The whole main screen changes while a game is open and goes back when it closes.")
+            : null;
     }
 
     private void OnResolution(object sender, RoutedEventArgs e)
@@ -288,7 +306,7 @@ public partial class OptimizePage : UserControl
         foreach (var mode in Optimizer.PlayResolutions())
         {
             double saved = Optimizer.Pc.CurrentDisplayMode() is { } now ? 1 - (double)(mode.Width * mode.Height) / (now.Width * now.Height) : 0;
-            var item = new MenuItem { Header = L.F($"{mode.Width} × {mode.Height}  ·  {saved * 100:0}% fewer pixels") };
+            var item = new MenuItem { Header = L.F($"{mode.Width} × {mode.Height}, {saved * 100:0}% fewer pixels") };
             item.Click += (_, _) => TryResolution(mode);
             menu.Items.Add(item);
         }
@@ -339,7 +357,7 @@ public partial class OptimizePage : UserControl
             FindingsNote.Text = L.T("Nothing stands out. Blox Code looked at memory, processor, power, disk, screen, graphics driver, Windows' game settings and open Roblox windows.");
             FindingsNote.Visibility = findings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (var finding in findings)
-                Findings.Children.Add(Row(finding, first: Findings.Children.Count == 0));
+                Findings.Children.Add(Row(finding));
         }
         catch (Exception ex)
         {
@@ -352,38 +370,47 @@ public partial class OptimizePage : UserControl
         }
     }
 
-    private UIElement Row(Finding finding, bool first)
+    private SettingRow Row(Finding finding)
     {
-        var panel = new StackPanel();
-        if (!first)
+        var row = new SettingRow
         {
-            var line = new Border();
-            line.SetResourceReference(StyleProperty, "Divider");
-            panel.Children.Add(line);
-        }
-
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-        // Amber for what costs the most, grey for the rest; the order says the same without colour.
-        var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Margin = new Thickness(0, 6, 12, 0), VerticalAlignment = VerticalAlignment.Top };
-        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, finding.Level == FindingLevel.Important ? "Brush.Warning" : "Brush.BorderStrong");
-        row.Children.Add(dot);
-
+            Title = finding.Title,
+            Description = finding.Suggestion,
+            Picture = PartsStrip.RowPicture(PictureOf(finding.Id)),
+        };
         if (finding.Link is { } link)
         {
-            var open = new Button { Content = finding.LinkLabel, VerticalAlignment = VerticalAlignment.Center };
-            open.SetResourceReference(StyleProperty, "Button.Ghost");
+            var open = new Button { Content = finding.LinkLabel, Margin = new Thickness(-16, -6, -16, 0) }.Styled("Button.Ghost");
             open.Click += (_, _) => Shell.Open(link, _window);
-            DockPanel.SetDock(open, Dock.Right);
-            row.Children.Add(open);
+            row.Actions = open;
         }
-
-        var text = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-        text.Children.Add(new TextBlock { Text = finding.Title, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(Muted(finding.Suggestion));
-        row.Children.Add(text);
-        panel.Children.Add(row);
-        return panel;
+        // The word goes before the title, in the colour of a warning; the order alone doesn't say it to everybody.
+        if (finding.Level == FindingLevel.Important)
+            row.Loaded += (_, _) =>
+            {
+                if (row.Template?.FindName("Heading", row) is not TextBlock heading)
+                    return;
+                var mark = new System.Windows.Documents.Run(L.T("Important: "));
+                mark.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Brush.Warning");
+                heading.Inlines.Clear();
+                heading.Inlines.Add(mark);
+                heading.Inlines.Add(new System.Windows.Documents.Run(finding.Title));
+            };
+        return row;
     }
+
+    private static string PictureOf(string finding) => finding switch
+    {
+        "battery" or "saver" or "plan" or "limit" => "power",
+        "ram" or "channel" or "memory" => "ram",
+        "cpu" or "slowed" or "scan" => "heat",
+        "startup" => "clock",
+        "windows" or "hidden" => "ghost",
+        "driver" => "driver",
+        "recording" or "gamemode" or "refresh" or "gpu" => "gpu",
+        "disk" or "hdd" => "disk",
+        _ => "",
+    };
 
     private static TextBlock Muted(string text)
     {
@@ -426,13 +453,14 @@ public partial class OptimizePage : UserControl
         bool available = plans.Any(p => p.IsHighPerformance);
         bool mode = Optimizer.Pc.PowerMode() is not null;
         Power.IsEnabled = available || mode || Store.Settings.Optimizer.BestPowerPlan;
-        PowerText.Text = !available
-            ? mode
-                ? L.T("This PC has no such plan, so Windows' own power mode is set to Best performance while Roblox is open and the PC is plugged in; then yours comes back. More heat and fan noise.")
-                : L.T("Windows has no such plan on this PC.")
-            : plans.Any(p => p.Id == active && p.IsHighPerformance) && Store.State.PowerPlan is null
-                ? L.T("Your PC already uses a high performance plan, so there is nothing to change now.")
-                : L.T("Only while Roblox is open and the PC is plugged in; then your plan comes back. More heat and fan noise.");
+        PowerRow.Description = !available && !mode
+            ? L.T("Windows has no such mode on this PC.")
+            : available && plans.Any(p => p.Id == active && p.IsHighPerformance) && Store.State.PowerPlan is null
+                ? L.T("Your PC already uses it, so there is nothing to change now.")
+                : L.T("Only with Roblox open and the PC plugged in. More heat and fan noise.");
+        PowerRow.ToolTip = !available && mode
+            ? L.T("This PC has no high performance plan, so Windows' own power mode is set to Best performance while Roblox is open and the PC is plugged in; then yours comes back. More heat and fan noise.")
+            : null;
     }
 
     private void OnAddProgram(object sender, RoutedEventArgs e)
@@ -441,7 +469,7 @@ public partial class OptimizePage : UserControl
         var listed = Store.Settings.Optimizer.BackgroundApps.Select(a => a.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, path, bytes) in PcInspector.CandidatesForBackground().Where(c => !listed.Contains(Path.GetFileNameWithoutExtension(c.Path))).Take(12))
         {
-            var item = new MenuItem { Header = new TextBlock { Text = $"{name}  ·  {PcCheck.Gb(bytes)}" } };
+            var item = new MenuItem { Header = new TextBlock { Text = $"{name}, {PcCheck.Gb(bytes)}" } };
             item.Click += (_, _) => AddProgram(name, path);
             menu.Items.Add(item);
         }
@@ -482,9 +510,8 @@ public partial class OptimizePage : UserControl
         ProgramList.Children.Clear();
         foreach (var app in Store.Settings.Optimizer.BackgroundApps.ToList())
         {
-            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var remove = new Button { Content = L.T("Remove"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
-            remove.SetResourceReference(StyleProperty, "Button.Ghost");
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var remove = new Button { Content = L.T("Remove"), Margin = new Thickness(4, 0, -16, 0) }.Styled("Button.Ghost");
             remove.Click += (_, _) =>
             {
                 Store.Settings.Optimizer.BackgroundApps.Remove(app);
@@ -512,7 +539,7 @@ public partial class OptimizePage : UserControl
             DockPanel.SetDock(control, Dock.Right);
             row.Children.Add(control);
 
-            row.Children.Add(new TextBlock { Text = app.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = app.Path, Margin = new Thickness(0, 0, 12, 0) });
+            row.Children.Add(new TextBlock { Text = app.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = app.Path, Margin = new Thickness(0, 0, 12, 0) }.Styled("Text.H2"));
             ProgramList.Children.Add(row);
         }
     }

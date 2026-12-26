@@ -343,6 +343,6 @@ public static class GraphicsPresetText
         GraphicsPreset.Low => L.T("Quality 6 of 21 and no grass. Good for older laptops and integrated graphics. The in-game slider stops having an effect."),
         GraphicsPreset.Medium => L.T("Balanced: quality 11 of 21. The in-game slider stops having an effect."),
         GraphicsPreset.High => L.T("Quality 21 of 21 and 4x anti-aliasing. Needs a strong graphics card. The in-game slider stops having an effect."),
-        _ => L.T("Custom: some of these flags were changed by hand. Pick a preset to set them all again."),
+        _ => L.T("Custom: some of these flags were changed by hand. Pick a quality to set them all again."),
     };
 }

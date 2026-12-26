@@ -125,9 +125,9 @@ public static class OptimizePlan
         var preset = battery ? GraphicsPreset.Lowest : GraphicsPreset.Potato;
         var current = FastFlagPresets.CurrentGraphicsPreset;
         if (current != preset && current != GraphicsPreset.Potato)
-            items.Add(new("graphics", L.F($"{GraphicsPresetText.Name(preset)} graphics preset"), GraphicsPresetText.Describe(preset), true, false, () => FastFlagPresets.ApplyGraphicsPreset(preset)));
+            items.Add(new("graphics", L.F($"{GraphicsPresetText.Name(preset)} quality"), GraphicsPresetText.Describe(preset), true, false, () => FastFlagPresets.ApplyGraphicsPreset(preset)));
         if (!FastFlagPresets.PauseLighting)
-            items.Add(new("lighting", L.T("Pause lighting updates"), L.T("Less work per frame. Light and shadows from moving things stop updating, so untick it if a game looks wrong."),
+            items.Add(new("lighting", L.T("Pause lighting"), L.T("Less work per frame. Light and shadows from moving things stop updating, so untick it if a game looks wrong."),
                 true, false, () => FastFlagPresets.PauseLighting = true));
         if (!FastFlagPresets.PlainSky)
             items.Add(new("sky", L.T("Plain gray sky"), L.T("Doesn't draw the skybox. It looks dull, and saves a little on every frame."),
@@ -152,7 +152,7 @@ public static class OptimizePlan
             return items;
         }
         if (!options.PrioritizeRoblox)
-            items.Add(new("priority", L.T("Roblox first in line for the processor"), L.T("Fewer hitches when something else is busy. Changes nothing when the PC is idle."),
+            items.Add(new("priority", L.T("Roblox first in line"), L.T("Fewer hitches when something else is busy. Changes nothing when the PC is idle."),
                 true, false, () => Store.Settings.Optimizer.PrioritizeRoblox = true));
         if (goal == OptimizeGoal.Potato)
         {
@@ -170,7 +170,7 @@ public static class OptimizePlan
             items.Add(new("gpu", L.T("Run Roblox on the fast graphics card"), L.T("This PC has two. Sets the same per-app choice as Windows' Graphics settings."),
                 false, true, () => Store.Settings.Optimizer.PreferFastGpu = true));
         if (!options.BestPowerPlan)
-            items.Add(new("power", L.T("High performance power plan while you play"), L.T("Only when plugged in; your plan comes back when Roblox closes."),
+            items.Add(new("power", L.T("High performance mode while you play"), L.T("Only when plugged in; your plan comes back when Roblox closes."),
                 false, true, () => Store.Settings.Optimizer.BestPowerPlan = true));
         return items;
     }
@@ -186,12 +186,12 @@ public static class OptimizePlan
         {
             var current = FastFlagPresets.CurrentGraphicsPreset;
             if (current != preset && current is not (GraphicsPreset.Lowest or GraphicsPreset.Potato))
-                items.Add(new("graphics", L.F($"{GraphicsPresetText.Name(preset)} graphics preset"), L.F($"For {gpu.Name}. {GraphicsPresetText.Describe(preset)}"),
+                items.Add(new("graphics", L.F($"{GraphicsPresetText.Name(preset)} quality"), GraphicsPresetText.Describe(preset),
                     true, false, () => FastFlagPresets.ApplyGraphicsPreset(preset)));
             if (preset == GraphicsPreset.Lowest)
             {
                 if (!FastFlagPresets.PauseLighting)
-                    items.Add(new("lighting", L.T("Pause lighting updates"), L.T("Less work per frame. Light and shadows from moving things stop updating, so untick it if a game looks wrong."),
+                    items.Add(new("lighting", L.T("Pause lighting"), L.T("Less work per frame. Light and shadows from moving things stop updating, so untick it if a game looks wrong."),
                         true, false, () => FastFlagPresets.PauseLighting = true));
                 if (!FastFlagPresets.PlainSky)
                     items.Add(new("sky", L.T("Plain gray sky"), L.T("Doesn't draw the skybox. A small saving that you will notice, so it starts unticked."),
@@ -200,7 +200,7 @@ public static class OptimizePlan
         }
 
         if (!options.PrioritizeRoblox)
-            items.Add(new("priority", L.T("Roblox first in line for the processor"), L.T("Fewer hitches when something else is busy. Changes nothing when the PC is idle."),
+            items.Add(new("priority", L.T("Roblox first in line"), L.T("Fewer hitches when something else is busy. Changes nothing when the PC is idle."),
                 true, false, () => Store.Settings.Optimizer.PrioritizeRoblox = true));
         if (pc.IsWeak && !options.CloseHiddenRoblox)
             items.Add(new("hidden", L.T("Close the hidden Roblox after playing"), L.T("Frees the memory of the copy left in the tray. Roblox takes a little longer to open next time, and won't notify you from the tray."),
@@ -209,7 +209,7 @@ public static class OptimizePlan
             items.Add(new("gpu", L.T("Run Roblox on the fast graphics card"), L.T("This PC has two. Sets the same per-app choice as Windows' Graphics settings."),
                 false, true, () => Store.Settings.Optimizer.PreferFastGpu = true));
         if (!options.BestPowerPlan)
-            items.Add(new("power", L.T("High performance power plan while you play"), L.T("Only when plugged in; your plan comes back when Roblox closes."),
+            items.Add(new("power", L.T("High performance mode while you play"), L.T("Only when plugged in; your plan comes back when Roblox closes."),
                 false, true, () => Store.Settings.Optimizer.BestPowerPlan = true));
         return items;
     }
@@ -320,29 +320,29 @@ public static class PcCheck
         if (f.PowerSaverPlan == true)
             Important("plan", L.T("The power saver plan is active"), L.T("It keeps the processor slow. Pick a balanced plan, or let Blox Code use the high performance one while you play."), "ms-settings:powersleep", L.T("Power settings"));
         if (f.CpuLimit is < 0.8)
-            Important("limit", L.F($"Windows is holding the processor at {f.CpuLimit * 100:0}% of its speed"), L.T("Usually heat or the power plan. Clear the vents, keep the laptop on a hard surface, and check that the charger is the original one."));
+            Important("limit", L.F($"Windows is holding the processor at {f.CpuLimit * 100:0}% of its speed"), L.T("Usually it's heat. Clear the vents, keep the laptop on a hard surface and use its original charger."));
 
         if (f.RamTotal is { } total && f.RamAvailable is { } free && (free < 3L << 29 || free < total / 5))
         {
             string heavy = f.HeavyPrograms.Count > 0
                 ? L.F($" Using the most now: {string.Join(", ", f.HeavyPrograms.Take(3).Select(p => $"{p.Name} ({Gb(p.Bytes)})"))}.")
                 : "";
-            Important("ram", L.F($"Only {Gb(free)} of memory free"), L.T("When it runs out Windows moves memory to the disk and games stutter. Close what you don't need before playing.") + heavy);
+            Important("ram", L.F($"Only {Gb(free)} of memory free"), L.T("When it runs out, games stutter. Close what you don't need before playing.") + heavy);
         }
         if (f.CpuBusy is >= 0.4)
-            Important("cpu", L.F($"The processor is already {f.CpuBusy * 100:0}% busy without a game"), L.T("Something is working in the background: an update, a scan, a browser tab. Let it finish or close it. Task Manager shows which one."));
+            Important("cpu", L.F($"The processor is already {f.CpuBusy * 100:0}% busy without a game"), L.T("Something is working in the background: an update, a browser tab. Let it finish or close it."));
 
         if (f.HiddenRoblox > 0)
             Tip("hidden", f.HiddenRoblox == 1 ? L.F($"A hidden Roblox is using {Gb(f.HiddenRobloxBytes)}") : L.F($"{f.HiddenRoblox} hidden copies of Roblox are using {Gb(f.HiddenRobloxBytes)}"),
-                L.T("Roblox stays in the tray after you close it. Right-click its icon by the clock to quit, or turn on \"Close the hidden Roblox\" below."));
+                L.T("It stays by the clock after you close it. Turn on \"Close the hidden Roblox\" below."));
         if (f.RobloxStartsWithWindows == true)
-            Tip("startup", L.T("Roblox opens together with Windows"), L.T("It waits hidden in the tray using memory, even on days you don't play. Turn it off in Windows' list of startup apps."), "ms-settings:startupapps", L.T("Startup apps"));
+            Tip("startup", L.T("Roblox opens together with Windows"), L.T("It waits by the clock using memory, even on days you don't play. Turn it off in the list of startup apps."), "ms-settings:startupapps", L.T("Startup apps"));
         if (f.RobloxWindows > 1)
             Tip("windows", L.F($"{f.RobloxWindows} Roblox windows are open"), L.T("Each one takes its own share of memory, processor and graphics. Close the ones you aren't playing."));
         if (f.BackgroundRecording == true)
-            Important("recording", L.T("Windows is recording your games in the background"), L.T("Xbox says it likely costs performance on all but the fastest graphics cards. Turn off background recording."), "ms-settings:gaming-captures", L.T("Capture settings"));
+            Important("recording", L.T("Windows is recording your games in the background"), L.T("It likely costs FPS on all but the fastest graphics cards. Turn it off."), "ms-settings:gaming-captures", L.T("Capture settings"));
         if (f.GameModeOff == true)
-            Tip("gamemode", L.T("Windows Game Mode is off"), L.T("It keeps driver installs and restart notices away from a running game. It is on by default."), "ms-settings:gaming-gamemode", L.T("Game Mode"));
+            Tip("gamemode", L.T("Windows Game Mode is off"), L.T("It keeps updates and restart notices away while you play."), "ms-settings:gaming-gamemode", L.T("Game Mode"));
         if (f.RefreshHz is { } hz && f.MaxRefreshHz is { } max && max >= hz + 10)
             Tip("refresh", L.F($"The screen runs at {hz} Hz but can do {max} Hz"), L.T("A higher rate makes motion smoother if the PC keeps up."), "ms-settings:display-advanced", L.T("Display settings"));
         if (f.DiskFree is { } disk && disk < 10L << 30)
@@ -350,8 +350,7 @@ public static class PcCheck
         if (f.HardDisk == true)
             Tip("hdd", L.T("Roblox is on a hard disk"), L.T("Loading is slow and textures arrive late. An SSD is the upgrade you would feel most in the whole PC."));
         if (f.Gpu is { IsIntegrated: true } && f.Memory is { Installed: 1, Removable: true } memory)
-            Tip("channel", L.T("One stick of memory feeds both processor and graphics"), L.F($"{f.Gpu.Name} has no memory of its own, and a single stick gives it half the bandwidth of a pair. ")
-                + (memory.EmptySlots > 0 ? L.T("There is an empty slot: ") : L.T("If the PC has a second slot, ")) + L.T("a matching second stick usually helps games more than any setting."));
+            Tip("channel", L.T("A single stick of memory"), (memory.EmptySlots > 0 ? L.T("There is an empty slot: ") : L.T("If the PC has a second slot, ")) + L.T("a matching second stick usually helps games more than any setting."));
         if (f.GpuDriverDate is { } driver && f.Now - driver > TimeSpan.FromDays(730))
             Tip("driver", L.F($"The graphics driver is from {driver.Year}"), L.T("See if Windows Update or the PC maker's site has a newer one. For older chips this may already be the last."), "ms-settings:windowsupdate-optionalupdates", L.T("Optional updates"));
 

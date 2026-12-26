@@ -34,7 +34,7 @@ public sealed class SessionReport
             found.Add(new("scan", FindingLevel.Tip, L.T("Windows' antivirus was scanning"), L.F($"It was busy for {Scanning * 100:0}% of the game. It normally waits for the PC to be idle: leave the PC on for a while without playing and it finishes.")));
 
         if (Gpu >= 0.85)
-            found.Add(new("gpu", FindingLevel.Tip, L.T("The graphics card was the limit"), L.T("It worked as hard as it could. A lighter graphics preset or a lower resolution while you play gives more FPS here.")));
+            found.Add(new("gpu", FindingLevel.Tip, L.T("The graphics card was the limit"), L.T("It worked as hard as it could. A lighter quality or a lower resolution while you play gives more FPS here.")));
         else if (Cpu >= 0.85)
             found.Add(new("cpu", FindingLevel.Tip, L.T("The processor was the limit"), L.T("The graphics card was waiting for it. Closing other programs helps more here than lighter graphics.")));
         else if (found.Count == 0 && Gpu is not null)
