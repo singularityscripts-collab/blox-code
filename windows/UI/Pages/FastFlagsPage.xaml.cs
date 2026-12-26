@@ -50,7 +50,8 @@ public partial class FastFlagsPage : UserControl
             ? L.T("Roblox hasn't saved its settings on this PC yet. Open it once, then come back.")
             : open
                 ? L.T("Close Roblox to change these: it saves its own settings when it closes and would undo yours.")
-                : L.T("Roblox's own settings menu, changed here before a game starts.");
+                : "";
+        GameSettingsNote.Visibility = GameSettingsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (settings is null)
             return;
 
@@ -72,7 +73,7 @@ public partial class FastFlagsPage : UserControl
 
     private void ShowGameSettingValues()
     {
-        SensitivityValue.Text = Sensitivity.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        SensitivityValue.Text = L.F($"{Sensitivity.Value:0.00}");
         VolumeValue.Text = $"{Volume.Value:0}%";
         QualityValue.Text = Quality.Value < 1 ? L.T("Auto") : $"{Quality.Value:0}";
     }
@@ -110,16 +111,15 @@ public partial class FastFlagsPage : UserControl
             ProfileChips.Children.Add(ProfileChip(name, flags, name == active));
     }
 
-    private Button ProfileChip(string name, Dictionary<string, string> flags, bool active)
+    private RadioButton ProfileChip(string name, Dictionary<string, string> flags, bool active)
     {
-        var chip = new Button
+        var chip = new RadioButton
         {
-            Content = $"{name}  ·  {flags.Count}",
-            Margin = new Thickness(4),
-            Padding = new Thickness(12, 6, 12, 6),
-            ToolTip = active ? L.T("In use") : L.F($"Switch to {name} ({flags.Count} flags)"),
-        };
-        chip.SetResourceReference(StyleProperty, active ? "Button.Primary" : "Button.Secondary");
+            Content = name,
+            IsChecked = active,
+            GroupName = "profile" + GetHashCode(),
+            ToolTip = active ? L.F($"In use ({flags.Count} flags)") : L.F($"Switch to {name} ({flags.Count} flags)"),
+        }.Styled("Segment");
         chip.Click += (_, _) => ApplyProfile(name);
 
         var menu = new ContextMenu();
@@ -164,7 +164,10 @@ public partial class FastFlagsPage : UserControl
         if (!saved && !MessageDialog.Ask(_window, L.F($"Switch to {name}?"),
                 L.T("The flags you have now aren't saved in a profile and will be replaced. Save them first with \"Save current as…\" if you want them back later."),
                 L.T("Switch"), L.T("Cancel")))
+        {
+            RefreshProfiles();   // The chip clicked is marked already; nothing changed.
             return;
+        }
         FastFlagPresets.ReplaceAll(flags);
         Store.SaveSettings();
         Sync();
@@ -237,6 +240,8 @@ public partial class FastFlagsPage : UserControl
         {
             var segment = new RadioButton { Content = L.T(label), GroupName = group + GetHashCode(), Tag = value };
             segment.SetResourceReference(StyleProperty, "Segment");
+            if (host == GraphicsSegments)
+                (segment.Height, segment.Padding) = (40, new Thickness(20, 0, 20, 0));
             segment.Checked += (_, _) =>
             {
                 if (_syncing) return;
@@ -262,12 +267,12 @@ public partial class FastFlagsPage : UserControl
 
         if (GraphicsAdvisor.Recommended is { } recommended && GraphicsAdvisor.Gpu is { } gpu)
         {
-            RecommendRow.Visibility = Visibility.Visible;
             bool current = graphics == recommended;
-            RecommendText.Text = current
-                ? L.F($"{GraphicsPresetText.Name(recommended)} is the preset suggested for your {gpu.Describe()}.")
-                : L.F($"Suggested for your {gpu.Describe()}: {GraphicsPresetText.Name(recommended)}");
-            RecommendButton.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+            string card = PartsStrip.Plain(gpu.Describe());
+            RecommendRow.Title = L.F($"For your {card}, the best is {GraphicsPresetText.Name(recommended)}.");
+            RecommendRow.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+            if (current)
+                GraphicsHint.Text += " " + L.F($"It's the best one for your {card}.");
         }
         SelectSegment(RendererSegments, FastFlagPresets.Renderer.ToString());
         SelectSegment(MsaaSegments, FastFlagPresets.MsaaSamples);
@@ -275,11 +280,11 @@ public partial class FastFlagsPage : UserControl
         _syncing = false;
 
         int custom = Store.Settings.FastFlags.Keys.Count(k => !FastFlagPresets.PresetFlags.Contains(k));
-        EditorSummary.Text = custom switch
+        EditorRow.Description = custom switch
         {
-            0 => L.T("Add your own flags one by one or paste a JSON config."),
-            1 => L.T("1 custom flag set · add, edit, import or export"),
-            _ => L.F($"{custom} custom flags set · add, edit, import or export"),
+            0 => L.T("For those who already know Fast Flags: add your own or paste a JSON."),
+            1 => L.T("You have 1 flag of your own."),
+            _ => L.F($"You have {custom} flags of your own."),
         };
         RefreshProfiles();
     }
