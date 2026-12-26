@@ -4,7 +4,7 @@
 
 <p align="center">
   An open source Roblox launcher for <b>Windows</b> and <b>Linux</b>.<br>
-  Graphics presets, Fast Flags, mods and one-click tuning, with a mascot that walks along the progress bar.
+  Graphics presets, Fast Flags, mods and one-click tuning, and two looks to choose from.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 
 <p align="center"><b>English</b> · <a href="README.pt-BR.md">Português</a></p>
 
-<p align="center"><img src="docs/images/launch.gif" width="560" alt="The launch window: Bit walks along the progress bar while Roblox downloads"></p>
+<p align="center"><img src="docs/images/launch.gif" width="560" alt="The launch window: Bit is built piece by piece while Roblox downloads"></p>
 
 ## Download
 
@@ -31,6 +31,16 @@ No admin rights needed. What changed in each version is in the [changelog](CHANG
 
 ## What it does
 
+### Two looks (Windows)
+
+Like the instructions of a building toy, or like a level of a pixel game. Change it in **Look → Style**; both
+come in light and dark.
+
+<p align="center">
+  <img src="docs/images/home.png" width="410" alt="Home in the building manual style: 1, choose the game; 2, play it">
+  <img src="docs/images/home-level.png" width="410" alt="Home in the level style: Bit, a sign that says Play and the games on floating islands">
+</p>
+
 ### Optimize for your PC (Windows)
 
 Pick a goal (Recommended, Max FPS, Potato PC or Battery) and one click suggests what helps on your hardware,
@@ -41,14 +51,14 @@ whether a change helped instead of taking our word for it. No admin.
 
 <p align="center"><img src="docs/images/optimize.png" width="760" alt="The Optimize page listing the changes it would make, each with a checkbox"></p>
 
-### Graphics presets and Fast Flags
+### Graphics and Fast Flags
 
 Auto, Potato, Lowest, Low, Medium and High, made only of flags on
 [Roblox's allowlist](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569).
 The editor adds, imports, exports, searches and checks flags, and warns about the ones Roblox ignores.
 Save sets as profiles.
 
-<p align="center"><img src="docs/images/flags.png" width="760" alt="The Fast Flags page with graphics presets and a suggestion for the graphics card"></p>
+<p align="center"><img src="docs/images/flags.png" width="760" alt="The Graphics page with the quality choices and a suggestion for the graphics card"></p>
 
 ### Mods without digging through folders
 

@@ -3,6 +3,31 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.16.0 — Visual novo, com dois estilos para escolher
+
+### Visual novo (Windows)
+
+- **O Blox Code foi redesenhado inteiro, em dois estilos.** Você troca em **Aparência → Estilo**, na hora, e os dois
+  têm versão clara e escura:
+  - **Manual de montar** (o padrão): tudo em passos, como a folha de instruções de um brinquedo de encaixar. 1, escolha
+    o jogo; 2, jogue.
+  - **Fase do Bit**: uma fase de jogo em pixel, com o Bit, a árvore e os seus jogos em ilhas no céu.
+- **A janela que abre o Roblox também mudou.** No Manual, o Bit é montado peça por peça enquanto o Roblox baixa. Na
+  Fase, ele anda até a bandeira.
+- **Início mais simples:** escolha o jogo e aperte Jogar, ou cole o link de um jogo.
+- **Menos texto e palavras mais fáceis** em Otimizar, Gráficos (a antiga página Fast Flags), Mods e Configurações.
+- **A cor dos botões** continua em Aparência, com cores novas para cada estilo. O verde-água de antes saiu.
+
+### O que mudou de lugar ou de jeito (Windows)
+
+- **Abrir o Studio** e **Reinstalar o Roblox** ficam no rodapé da janela. Na Fase com a janela pequena, no menu Ajustes.
+- **A transparência da janela vem desligada**, mesmo para quem usava. Ligue de novo em **Aparência → Transparência**;
+  ela só existe no Manual de montar.
+- **Enter não confirma mais o que apaga coisas**, como desinstalar: agora é preciso clicar no botão.
+- **As animações param quando o Blox Code não está na frente**, para não gastar o processador à toa.
+
+Suas configurações, flags, perfis, jogos fixados e mods continuam como estavam. No Linux o visual ainda é o de antes.
+
 ## 1.15.1 — Atualização automática pelo GitHub
 
 - **A atualização automática voltou a funcionar.** O Blox Code agora procura a versão nova direto na página do

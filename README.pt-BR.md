@@ -4,7 +4,7 @@
 
 <p align="center">
   Um launcher de Roblox de código aberto para <b>Windows</b> e <b>Linux</b>.<br>
-  Presets gráficos, Fast Flags, mods e otimização com um clique, com um mascote que anda na barra de progresso.
+  Presets gráficos, Fast Flags, mods e otimização com um clique, e dois estilos para escolher.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Português</b></p>
 
-<p align="center"><img src="docs/images/launch.gif" width="560" alt="A janela de abertura: o Bit anda na barra de progresso enquanto o Roblox baixa"></p>
+<p align="center"><img src="docs/images/launch.gif" width="560" alt="A janela de abertura: o Bit é montado peça por peça enquanto o Roblox baixa"></p>
 
 ## Baixar
 
@@ -34,6 +34,16 @@ Não precisa de admin. O que mudou em cada versão está no [log de atualizaçõ
 
 O app está em português e em inglês no Windows (muda em Aparência → Idioma). No Linux, por enquanto, só em inglês.
 
+### Dois estilos (Windows)
+
+Como a folha de instruções de um brinquedo de encaixar, ou como uma fase de jogo em pixel. Troque em
+**Aparência → Estilo**; os dois têm versão clara e escura.
+
+<p align="center">
+  <img src="docs/images/home.pt.png" width="410" alt="O Início no Manual de montar: 1, escolha o jogo; 2, jogue">
+  <img src="docs/images/home-level.pt.png" width="410" alt="O Início na Fase do Bit: o Bit, uma placa de Jogar e os jogos em ilhas no céu">
+</p>
+
 ### Otimiza para o seu PC (Windows)
 
 Escolha um objetivo (Recomendado, FPS máximo, PC batata ou Bateria) e um clique sugere o que ajuda no seu
@@ -44,14 +54,14 @@ ajudou em vez de acreditar na gente. Sem admin.
 
 <p align="center"><img src="docs/images/optimize.pt.png" width="760" alt="A página Otimizar com a lista de mudanças, cada uma com uma caixa de marcar"></p>
 
-### Presets gráficos e Fast Flags
+### Gráficos e Fast Flags
 
 Auto, Batata, Mínimo, Baixo, Médio e Alto, feitos só com flags da
 [allowlist do Roblox](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569).
 O editor adiciona, importa, exporta, busca e confere flags, e avisa quais o Roblox ignora. Dá para salvar
 conjuntos como perfis.
 
-<p align="center"><img src="docs/images/flags.pt.png" width="760" alt="A página Fast Flags com os presets gráficos e uma sugestão para a placa de vídeo"></p>
+<p align="center"><img src="docs/images/flags.pt.png" width="760" alt="A página Gráficos com as qualidades e uma sugestão para a placa de vídeo"></p>
 
 ### Mods sem fuçar pasta
 
