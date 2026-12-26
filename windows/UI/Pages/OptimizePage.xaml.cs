@@ -28,6 +28,12 @@ public partial class OptimizePage : UserControl
     {
         _window = window;
         InitializeComponent();
+        if (ThemeManager.Style == AppStyle.Fase)
+        {
+            // No steps in the level: the button goes up beside the name of the PC and speaks for itself.
+            GoalTitle.Visibility = ApplyTitle.Visibility = Visibility.Collapsed;
+            ApplyStep.Margin = new Thickness(0, -58, 0, 0);
+        }
         Localizer.Apply(this);
 
         var pc = PcProfile.Current;

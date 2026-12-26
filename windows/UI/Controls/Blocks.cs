@@ -108,19 +108,73 @@ public sealed class Section : Block
     }
 }
 
-/// <summary>What a page's pieces go in, one under the other. The last section takes what is left of the window, so its ground goes down to the bottom.</summary>
+/// <summary>
+/// What a page's pieces go in, one under the other. The last section takes what is left of the window, so its
+/// ground goes down to the bottom. In "Manual de montar" a section can share the line of the one before it.
+/// </summary>
 public sealed class PagePanel : StackPanel
 {
+    // A page's margin at each side is 32; two sections side by side share one between them.
+    private const double Least = 760, Overlap = 16;
+
+    /// <summary>On a <see cref="Section"/>: at the right of the one before it, when the style and the window have the room.</summary>
+    public static readonly DependencyProperty BesideProperty = DependencyProperty.RegisterAttached(
+        "Beside", typeof(bool), typeof(PagePanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+
+    public static bool GetBeside(UIElement element) => (bool)element.GetValue(BesideProperty);
+    public static void SetBeside(UIElement element, bool value) => element.SetValue(BesideProperty, value);
+
+    /// <summary>The pieces showing, by line: one, or two that go side by side.</summary>
+    private List<List<UIElement>> Lines(double width)
+    {
+        bool room = ThemeManager.Style == AppStyle.Manual && width >= Least;
+        var lines = new List<List<UIElement>>();
+        foreach (UIElement child in InternalChildren)
+        {
+            if (child.Visibility == Visibility.Collapsed)
+                continue;
+            if (room && GetBeside(child) && lines.Count > 0 && lines[^1] is [Section] line)
+                line.Add(child);
+            else
+                lines.Add(new() { child });
+        }
+        return lines;
+    }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        double height = 0, width = 0;
+        foreach (var line in Lines(available.Width))
+        {
+            double each = line.Count == 1 ? available.Width : available.Width / 2 + Overlap;
+            foreach (var piece in line)
+                piece.Measure(new Size(each, double.PositiveInfinity));
+            height += line.Max(p => p.DesiredSize.Height);
+            width = Math.Max(width, line.Max(p => p.DesiredSize.Width));
+        }
+        return new Size(double.IsInfinity(available.Width) ? width : available.Width, height);
+    }
+
     protected override Size ArrangeOverride(Size size)
     {
-        var used = base.ArrangeOverride(size);
-        double left = size.Height - DesiredSize.Height + Margin.Top + Margin.Bottom;
-        if (left > 0 && InternalChildren.OfType<UIElement>().LastOrDefault(c => c.Visibility == Visibility.Visible) is Section last)
+        double y = 0;
+        var lines = Lines(size.Width);
+        foreach (var line in lines)
         {
-            double top = LayoutInformation.GetLayoutSlot(last).Y;
-            last.Arrange(new Rect(0, top, size.Width, last.DesiredSize.Height + left));
+            double tall = line.Max(p => p.DesiredSize.Height);
+            if (line == lines[^1] && line[0] is Section)
+                tall = Math.Max(tall, size.Height - y);
+            if (line.Count == 1)
+                line[0].Arrange(new Rect(0, y, size.Width, tall));
+            else
+            {
+                double each = size.Width / 2 + Overlap;
+                line[0].Arrange(new Rect(0, y, each, tall));
+                line[1].Arrange(new Rect(size.Width - each, y, each, tall));
+            }
+            y += tall;
         }
-        return used;
+        return size;
     }
 }
 

@@ -14,7 +14,7 @@
                         <DockPanel>
                             <TextBlock Text="1" Style="{StaticResource Text.Step}" Margin="-7,8,10,0" VerticalAlignment="Top" />
                             <StackPanel>
-                                <TextBlock Text="What do you want?" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
+                                <TextBlock x:Name="GoalTitle" Text="What do you want?" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
                                 <ui:ChoiceGrid x:Name="GoalSegments" />
                                 <TextBlock x:Name="GoalHint" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
                                 <DockPanel x:Name="ResultRow" Margin="0,8,0,0" Visibility="Collapsed">
@@ -23,10 +23,10 @@
                                 </DockPanel>
                             </StackPanel>
                         </DockPanel>
-                        <DockPanel>
+                        <DockPanel x:Name="ApplyStep">
                             <TextBlock Text="2" Style="{StaticResource Text.Step}" Margin="-7,8,10,0" VerticalAlignment="Top" />
                             <StackPanel>
-                                <TextBlock Text="Apply it" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
+                                <TextBlock x:Name="ApplyTitle" Text="Apply it" Style="{StaticResource Text.Group}" Margin="0,0,0,10" />
                                 <StackPanel x:Name="StartButtons">
                                     <Button x:Name="OptimizeButton" Style="{StaticResource Button.Main}" Padding="8,0" Content="Optimize this PC" Click="OnOptimize" />
                                     <Button x:Name="UndoButton" Style="{StaticResource Button.Ghost}" Margin="0,4,0,0" Content="Undo everything" Click="OnUndo" ToolTipService.ShowOnDisabled="True"
@@ -55,7 +55,7 @@
                 </StackPanel>
             </ui:Section>
 
-            <ui:Section Title="While you play">
+            <ui:Section ui:PagePanel.Beside="True" Title="While you play">
                 <ui:RowsPanel>
                     <ui:SettingRow Title="Roblox first in line" Description="Fewer hitches when something else keeps the PC busy."
                                    ToolTip="Above-normal priority, and no slowing down to save power. Fewer hitches when something else is busy; no difference when nothing is.">
