@@ -8,7 +8,7 @@
 
             <!-- Nothing recorded: Bit says how to begin, and there is no row of zeros -->
             <ui:Section x:Name="EmptySection" Visibility="Collapsed">
-                <DockPanel Margin="0,12,0,0">
+                <DockPanel Margin="0,4,0,0">
                     <ui:BitStand DockPanel.Dock="Right" Unit="7" OnlyModel="True" VerticalAlignment="Center" Margin="28,0,40,0" />
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="480">
                         <TextBlock x:Name="EmptyTitle" Style="{StaticResource Text.H1}" Margin="0,0,0,4" TextWrapping="Wrap" />
