@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Settings" Description="How Roblox opens and what happens while you play." />
 
             <ui:Section Title="Launching">
@@ -32,7 +32,7 @@
                             <CheckBox x:Name="Cleanup" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
-                    <ui:SettingRow Title="Download updates while you play" Description="So Roblox opens faster the next time."
+                    <ui:SettingRow Title="Update while you play" Description="So Roblox opens faster the next time."
                                    ToolTip="A new Roblox version is fetched in the background after a couple of minutes in a game, so the next launch only has to unpack it.">
                         <ui:SettingRow.Actions>
                             <CheckBox x:Name="PrefetchToggle" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
@@ -143,15 +143,11 @@
                 </ui:RowsPanel>
             </ui:Section>
 
-            <ui:Section Title="Uninstall">
-                <ui:RowsPanel>
-                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Uninstall Blox Code" Description="Removes the app, its shortcuts and everything it saved on this PC, your mods included.">
-                        <ui:SettingRow.Actions>
-                            <Button x:Name="UninstallButton" Style="{StaticResource Button.Danger}" Content="Uninstall" Click="OnUninstall" />
-                        </ui:SettingRow.Actions>
-                    </ui:SettingRow>
-                </ui:RowsPanel>
+            <ui:Section Title="Uninstall Blox Code" Description="Removes the app, its shortcuts and everything it saved on this PC, your mods included.">
+                <ui:Section.Actions>
+                    <Button x:Name="UninstallButton" Style="{StaticResource Button.Danger}" Content="Uninstall" Click="OnUninstall" />
+                </ui:Section.Actions>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

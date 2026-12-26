@@ -3,28 +3,35 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel MaxWidth="560" Margin="32,12,32,24">
-            <Button x:Name="BitButton" Style="{StaticResource Button.Ghost}" Background="Transparent" HorizontalAlignment="Center" Padding="16,4" Click="OnPoke"
-                    ToolTip="Hi, I'm Bit" AutomationProperties.Name="Hi, I'm Bit">
-                <ui:BitStand x:Name="Mascot" Unit="6" />
-            </Button>
-            <TextBlock Text="Blox Code" Style="{StaticResource Text.Display}" HorizontalAlignment="Center" Margin="0,16,0,0" />
-            <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,2,0,24" />
+        <Grid Margin="{StaticResource Page.Margin}">
+            <!-- Bit at the left, everything there is to say at the right -->
+            <DockPanel x:Name="Columns" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,40,0,32">
+                <Button x:Name="BitButton" Style="{StaticResource Button.Ghost}" Background="Transparent" Width="220" VerticalAlignment="Top" Padding="0,8" Click="OnPoke"
+                        ToolTip="Hi, I'm Bit" AutomationProperties.Name="Hi, I'm Bit">
+                    <ui:BitStand x:Name="Mascot" Unit="7" />
+                </Button>
+                <StackPanel>
+                    <TextBlock Text="Blox Code" Style="{StaticResource Text.Display}" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" HorizontalAlignment="Left" Margin="0,4,0,20" />
 
-            <TextBlock Style="{StaticResource Text.Body}" Text="Blox Code opens Roblox your way: lighter on a weak PC, with your graphics, your mods and Bit." />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,14,0,0"
-                       Text="Its update and launch flow was reverse-engineered from Bloxstrap with REA and rewritten from scratch." />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,8,0,0"
-                       Text="Blox Code is a fan project and isn't affiliated with Roblox Corporation, Anthropic or the Bloxstrap team. Bloxstrap is MIT-licensed. Thank you to its contributors." />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Blox Code opens Roblox your way: lighter on a weak PC, with your graphics, your mods and Bit." />
+                    <TextBlock Style="{StaticResource Text.Muted}" Margin="0,14,0,0"
+                               Text="Its update and launch flow was reverse-engineered from Bloxstrap with REA and rewritten from scratch." />
+                    <TextBlock Style="{StaticResource Text.Muted}" Margin="0,8,0,0"
+                               Text="Blox Code is a fan project and isn't affiliated with Roblox Corporation, Anthropic or the Bloxstrap team. Bloxstrap is MIT-licensed. Thank you to its contributors." />
 
-            <ui:Flow Margin="0,24,0,0" Gap="8">
-                <Button x:Name="SourceButton" Style="{StaticResource Button.Secondary}" Content="Source code" Click="OnSource" />
-                <Button x:Name="ReportButton" Style="{StaticResource Button.Secondary}" Content="Save a report" Click="OnSaveReport"
-                        ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
-                <Button Style="{StaticResource Button.Secondary}" Content="Open install folder" Click="OnOpenBase" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Open logs" Click="OnOpenLogs" />
-                <Button Style="{StaticResource Button.Ghost}" Margin="-16,0,0,0" Content="Bloxstrap on GitHub" Click="OnBloxstrap" />
-            </ui:Flow>
-        </StackPanel>
+                    <ui:Flow Margin="0,24,0,0" Gap="8">
+                        <Button x:Name="SourceButton" Style="{StaticResource Button.Secondary}" Content="Source code" Click="OnSource" />
+                        <Button x:Name="ReportButton" Style="{StaticResource Button.Secondary}" Content="Save a report" Click="OnSaveReport"
+                                ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
+                    </ui:Flow>
+                    <ui:Flow Margin="-16,8,-16,0" Gap="0">
+                        <Button Style="{StaticResource Button.Ghost}" Content="Open install folder" Click="OnOpenBase" />
+                        <Button Style="{StaticResource Button.Ghost}" Content="Open logs" Click="OnOpenLogs" />
+                        <Button Style="{StaticResource Button.Ghost}" Content="Bloxstrap on GitHub" Click="OnBloxstrap" />
+                    </ui:Flow>
+                </StackPanel>
+            </DockPanel>
+        </Grid>
     </ScrollViewer>
 </UserControl>

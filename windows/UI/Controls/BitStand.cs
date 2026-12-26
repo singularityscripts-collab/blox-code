@@ -16,6 +16,8 @@ public sealed class BitStand : Decorator
 {
     public double Unit { get; set; } = 6;
     public bool Scene { get; set; }
+    /// <summary>For pages where the level already has Bit in its sky: there, nothing is drawn here.</summary>
+    public bool OnlyModel { get; set; }
 
     private BitMascot? _bit;
     private BitModel? _model;
@@ -42,6 +44,11 @@ public sealed class BitStand : Decorator
         {
             // The plate goes back to the right; that much more on the left centres his body.
             Child = _model = new BitModel { Unit = Unit, HorizontalAlignment = HorizontalAlignment.Center, RenderTransform = new TranslateTransform() };
+            return;
+        }
+        if (OnlyModel)
+        {
+            Visibility = Visibility.Collapsed;
             return;
         }
         _bit = new BitMascot { Unit = Unit, IsAnimated = Store.Settings.AnimateMascot, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };

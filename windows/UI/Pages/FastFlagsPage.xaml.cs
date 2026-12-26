@@ -34,7 +34,12 @@ public partial class FastFlagsPage : UserControl
 
         Sync();
         LoadGameSettings();
+        // Roblox may have been opened or closed while the person was away from this window.
+        Loaded += (_, _) => _window.Activated += OnBack;
+        Unloaded += (_, _) => _window.Activated -= OnBack;
     }
+
+    private void OnBack(object? sender, EventArgs e) => LoadGameSettings();
 
     // ---- Roblox's own settings (GlobalBasicSettings_13.xml) --------------------------------------
 
@@ -46,12 +51,9 @@ public partial class FastFlagsPage : UserControl
         var settings = RobloxSettingsFile.Read();
         bool open = MultiInstance.RunningPlayers() > 0;
         GameSettingsCard.IsEnabled = settings is not null && !open;
-        GameSettingsNote.Text = settings is null
-            ? L.T("Roblox hasn't saved its settings on this PC yet. Open it once, then come back.")
-            : open
-                ? L.T("Close Roblox to change these: it saves its own settings when it closes and would undo yours.")
-                : "";
-        GameSettingsNote.Visibility = GameSettingsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        GameSettingsNote.Title = settings is null ? L.T("Roblox hasn't saved its settings on this PC yet.") : L.T("Close Roblox to change these options.");
+        GameSettingsNote.Description = settings is null ? L.T("Open it once, then come back.") : L.T("It saves its own settings when it closes and would undo yours.");
+        GameSettingsNote.Visibility = GameSettingsCard.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
         if (settings is null)
             return;
 
@@ -280,7 +282,7 @@ public partial class FastFlagsPage : UserControl
         _syncing = false;
 
         int custom = Store.Settings.FastFlags.Keys.Count(k => !FastFlagPresets.PresetFlags.Contains(k));
-        EditorRow.Description = custom switch
+        EditorSection.Description = custom switch
         {
             0 => L.T("For those who already know Fast Flags: add your own or paste a JSON."),
             1 => L.T("You have 1 flag of your own."),

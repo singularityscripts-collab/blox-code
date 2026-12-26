@@ -41,11 +41,12 @@ public partial class StatsPage : UserControl
         PeriodSection.Visibility = Show(!empty);
         if (empty)
         {
-            DaysSection.Visibility = TopSection.Visibility = Visibility.Collapsed;
+            TopSection.Visibility = Visibility.Collapsed;
+            DrawNoDays();
             bool on = Store.Settings.RememberGames;
             EmptyTitle.Text = on ? L.T("Nothing here yet") : L.T("Your games aren't being remembered");
             EmptyText.Text = on
-                ? L.T("Play a game through Blox Code and your time shows up here. It stays on this PC.")
+                ? L.T("Play a game through Blox Code and your time shows up here.")
                 : L.T("Turn on \"Remember the games I play\" in Settings to see your play time here.");
             EmptyButton.Content = on ? L.T("Go to Home") : L.T("Open Settings");
             return;
@@ -82,29 +83,61 @@ public partial class StatsPage : UserControl
         return panel;
     }
 
+    /// <summary>Margins that leave the same gap between columns, none at the ends of the chart, and every column as wide as the next.</summary>
+    private static Thickness Beside(int i, int count, double gap) => new(i * gap / count, 0, (count - 1 - i) * gap / count, 0);
+
+    /// <summary>The week still to be played: seven empty places, with nothing written over them.</summary>
+    private void DrawNoDays()
+    {
+        DayChart.Height = EmptyDay.Tall;
+        for (int i = 0; i < 7; i++)
+        {
+            DayChart.ColumnDefinitions.Add(new ColumnDefinition());
+            var place = new EmptyDay { Margin = Beside(i, 7, 12) };
+            Grid.SetColumn(place, i);
+            DayChart.Children.Add(place);
+        }
+        ChartStart.Text = DateTime.Now.AddDays(-6).ToString("d MMM");
+    }
+
     /// <summary>One bar per day (the last 30 for "All time"), its height the time played that day; the tallest says how much that was.</summary>
     private void DrawDays(PlayReport report)
     {
         var days = report.Days.TakeLast(30).ToList();
         DayChart.Children.Clear();
         DayChart.ColumnDefinitions.Clear();
+        DayNames.Children.Clear();
+        DayNames.ColumnDefinitions.Clear();
+        bool named = days.Count <= 7;   // Room for each day's name; otherwise only the first and the last say which they are.
+        DayNames.Visibility = Show(named);
+        ChartEnds.Visibility = Show(!named);
         double most = Math.Max(days.Count == 0 ? 0 : days.Max(d => d.Time.TotalMinutes), 1);
         int best = days.FindIndex(d => d.Time > TimeSpan.Zero && d.Time.TotalMinutes >= most);
-        double gap = days.Count > 14 ? 2 : 6;
+        double gap = days.Count > 14 ? 4 : 12;
         for (int i = 0; i < days.Count; i++)
         {
             DayChart.ColumnDefinitions.Add(new ColumnDefinition());
             var (day, time) = days[i];
             bool played = time > TimeSpan.Zero;
-            var bar = new Border { Height = played ? Math.Max(4, Math.Round(BarHeight * time.TotalMinutes / most)) : 2, VerticalAlignment = VerticalAlignment.Bottom };
+            var bar = new Border { Height = played ? Math.Max(4, Math.Round(BarHeight * time.TotalMinutes / most)) : 2, MaxWidth = 56, VerticalAlignment = VerticalAlignment.Bottom };
             bar.SetResourceReference(Border.BackgroundProperty, played ? "Brush.AccentFill" : "Brush.Border");
             if (played)
                 bar.SetResourceReference(Border.CornerRadiusProperty, "Progress.Corner");
             // The whole column answers the pointer: a day of ten minutes is a very low bar.
-            var column = new Border { Child = bar, Background = Brushes.Transparent, Padding = new Thickness(i == 0 ? 0 : gap, 0, i == days.Count - 1 ? 0 : gap, 0),
+            var column = new Border { Child = bar, Background = Brushes.Transparent, Padding = Beside(i, days.Count, gap),
                 ToolTip = $"{day:ddd d MMM}: {(played ? GameHistory.Duration(time) : L.T("no play"))}" };
             Grid.SetColumn(column, i);
             DayChart.Children.Add(column);
+            if (named)
+            {
+                bool today = i == days.Count - 1;
+                var name = new TextBlock { Text = today ? L.T("today") : day.ToString("ddd").TrimEnd('.'), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.NoWrap }
+                    .Styled(today ? "Text.H2" : "Text.Muted");
+                var under = new Border { Child = name, Padding = column.Padding };
+                Grid.SetColumn(under, i);
+                DayNames.ColumnDefinitions.Add(new ColumnDefinition());
+                DayNames.Children.Add(under);
+            }
             if (i != best)
                 continue;
             // Wider than its bar when there are thirty of them, and still inside the chart at both ends.

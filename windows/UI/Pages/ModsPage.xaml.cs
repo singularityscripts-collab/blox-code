@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BloxCode.Core;
@@ -195,26 +196,30 @@ public partial class ModsPage : UserControl
             section.Visibility = _tab == AllTab || _tab == group ? Visibility.Visible : Visibility.Collapsed;
             rows.Children.Clear();
             if (section.Visibility == Visibility.Visible)
-                foreach (var slot in ModCatalog.Groups.Single(g => g.Key == group))
-                    rows.Children.Add(SlotRow(slot));
+            {
+                var slots = ModCatalog.Groups.Single(g => g.Key == group).ToList();
+                rows.Margin = new Thickness(0, slots.Count == 1 ? -10 : 0, 0, 0);   // Its sentence stands under the title, as a section's does.
+                foreach (var slot in slots)
+                    rows.Children.Add(SlotRow(slot, alone: slots.Count == 1));
+                // One file in the group: its buttons go beside the group's title, which already says what it is.
+                section.Actions = slots.Count == 1 ? SlotButtons(slots[0], ModCatalog.CurrentFile(slots[0])) : null;
+            }
         }
     }
 
-    private FrameworkElement SlotRow(ModSlot slot)
+    private Flow SlotButtons(ModSlot slot, string? current)
     {
-        string? current = ModCatalog.CurrentFile(slot);
-
         var buttons = new Flow();
         if (slot.Kind == ModKind.Sound)
         {
-            var play = new Button { Content = "\uE768", FontSize = 12, Width = 36, Height = 36, Padding = new Thickness(), Margin = new Thickness(-12, 0, 0, 0),
+            var play = new Button { Content = "\uE768", FontSize = 12, Width = 36, Height = 36, Padding = new Thickness(),
                 ToolTip = current is null ? L.T("Play Roblox's sound") : L.T("Play your sound") }.Styled("Button.Ghost");
             System.Windows.Automation.AutomationProperties.SetName(play, L.F($"{play.ToolTip}: {slot.Title}"));
             play.SetResourceReference(Control.FontFamilyProperty, "Font.Icons");
             play.Click += (_, _) => PlaySound(slot, current);
             buttons.Children.Add(play);
         }
-        var choose = new Button { Content = current is null ? L.T("Choose file…") : L.T("Change…") }.Styled("Button.Secondary");
+        var choose = new Button { Content = L.T("Change…"), ToolTip = L.T("Choose file…") }.Styled("Button.Secondary");
         System.Windows.Automation.AutomationProperties.SetName(choose, L.F($"Choose a file for {slot.Title}"));
         choose.Click += (_, _) => Pick(slot);
         buttons.Children.Add(choose);
@@ -225,11 +230,14 @@ public partial class ModsPage : UserControl
             reset.Click += (_, _) => Run(() => ModCatalog.Reset(slot));
             buttons.Children.Add(reset);
         }
+        return buttons;
+    }
 
-        var row = new SettingRow { Title = slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = buttons };
-        if (current is null)
-            row.Status(L.T("Roblox default"), "Brush.TextMuted");
-        else
+    private FrameworkElement SlotRow(ModSlot slot, bool alone)
+    {
+        string? current = ModCatalog.CurrentFile(slot);
+        var row = new SettingRow { Title = alone ? "" : slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = alone ? null : SlotButtons(slot, current) };
+        if (current is not null)
         {
             var info = new FileInfo(current);
             row.Status(ModPresets.OwnerOf(slot.Targets[0]) is { } preset
@@ -237,25 +245,30 @@ public partial class ModsPage : UserControl
                 : L.F($"Yours, {Size(info.Length)}, changed {info.LastWriteTime:d MMM}"), "Brush.Accent");
         }
 
+        RowsPanel.SetWide(row, alone);
         // A file from Explorer can be dropped anywhere on the row, which says so while it is over it.
-        var outline = new StyleBox { Margin = new Thickness(-8), BorderThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-        outline.SetResourceReference(StyleBox.BorderBrushProperty, "Brush.AccentLine");
-        var place = new Grid { Background = Brushes.Transparent, AllowDrop = true, ToolTip = L.F($"{slot.FileTypes}. You can drop a file here."), Children = { row, outline } };
-        place.DragOver += (_, e) =>
+        (row.AllowDrop, row.ToolTip) = (true, L.F($"{slot.FileTypes}. You can drop a file here."));
+        row.Loaded += (_, _) =>
+        {
+            if (VisualTreeHelper.GetChildrenCount(row) > 0 && VisualTreeHelper.GetChild(row, 0) is Panel all)
+                all.Background = Brushes.Transparent;   // Its empty places answer too.
+        };
+        var outline = new DropOutline(row);
+        row.DragOver += (_, e) =>
         {
             bool fits = DroppedFile(e) is { } f && ModCatalog.Accepts(slot, f);
             e.Effects = fits ? DragDropEffects.Copy : DragDropEffects.None;
-            outline.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
+            outline.Show(fits);
             e.Handled = true;
         };
-        place.DragLeave += (_, _) => outline.Visibility = Visibility.Collapsed;
-        place.Drop += (_, e) =>
+        row.DragLeave += (_, _) => outline.Show(false);
+        row.Drop += (_, e) =>
         {
-            outline.Visibility = Visibility.Collapsed;
+            outline.Show(false);
             if (DroppedFile(e) is { } file)
                 Run(() => ModCatalog.Apply(slot, file));
         };
-        return place;
+        return row;
     }
 
     /// <summary>A 44 px tile with what the slot really looks like: the cursor's image, or "Aa" in the chosen font. Otherwise none.</summary>
@@ -408,6 +421,29 @@ public partial class ModsPage : UserControl
 
     private void OnOpenFolder(object sender, RoutedEventArgs e) =>
         Shell.Open(Paths.Modifications, Window.GetWindow(this));
+}
+
+/// <summary>The line around a row while a file it can take is over it. It is drawn over the row, which stays a row for its panel.</summary>
+internal sealed class DropOutline : Adorner
+{
+    public DropOutline(UIElement row) : base(row) => IsHitTestVisible = false;
+
+    public void Show(bool yes)
+    {
+        if (yes == Parent is not null || AdornerLayer.GetAdornerLayer(AdornedElement) is not { } layer)
+            return;
+        if (yes)
+            layer.Add(this);
+        else
+            layer.Remove(this);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double round = ThemeManager.Style == AppStyle.Manual ? 4 : 0;
+        var line = new Pen((Brush)FindResource("Brush.AccentLine"), 2);
+        dc.DrawRoundedRectangle(null, line, new Rect(-8, -7, AdornedElement.RenderSize.Width + 16, AdornedElement.RenderSize.Height + 14), round, round);
+    }
 }
 
 internal static class StyleExtensions

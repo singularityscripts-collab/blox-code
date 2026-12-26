@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel x:Name="Body" Margin="0,0,0,32">
+        <ui:PagePanel x:Name="Body" Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Mods" Description="Swap Roblox's own files for yours.">
                 <ui:PageBand.Actions>
                     <ui:Flow>
@@ -43,6 +43,6 @@
                     </ItemsControl>
                 </StackPanel>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

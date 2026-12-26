@@ -199,27 +199,27 @@ public partial class OptimizePage : UserControl
             var player = Optimizer.Pc.Processes(Optimizer.PlayerProcess).FirstOrDefault(p => owners?.Contains(p.Pid) == true);
             if (player is null)
             {
-                MeasureRow.Description = L.T("Open a game first, then come back and click Measure FPS.");
+                MeasureSection.Description = L.T("Open a game first, then come back and click Measure FPS.");
                 return;
             }
             for (int left = 5; left > 0; left--)
             {
-                MeasureRow.Description = L.F($"Go to the game now: counting starts in {left}…");
+                MeasureSection.Description = L.F($"Go to the game now: counting starts in {left}…");
                 await Task.Delay(1000);
             }
-            MeasureRow.Description = L.F($"Counting frames for {MeasureFor.TotalSeconds:0} seconds. Stay in the game…");
+            MeasureSection.Description = L.F($"Counting frames for {MeasureFor.TotalSeconds:0} seconds. Stay in the game…");
             IntPtr window;
             using (var process = System.Diagnostics.Process.GetProcessById(player.Pid))
                 window = process.MainWindowHandle;
             var times = await FrameMeter.MeasureAsync(window, MeasureFor);
             if (times is null)
             {
-                MeasureRow.Description = L.T("This Windows doesn't let other programs count frames. It needs Windows 10 version 1903 or newer.");
+                MeasureSection.Description = L.T("This Windows doesn't let other programs count frames. It needs Windows 10 version 1903 or newer.");
                 return;
             }
             if (FrameStats.From(times) is not { } result)
             {
-                MeasureRow.Description = L.T("Almost no frames appeared. Was the game minimized, or closed? Try again with it on the screen.");
+                MeasureSection.Description = L.T("Almost no frames appeared. Was the game minimized, or closed? Try again with it on the screen.");
                 return;
             }
             Store.State.FrameReadings.Insert(0, new FrameReading { At = DateTime.Now, Fps = result.Fps, LowFps = result.LowFps, Setup = FastFlagPresets.CurrentGraphicsPreset?.ToString() ?? "Custom" });
@@ -227,7 +227,7 @@ public partial class OptimizePage : UserControl
                 Store.State.FrameReadings.RemoveRange(FrameStats.Keep, Store.State.FrameReadings.Count - FrameStats.Keep);
             Store.SaveState();
             Logger.Info("OptimizePage::Measure", $"{result.Fps:0.0} FPS, slowest 1% at {result.LowFps:0.0}");
-            MeasureRow.Description = Optimizer.Pc.CurrentDisplayMode() is { } screen && result.Fps >= screen.Hz * 0.97
+            MeasureSection.Description = Optimizer.Pc.CurrentDisplayMode() is { } screen && result.Fps >= screen.Hz * 0.97
                 ? L.F($"{result.Fps:0} FPS. That is all your screen can show ({screen.Hz} Hz), so the game may be doing even better.")
                 : L.F($"{result.Fps:0} FPS. The slowest moments were at {result.LowFps:0}.");
             ShowReadings();
@@ -235,7 +235,7 @@ public partial class OptimizePage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("OptimizePage::Measure", ex.Message);
-            MeasureRow.Description = L.F($"Couldn't measure: {ex.Message}");
+            MeasureSection.Description = L.F($"Couldn't measure: {ex.Message}");
         }
         finally
         {

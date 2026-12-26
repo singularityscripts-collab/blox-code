@@ -3,16 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Stats" Description="Your time in Roblox. It stays on this PC." />
 
             <!-- Nothing recorded: Bit says how to begin, and there is no row of zeros -->
             <ui:Section x:Name="EmptySection" Visibility="Collapsed">
-                <DockPanel MaxWidth="560" HorizontalAlignment="Left" Margin="0,12,0,0">
-                    <ui:BitStand DockPanel.Dock="Left" Unit="4" VerticalAlignment="Top" Margin="0,0,28,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="EmptyTitle" Style="{StaticResource Text.Group}" Margin="0,0,0,2" TextWrapping="Wrap" />
-                        <TextBlock x:Name="EmptyText" Style="{StaticResource Text.Muted}" Margin="0,0,0,14" />
+                <DockPanel Margin="0,4,0,0">
+                    <ui:BitStand DockPanel.Dock="Right" Unit="7" OnlyModel="True" VerticalAlignment="Center" Margin="28,0,40,0" />
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="480">
+                        <TextBlock x:Name="EmptyTitle" Style="{StaticResource Text.H1}" Margin="0,0,0,4" TextWrapping="Wrap" />
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource Text.Muted}" Margin="0,0,0,16" />
                         <Button x:Name="EmptyButton" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Click="OnEmptyButton" />
                     </StackPanel>
                 </DockPanel>
@@ -33,7 +33,8 @@
             <ui:Section x:Name="DaysSection" Title="Every day">
                 <StackPanel>
                     <Grid x:Name="DayChart" Height="146" Margin="0,4,0,0" />
-                    <DockPanel Margin="0,8,0,0">
+                    <Grid x:Name="DayNames" Margin="0,8,0,0" Visibility="Collapsed" />
+                    <DockPanel x:Name="ChartEnds" Margin="0,8,0,0">
                         <TextBlock DockPanel.Dock="Right" Text="today" Style="{StaticResource Text.H2}" />
                         <TextBlock x:Name="ChartStart" Style="{StaticResource Text.Muted}" />
                     </DockPanel>
@@ -43,6 +44,6 @@
             <ui:Section x:Name="TopSection" Title="Most played" Description="Click one to play it.">
                 <ui:RowsPanel x:Name="TopGames" />
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>
