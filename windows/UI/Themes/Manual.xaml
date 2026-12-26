@@ -86,6 +86,14 @@
         <Setter Property="LineHeight" Value="40" />
     </Style>
     <!-- The big numeral of a step -->
+    <!-- "Blox Code" along the top of a small window -->
+    <Style x:Key="Text.Brand" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Black" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnFrame}" />
+    </Style>
     <Style x:Key="Text.Step" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
         <Setter Property="FontSize" Value="92" />
         <Setter Property="LineHeight" Value="68" />
@@ -253,8 +261,7 @@
                 <ControlTemplate TargetType="ui:DialogBar">
                     <DockPanel Background="{DynamicResource Brush.Frame}">
                         <Button x:Name="PART_Close" DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" />
-                        <TextBlock Text="Blox Code" FontFamily="{StaticResource Font.Display}" FontSize="15" FontWeight="Black" Margin="24,0,0,0"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource Brush.OnFrame}" />
+                        <TextBlock Text="Blox Code" Style="{StaticResource Text.Brand}" Margin="24,0,0,0" />
                     </DockPanel>
                 </ControlTemplate>
             </Setter.Value>

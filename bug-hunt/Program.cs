@@ -1951,7 +1951,7 @@ Check("I2", "velocidade e tempo restante do download só contam o que veio da in
         rate.Add(1 << 20, TimeSpan.FromSeconds(i * 0.25));   // 4 MB/s
     Expect(Math.Abs(rate.PerSecond!.Value / (1 << 20) - 4) < 0.05, $"velocidade: {rate.PerSecond}");
     string text = rate.Describe(120L << 20);
-    Expect(text.EndsWith("MB/s · about 30 s left"), text);
+    Expect(text.EndsWith("MB/s, about 30 s left"), text);
     Expect(rate.Describe(1200L << 20).EndsWith("about 5 min left"), rate.Describe(1200L << 20));
     for (int i = 1; i <= 24; i++)
         rate.Add(128 << 10, TimeSpan.FromSeconds(10 + i * 0.25));   // slows down to 512 KB/s

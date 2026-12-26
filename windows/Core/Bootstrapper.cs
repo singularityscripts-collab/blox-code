@@ -243,7 +243,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                 reported = sum;
             }
             string speed = rate.Describe(total - sum);
-            Report(BootstrapPhase.Downloading, status, (double)sum / total, $"{Mb(sum)} / {Mb(total)}" + (speed.Length > 0 && sum < total ? $" · {speed}" : ""));
+            Report(BootstrapPhase.Downloading, status, (double)sum / total, L.F($"{sum / 1048576.0:0.0} MB of {total / 1048576.0:0} MB") + (speed.Length > 0 && sum < total ? $", {speed}" : ""));
         }
 
         // Two packages with the same MD5 share one cache file: download it once, the other waits.
@@ -732,7 +732,6 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         try { File.Delete(path); } catch { }
     }
 
-    private static string Mb(long bytes) => $"{bytes / 1048576.0:0.0} MB";
 
     private void Report(BootstrapPhase phase, string status, double? fraction = null, string? detail = null) =>
         progress.Report(new BootstrapProgress(phase, status, fraction, detail));

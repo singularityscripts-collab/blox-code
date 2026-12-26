@@ -3,62 +3,32 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:BloxCode.UI"
         Style="{StaticResource Window.Claude}"
-        Title="Blox Code" Width="560" Height="300" ResizeMode="NoResize" Background="{DynamicResource Brush.Sidebar}"
+        Title="Blox Code" Width="560" Height="300" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" KeyDown="OnKeyDown">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
-            <RowDefinition Height="40" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="60" />
         </Grid.RowDefinitions>
+        <ContentControl x:Name="ViewHost" Focusable="False" />
 
-        <!-- Title bar -->
-        <DockPanel Margin="18,0,0,0">
-            <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Foreground="{DynamicResource Brush.Text}" Content="&#xE8BB;" Click="OnCancel" ToolTip="Cancel" />
-            <TextBlock FontFamily="{StaticResource Font.Mono}" FontWeight="Medium" FontSize="13" VerticalAlignment="Center"
-                       Foreground="{DynamicResource Brush.TextMuted}"><Run Text="blox code" /><Run Text="_" Foreground="{DynamicResource Brush.Accent}" /></TextBlock>
-        </DockPanel>
-
-        <!-- Bit walks along the progress bar; the block sits centred between title bar and footer -->
-        <StackPanel x:Name="Block" Grid.Row="2" Margin="60,0,60,0">
-            <Canvas x:Name="Stage" Height="60" Margin="0,0,0,4" ClipToBounds="False" SizeChanged="OnStageSizeChanged">
-                <ui:BitMascot x:Name="Mascot" Unit="3.2" Mood="Walk" Canvas.Bottom="0" Canvas.Left="0"
-                              Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-            </Canvas>
-            <ProgressBar x:Name="Progress" Style="{StaticResource Progress}" Minimum="0" Maximum="1" Value="0" />
-            <!-- Terminal theme: the bar drawn in text -->
-            <TextBlock x:Name="AsciiBar" FontFamily="{StaticResource Font.Mono}" FontSize="15" Foreground="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
-
-            <!-- Status line: "▖ Doing the thing…" with the percentage on the right -->
-            <DockPanel Margin="0,18,0,0">
-                <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontFamily="{StaticResource Font.Mono}" FontSize="13"
-                           Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                <Grid DockPanel.Dock="Left" Width="20" VerticalAlignment="Center">
-                    <ui:BlockSpinner x:Name="Spinner" FontSize="16" Foreground="{DynamicResource Brush.Accent}" />
-                    <TextBlock x:Name="ResultGlyph" FontSize="15" FontFamily="{StaticResource Font.Symbols}" Visibility="Collapsed" />
-                </Grid>
-                <TextBlock x:Name="StatusText" FontSize="15" FontWeight="Medium" Text="Waking up Bit…" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            </DockPanel>
-            <TextBlock x:Name="DetailText" Style="{StaticResource Text.Mono}" Margin="20,5,0,0" Text="(0s · esc to cancel)" />
-        </StackPanel>
-
-        <!-- Footer: channel and version, then Cancel -->
-        <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" />
-        <DockPanel Grid.Row="4" Margin="18,0,18,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="LogButton" Style="{StaticResource Button.Ghost}" Content="Open log" Margin="0,0,6,0" Visibility="Collapsed" Click="OnOpenLog" />
-                <Button x:Name="ReportButton" Style="{StaticResource Button.Ghost}" Content="Save a report" Margin="0,0,6,0" Visibility="Collapsed" Click="OnSaveReport"
+        <!-- When something failed: what can be done, across the whole window -->
+        <Border x:Name="Failure" Grid.Row="1" BorderThickness="0,1.5,0,0" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.Depth1}" Padding="20,12"
+                Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="LogButton" Style="{StaticResource Button.Ghost}" Content="See the log" Padding="12,0" Margin="0,0,4,0" Click="OnOpenLog" />
+                <Button x:Name="ReportButton" Style="{StaticResource Button.Ghost}" Content="Save a report" Padding="12,0" Margin="0,0,8,0" Click="OnSaveReport"
                         ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
-                <Button x:Name="RetryButton" Style="{StaticResource Button.Primary}" Content="Try again" Margin="0,0,8,0" Visibility="Collapsed" Click="OnRetry" />
-                <Button x:Name="CancelButton" Style="{StaticResource Button.Secondary}" Content="Cancel" Click="OnCancel" />
+                <Button x:Name="CloseButton" Style="{StaticResource Button.Secondary}" Content="Close" MinHeight="38" Margin="0,0,8,0" Click="OnCancel" />
+                <Button x:Name="RetryButton" Style="{StaticResource Button.Primary}" Content="Try again" MinHeight="38" />
             </StackPanel>
-            <TextBlock x:Name="VersionText" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
+        </Border>
+
+        <Button Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" Height="40" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnCancel" ToolTip="Cancel"
+                AutomationProperties.Name="Close" />
     </Grid>
 </Window>
