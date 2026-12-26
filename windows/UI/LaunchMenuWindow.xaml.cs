@@ -18,10 +18,9 @@ public partial class LaunchMenuWindow : Window
         InitializeComponent();
         Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
-        VersionText.Text = $"v{App.Version}";
+        VersionText.Text = L.F($"Version {App.Version}");
         LaunchSummary.Text = LaunchMenu.Summary();
         StudioSummary.Text = Store.State.StudioVersionGuid is null ? L.T("Downloads Studio the first time") : L.T("With your Fast Flags");
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;
         KeyDown += (_, e) =>
         {
@@ -47,12 +46,10 @@ public partial class LaunchMenuWindow : Window
 
     private void OnStudio(object sender, RoutedEventArgs e) => Finish(LaunchMenuChoice.LaunchStudio);
 
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
-
     private void OnWhatsNew(object sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        MessageDialog.Show(this, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $" — {n.Title}" : ""),
+        MessageDialog.Show(this, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
             notes?.Body ?? L.T("This build has no notes."));
     }
 
@@ -62,6 +59,7 @@ public partial class LaunchMenuWindow : Window
             Shell.Open(url, this);
     }
 
+    // It is held by anywhere, not only by its bar.
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);

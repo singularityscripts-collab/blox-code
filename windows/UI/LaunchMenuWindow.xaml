@@ -6,58 +6,41 @@
         Title="Blox Code" Width="420" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="40" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
+        <WindowChrome CaptionHeight="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
     <!-- Opened when Blox Code starts without arguments, like Bloxstrap's launch menu:
          play right away, or go to the settings. -->
-    <Grid Background="{DynamicResource Brush.Bg}">
-        <Button Style="{StaticResource Button.CaptionClose}" Foreground="{DynamicResource Brush.Text}" Content="&#xE8BB;" Click="OnClose" ToolTip="Close"
-                HorizontalAlignment="Right" VerticalAlignment="Top" />
+    <StackPanel>
+        <ui:DialogBar />
+        <ui:BitStand x:Name="Mascot" Unit="6" Scene="True" Margin="0,0,0,14" />
+        <StackPanel x:Name="Body" Margin="32,0,32,20">
+            <TextBlock Text="Blox Code" Style="{StaticResource Text.H1}" HorizontalAlignment="Center" />
+            <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,2,0,18" />
 
-        <StackPanel x:Name="Body" Margin="32,44,32,22">
-            <ui:BitMascot x:Name="Mascot" Unit="3" HorizontalAlignment="Center"
-                          Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-            <TextBlock Text="Blox Code" Style="{StaticResource Text.DialogTitle}" HorizontalAlignment="Center" Margin="0,16,0,0" />
-            <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,4,0,26" />
-
-            <Button x:Name="LaunchButton" Style="{StaticResource Button.Primary}" HorizontalContentAlignment="Stretch" Padding="18,14" Click="OnLaunch" IsDefault="True">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="&#xE768;" Style="{StaticResource Text.Icon}" FontSize="16" Margin="0,0,14,0" />
-                    <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Text.Icon}" FontSize="11" Opacity="0.7" />
-                    <StackPanel>
-                        <TextBlock Text="Launch Roblox" />
-                        <TextBlock x:Name="LaunchSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13" FontWeight="Normal" Opacity="0.85" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </DockPanel>
+            <Button x:Name="LaunchButton" Style="{StaticResource Button.Main}" HorizontalContentAlignment="Left" MinHeight="64" Padding="18,10" Click="OnLaunch" IsDefault="True">
+                <StackPanel>
+                    <TextBlock Text="Open Roblox" />
+                    <TextBlock x:Name="LaunchSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnStudio">
+                <StackPanel>
+                    <TextBlock Text="Open Studio" />
+                    <TextBlock x:Name="StudioSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnConfigure">
+                <StackPanel>
+                    <TextBlock Text="Set up Blox Code" />
+                    <TextBlock Text="Graphics, mods, look and more" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" />
+                </StackPanel>
             </Button>
 
-            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Stretch" Padding="18,14" Margin="0,10,0,0" Click="OnStudio">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="&#xE943;" Style="{StaticResource Text.Icon}" FontSize="16" Margin="0,0,14,0" />
-                    <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Text.Icon}" FontSize="11" Opacity="0.7" />
-                    <StackPanel>
-                        <TextBlock Text="Launch Roblox Studio" />
-                        <TextBlock x:Name="StudioSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13" FontWeight="Normal" Opacity="0.85" Margin="0,2,0,0" />
-                    </StackPanel>
-                </DockPanel>
-            </Button>
-
-            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Stretch" Padding="18,14" Margin="0,10,0,0" Click="OnConfigure">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Text="&#xE713;" Style="{StaticResource Text.Icon}" FontSize="16" Margin="0,0,14,0" />
-                    <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Text.Icon}" FontSize="11" Opacity="0.7" />
-                    <StackPanel>
-                        <TextBlock Text="Configure Blox Code" />
-                        <TextBlock Text="Fast Flags, mods, appearance and more" FontFamily="{StaticResource Font.Sans}" FontSize="13" FontWeight="Normal" Opacity="0.85" Margin="0,2,0,0" />
-                    </StackPanel>
-                </DockPanel>
-            </Button>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
-                <Button Style="{StaticResource Button.Ghost}" FontSize="12.5" Padding="10,5" Content="What's new" Click="OnWhatsNew" />
-                <Button x:Name="SourceButton" Style="{StaticResource Button.Ghost}" FontSize="12.5" Padding="10,5" Content="Source code" Click="OnSource" />
-            </StackPanel>
+            <ui:Flow HorizontalAlignment="Center" Margin="0,12,0,0">
+                <Button Style="{StaticResource Button.Ghost}" Content="What's new" Click="OnWhatsNew" />
+                <Button x:Name="SourceButton" Style="{StaticResource Button.Ghost}" Content="Source code" Click="OnSource" />
+            </ui:Flow>
         </StackPanel>
-    </Grid>
+    </StackPanel>
 </Window>
