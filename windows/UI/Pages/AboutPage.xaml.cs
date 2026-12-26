@@ -10,7 +10,16 @@ public partial class AboutPage : UserControl
     {
         InitializeComponent();
         Localizer.Apply(this);
-        VersionText.Text = L.F($"Version {App.Version}, .NET {Environment.Version}");
+        VersionText.Text = L.F($"Version {App.Version}");
+        VersionText.ToolTip = $".NET {Environment.Version}";
+        // Bit beside the words, or over them when the window is narrow.
+        Columns.SizeChanged += (_, e) =>
+        {
+            bool narrow = Columns.ActualWidth < 620;
+            DockPanel.SetDock(BitButton, narrow ? Dock.Top : Dock.Left);
+            BitButton.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 36, 0);
+            BitButton.HorizontalAlignment = HorizontalAlignment.Left;
+        };
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
