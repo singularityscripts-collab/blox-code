@@ -15,16 +15,31 @@ public static class SelfTest
 {
     private static int _failures;
 
-    public static int Run()
+    /// <summary>
+    /// Everything this process saves goes to a temporary folder from here on. Must happen before
+    /// anything reads Paths: every location is derived from these.
+    /// </summary>
+    public static string UseThrowawayHome()
     {
         string sandbox = Path.Combine(Path.GetTempPath(), $"bloxcode-selftest-{Environment.ProcessId}");
         Directory.CreateDirectory(sandbox);
 
-        // Must happen before anything reads Paths: every location below is derived from these.
+        // The display's own login file is found through HOME when nothing else says where it is.
+        if (Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } home && Environment.GetEnvironmentVariable("XAUTHORITY") is null
+            && File.Exists(Path.Combine(home, ".Xauthority")))
+            Environment.SetEnvironmentVariable("XAUTHORITY", Path.Combine(home, ".Xauthority"));
+
         Environment.SetEnvironmentVariable("HOME", sandbox);
+        Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
         Environment.SetEnvironmentVariable("BLOXCODE_LAYOUT", "xdg");
         foreach (string variable in new[] { "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "APPIMAGE", "APPDIR", "APPIMAGE_EXTRACT_AND_RUN" })
             Environment.SetEnvironmentVariable(variable, null);
+        return sandbox;
+    }
+
+    public static int Run()
+    {
+        string sandbox = UseThrowawayHome();
         string configHome = Path.Combine(sandbox, "custom-config");
         Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", OperatingSystem.IsWindows() ? null : configHome);
 
@@ -79,18 +94,18 @@ public static class SelfTest
                 FastFlagPresets.Renderer = RenderingMode.Default;
                 Expect(Store.Settings.FastFlags.Count == 0, "Default clears it");
 
-                // 1.2.0's blurry Lowest (quality 1, textures 0) is moved to the sharp one.
+                // 1.2.0's blurry Lowest (quality 1) is moved to the sharp one.
                 FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Lowest);
                 FastFlagPresets.Set(FastFlagPresets.QualityLevel, "1");
-                FastFlagPresets.Set(FastFlagPresets.TextureQuality, "0");
+
                 Expect(FastFlagPresets.UpgradeBlurryPresets() && FastFlagPresets.CurrentGraphicsPreset == GraphicsPreset.Lowest, "old Lowest upgraded");
                 Expect(!FastFlagPresets.UpgradeBlurryPresets(), "upgrade runs once");
-                // The Medium that forced textures to 2 now leaves them to Roblox.
-                FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Auto);
-                FastFlagPresets.Set(FastFlagPresets.QualityLevel, "11");
-                FastFlagPresets.TextureLevel = "2";
-                Expect(FastFlagPresets.UpgradeBlurryPresets() && FastFlagPresets.CurrentGraphicsPreset == GraphicsPreset.Medium
-                       && FastFlagPresets.TextureLevel is null, "old Medium upgraded");
+                // The Medium that forced textures is today's Medium once the flags Roblox dropped are gone.
+                FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Medium);
+                foreach (string flag in FastFlagPresets.Retired)
+                    FastFlagPresets.Set(flag, "2");
+                Expect(FastFlagPresets.RemoveRetired() && !FastFlagPresets.RemoveRetired() && FastFlagPresets.CurrentGraphicsPreset == GraphicsPreset.Medium
+                       && !Store.Settings.FastFlags.Keys.Any(FastFlagPresets.Retired.Contains), "retired flags removed");
                 FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Auto);
 
                 // Suggestions from the graphics card.

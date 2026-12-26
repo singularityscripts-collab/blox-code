@@ -13,6 +13,7 @@ public partial class AppearancePage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
 
         (Store.Settings.Theme switch
         {
@@ -25,6 +26,12 @@ public partial class AppearancePage : UserControl
             WindowBackdrop.Off => BackdropOff,
             WindowBackdrop.Mica => BackdropMica,
             _ => BackdropAcrylic,
+        }).IsChecked = true;
+        (Store.Settings.Language switch
+        {
+            AppLanguage.English => LanguageEnglish,
+            AppLanguage.Portuguese => LanguagePortuguese,
+            _ => LanguageSystem,
         }).IsChecked = true;
         RefreshBackdropText();
         Animate.IsChecked = Store.Settings.AnimateMascot;
@@ -40,7 +47,7 @@ public partial class AppearancePage : UserControl
     {
         foreach (var theme in Enum.GetValues<LaunchTheme>())
         {
-            var segment = new RadioButton { Content = theme.ToString(), GroupName = "launchTheme" + GetHashCode(), IsChecked = Store.Settings.LaunchTheme == theme };
+            var segment = new RadioButton { Content = L.T(theme.ToString()), GroupName = "launchTheme" + GetHashCode(), IsChecked = Store.Settings.LaunchTheme == theme };
             segment.SetResourceReference(StyleProperty, "Segment");
             segment.Checked += (_, _) =>
             {
@@ -55,10 +62,10 @@ public partial class AppearancePage : UserControl
 
     private void RefreshLaunchThemeText() => LaunchThemeText.Text = Store.Settings.LaunchTheme switch
     {
-        LaunchTheme.Minimal => "Just what is happening and a thin bar.",
-        LaunchTheme.Terminal => "A progress bar drawn in text, like a terminal.",
-        _ => "Bit walks the progress bar while Roblox downloads and types away while it unpacks.",
-    } + " The preview fakes a download and launches nothing.";
+        LaunchTheme.Minimal => L.T("Just what is happening and a thin bar."),
+        LaunchTheme.Terminal => L.T("A progress bar drawn in text, like a terminal."),
+        _ => L.T("Bit walks the progress bar while Roblox downloads and types away while it unpacks."),
+    } + L.T(" The preview fakes a download and launches nothing.");
 
     private void BuildAccentSwatches()
     {
@@ -76,9 +83,9 @@ public partial class AppearancePage : UserControl
                 ring.SetResourceReference(Border.BorderBrushProperty, "Brush.Text");
             else
                 ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
-            var button = new Button { Content = ring, Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(0), ToolTip = accent.ToString(), Cursor = System.Windows.Input.Cursors.Hand };
+            var button = new Button { Content = ring, Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(0), ToolTip = L.T(accent.ToString()), Cursor = System.Windows.Input.Cursors.Hand };
             button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
-            System.Windows.Automation.AutomationProperties.SetName(button, $"{accent} accent");
+            System.Windows.Automation.AutomationProperties.SetName(button, L.F($"{L.T(accent.ToString())} accent"));
             button.Click += (_, _) =>
             {
                 Store.Settings.Accent = accent;
@@ -94,8 +101,8 @@ public partial class AppearancePage : UserControl
     {
         string? custom = Installer.CustomIcon;
         IconText.Text = custom is null
-            ? "Bit, on the Start menu, desktop and Apps & Features."
-            : Installer.IsInstalled ? "Your icon, on the Start menu, desktop and Apps & Features." : "Your icon, used once Blox Code is installed.";
+            ? L.T("Bit, on the Start menu, desktop and Apps & Features.")
+            : Installer.IsInstalled ? L.T("Your icon, on the Start menu, desktop and Apps & Features.") : L.T("Your icon, used once Blox Code is installed.");
         ResetIconButton.IsEnabled = custom is not null;
         try
         {
@@ -116,7 +123,7 @@ public partial class AppearancePage : UserControl
 
     private void OnChooseIcon(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Icons (*.ico)|*.ico" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L.T("Icons (*.ico)|*.ico") };
         if (dialog.ShowDialog(_window) != true)
             return;
         try
@@ -125,7 +132,7 @@ public partial class AppearancePage : UserControl
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(_window, "Couldn't use that icon", ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't use that icon"), ex.Message);
         }
         RefreshIcon();
     }
@@ -153,6 +160,18 @@ public partial class AppearancePage : UserControl
         Store.SaveSettings();
     }
 
+    private void OnLanguageChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        Store.Settings.Language = LanguageEnglish.IsChecked == true ? AppLanguage.English
+            : LanguagePortuguese.IsChecked == true ? AppLanguage.Portuguese
+            : AppLanguage.System;
+        Store.SaveSettings();
+        L.Use(Store.Settings.Language);
+        // After this click is done with: the window it belongs to is replaced.
+        Dispatcher.BeginInvoke(() => _window.Reopen("Appearance"));
+    }
+
     private void OnBackdropChanged(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
@@ -168,13 +187,13 @@ public partial class AppearancePage : UserControl
     private void RefreshBackdropText() =>
         BackdropText.Text = !ThemeManager.BackdropSupported
             ? Environment.OSVersion.Version.Build >= 22621
-                ? "Turn on Transparency effects in Windows' colour settings to use it."
-                : "Needs Windows 11 (22H2 or later)."
+                ? L.T("Turn on Transparency effects in Windows' colour settings to use it.")
+                : L.T("Needs Windows 11 (22H2 or later).")
             : Store.Settings.Backdrop switch
             {
-                WindowBackdrop.Mica => "Your wallpaper's colours show through the window.",
-                WindowBackdrop.Acrylic => "What's behind the window shows through, blurred.",
-                _ => "A solid window.",
+                WindowBackdrop.Mica => L.T("Your wallpaper's colours show through the window."),
+                WindowBackdrop.Acrylic => L.T("What's behind the window shows through, blurred."),
+                _ => L.T("A solid window."),
             };
 
     private void OnAnimateChanged(object sender, RoutedEventArgs e)

@@ -76,8 +76,8 @@ Feche e abra pelo menu de aplicativos para conferir.
 
 ## 5. Fast Flags e opções do Sober
 
-1. Em **Fast Flags**, escolha Texture quality → Lowest. Abra o Roblox. **Esperado:** texturas
-   visivelmente piores. Volte para Auto.
+1. Em **Fast Flags**, escolha o preset Potato. Abra o Roblox. **Esperado:** sem grama
+   e visivelmente mais simples. Volte para Auto.
 2. Em **Fast Flags → Fast Flag Editor → Add new**, adicione `DFIntTaskSchedulerTargetFps` = `30`.
    Abra um jogo. **Esperado:** limite de 30 FPS (se a flag estiver na allowlist do Roblox). Apague a
    flag depois.

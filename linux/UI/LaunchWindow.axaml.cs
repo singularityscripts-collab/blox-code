@@ -100,7 +100,7 @@ public partial class LaunchWindow : Window
             await Task.Delay(1400);
             SafeClose();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             SafeClose();
         }
@@ -147,7 +147,7 @@ public partial class LaunchWindow : Window
             await Task.Delay(900);
             App.Exit();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             SafeClose();
         }
@@ -171,7 +171,7 @@ public partial class LaunchWindow : Window
             await Task.Delay(1400);
             SafeClose();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             SafeClose();
         }
@@ -307,6 +307,7 @@ public partial class LaunchWindow : Window
         SoberMissingException or SoberLaunchException or SoberConfigException => ex.Message,
         HttpRequestException http => $"Network error: {http.Message}",
         TimeoutException timeout => timeout.Message,
+        OperationCanceledException => "The connection took too long. Check it and try again.",
         IOException io => $"File error: {io.Message}",
         _ => ex.Message,
     };

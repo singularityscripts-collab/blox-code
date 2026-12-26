@@ -69,6 +69,11 @@ public static partial class RobloxLink
         return args;
     }
 
+    /// <summary>The game a pasted link, launch link or place ID points to; null when it names none.</summary>
+    public static long? PlaceIdOf(string input) =>
+        ToLaunchArgs(input) is { Length: > 0 } args && Query(args, "placeId") is { } id && PlaceId().IsMatch(id) && long.TryParse(id, out long place) && place > 0
+            ? place : null;
+
     /// <summary>A query-string value of a pasted link (case-insensitive name), unescaped; null when absent.</summary>
     private static string? Query(string url, string name)
     {

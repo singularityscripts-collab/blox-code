@@ -58,6 +58,7 @@ public static class PcInspector
                 HiddenRobloxBytes = hidden.Sum(p => WorkingSet(p.Pid)),
                 BackgroundRecording = BackgroundRecording(),
                 GameModeOff = UserDword(@"Software\Microsoft\GameBar", "AutoGameModeEnabled") == 0,
+                RobloxStartsWithWindows = StartsWithWindows("RobloxPlayer"),
                 RefreshHz = hz,
                 MaxRefreshHz = maxHz,
                 CpuBusy = busy,
@@ -152,6 +153,18 @@ public static class PcInspector
     private static bool BackgroundRecording() =>
         UserDword(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled") == 1
         && UserDword(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled") != 0;
+
+    /// <summary>An entry in this user's startup list that hasn't been switched off in Task Manager or Settings.</summary>
+    private static bool? StartsWithWindows(string name) => Try(() =>
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+        using var approved = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
+        // The first byte says whether it is on: even = on, odd = switched off by the user.
+        return (bool?)(run?.GetValueNames().Any(n => n.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+            && !(approved?.GetValue(n) is byte[] { Length: > 0 } state && (state[0] & 1) == 1)) == true);
+    });
+
+    public static int? RefreshHz => RefreshRates().Current;
 
     private static int? UserDword(string path, string name) => Try(() =>
     {

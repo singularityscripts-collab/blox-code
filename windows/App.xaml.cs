@@ -41,7 +41,7 @@ public partial class App : Application
             // Nothing is on screen yet and ShutdownMode is explicit: without this the process would
             // linger invisibly forever.
             Logger.Error("App::OnStartup", ex);
-            MessageDialog.Show(null, "Blox Code couldn't start", $"{ex.Message}\n\nLog: {Logger.FilePath}");
+            MessageDialog.Show(null, L.T("Blox Code couldn't start"), $"{ex.Message}\n\nLog: {Logger.FilePath}");
             Shutdown(1);
         }
     }
@@ -49,6 +49,7 @@ public partial class App : Application
     private async Task StartAsync(string[] args)
     {
         Store.Load();
+        L.Use(Store.Settings.Language);
         ThemeManager.Apply(Store.Settings.Theme);
         ThemeManager.FollowSystemTheme();
         // After a self-update the Apps & Features entry must show the new version.
@@ -61,7 +62,7 @@ public partial class App : Application
             // We are the new version, started from Temp\Updates: swap ourselves in and hand over.
             if (!Updater.ApplyUpgrade(launch.ForwardArgs))
             {
-                MessageDialog.Show(null, "Update didn't finish", $"Blox Code couldn't replace its installed copy, so it'll keep using the current version and try again next time.\n\nLog: {Logger.FilePath}");
+                MessageDialog.Show(null, L.T("Update didn't finish"), L.F($"Blox Code couldn't replace its installed copy, so it'll keep using the current version and try again next time.\n\nLog: {Logger.FilePath}"));
                 // Still do what the user originally asked for (e.g. join the game) with the old copy.
                 Updater.RunInstalled(launch.ForwardArgs);
             }
@@ -88,7 +89,7 @@ public partial class App : Application
             case LaunchMode.Player:
             case LaunchMode.Studio:
                 if (Store.Settings.ConfirmLaunches && !launch.Quiet &&
-                    !MessageDialog.Ask(null, "Launch Roblox?", "Something asked Blox Code to start Roblox.", "Launch", "Not now"))
+                    !MessageDialog.Ask(null, L.T("Launch Roblox?"), L.T("Something asked Blox Code to start Roblox."), L.T("Launch"), L.T("Not now")))
                 {
                     Shutdown();
                     return;
@@ -97,8 +98,8 @@ public partial class App : Application
                 break;
 
             case LaunchMode.Uninstall:
-                if (launch.Quiet || MessageDialog.Ask(null, "Uninstall Blox Code?",
-                        Installer.UninstallWarning, "Uninstall", "Cancel", danger: true))
+                if (launch.Quiet || MessageDialog.Ask(null, L.T("Uninstall Blox Code?"),
+                        Installer.UninstallWarning, L.T("Uninstall"), L.T("Cancel"), danger: true))
                 {
                     Installer.Uninstall();
                 }
@@ -243,7 +244,7 @@ public partial class App : Application
         _reportingError = true;
         try
         {
-            MessageDialog.Show(null, "Something went wrong", e.Exception.Message + $"\n\nLog: {Logger.FilePath}");
+            MessageDialog.Show(null, L.T("Something went wrong"), e.Exception.Message + $"\n\nLog: {Logger.FilePath}");
         }
         catch (Exception dialogError)
         {

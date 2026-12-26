@@ -136,10 +136,10 @@ public static class GraphicsAdvisor
             long? vram = File.Exists(Path.Combine(device, "mem_info_vram_total")) && long.TryParse(File.ReadAllText(Path.Combine(device, "mem_info_vram_total")).Trim(), out long v) ? v : null;
             string name = vendor switch
             {
-                GpuVendor.Nvidia => NvidiaModel() ?? "NVIDIA graphics",
-                GpuVendor.Amd => "AMD Radeon graphics",
-                GpuVendor.Intel => "Intel graphics",
-                _ => "Graphics card",
+                GpuVendor.Nvidia => NvidiaModel() ?? L.T("NVIDIA graphics"),
+                GpuVendor.Amd => L.T("AMD Radeon graphics"),
+                GpuVendor.Intel => L.T("Intel graphics"),
+                _ => L.T("Graphics card"),
             };
             gpus.Add(new GpuInfo(name, vendor, vram));
         }

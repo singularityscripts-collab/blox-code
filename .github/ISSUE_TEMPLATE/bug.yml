@@ -35,6 +35,5 @@ body:
     attributes:
       label: Log
       description: >-
-        Windows: About → Open logs. Linux: Settings. Look at it before pasting: it can include folder names from your
+        Windows: About → Save a report (attach the zip / anexe o zip). Linux: Settings. Look at it before pasting: it can include folder names from your
         computer. Dê uma olhada antes de colar: pode ter nomes de pastas do seu computador.
-      render: text

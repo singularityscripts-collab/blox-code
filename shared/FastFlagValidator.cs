@@ -44,11 +44,11 @@ public static partial class FastFlagValidator
 
     public static string Describe(FlagKind kind) => kind switch
     {
-        FlagKind.Bool => "Boolean",
-        FlagKind.Int => "Number",
-        FlagKind.String => "Text",
-        FlagKind.Log => "Log level",
-        _ => "Unknown",
+        FlagKind.Bool => L.T("Boolean"),
+        FlagKind.Int => L.T("Number"),
+        FlagKind.String => L.T("Text"),
+        FlagKind.Log => L.T("Log level"),
+        _ => L.T("Unknown"),
     };
 
     private static bool IsFiltered(string name) => FilterSuffixes.Any(s => name.EndsWith(s, StringComparison.Ordinal));
@@ -57,13 +57,13 @@ public static partial class FastFlagValidator
     public static string? ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            return "Give the flag a name.";
+            return L.T("Give the flag a name.");
         if (!NameCharacters().IsMatch(name))
-            return "Flag names only use letters, numbers and underscores.";
+            return L.T("Flag names only use letters, numbers and underscores.");
         if (KindOf(name) == FlagKind.Unknown)
-            return "Names start with FFlag, DFFlag, SFFlag, FInt, DFInt, FString, DFString, FLog or DFLog.";
+            return L.T("Names start with FFlag, DFFlag, SFFlag, FInt, DFInt, FString, DFString, FLog or DFLog.");
         if (Prefixes.Any(p => p.Prefix == name))
-            return $"{name} is only the beginning: add the rest of the flag's name.";
+            return L.F($"{name} is only the beginning: add the rest of the flag's name.");
         return null;
     }
 
@@ -80,15 +80,15 @@ public static partial class FastFlagValidator
                 FlagKind.Int or FlagKind.Log => IntFilter().IsMatch(value),
                 _ => StringFilter().IsMatch(value),
             };
-            return ok ? null : "Filter flags take value;id;id… (for example True;1818).";
+            return ok ? null : L.T("Filter flags take value;id;id… (for example True;1818).");
         }
 
         return kind switch
         {
             FlagKind.Bool when !value.Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Equals("false", StringComparison.OrdinalIgnoreCase)
-                => "Boolean flags are True or False.",
+                => L.T("Boolean flags are True or False."),
             FlagKind.Int or FlagKind.Log when !long.TryParse(value, out _)
-                => "This flag needs a whole number.",
+                => L.T("This flag needs a whole number."),
             _ => null,
         };
     }
@@ -132,7 +132,7 @@ public static partial class FastFlagValidator
 
         using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            throw new JsonException("Expected an object of flag names and values.");
+            throw new JsonException(L.T("Expected an object of flag names and values."));
 
         var flags = new Dictionary<string, string>();
         foreach (var prop in doc.RootElement.EnumerateObject())

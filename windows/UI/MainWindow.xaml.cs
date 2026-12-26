@@ -26,12 +26,18 @@ public partial class MainWindow : Window, IGlassWindow
         };
 
         InitializeComponent();
+        Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
         PageHost.Content = _pages["Home"]();
         RefreshMascots();
         RefreshFooter();
         Closing += (_, _) => Store.SaveSettings();
-        Closed += (_, _) => App.MenuClosed();
+        Closed += (_, _) =>
+        {
+            if (!_reopening)
+                App.MenuClosed();
+        };
+        JumpLists.Refresh();
     }
 
     public void Navigate(string page)
@@ -39,6 +45,22 @@ public partial class MainWindow : Window, IGlassWindow
         foreach (var child in LogicalTreeHelper.GetChildren(NavHome.Parent).OfType<RadioButton>())
             if ((string)child.Tag == page)
                 child.IsChecked = true;
+    }
+
+    private bool _reopening;
+
+    /// <summary>The same window made again, on the given page: how a new language reaches every text.</summary>
+    public void Reopen(string page)
+    {
+        var next = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual };
+        var place = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        (next.Left, next.Top, next.Width, next.Height) = (place.Left, place.Top, place.Width, place.Height);
+        next.WindowState = WindowState;
+        next.Navigate(page);
+        _reopening = true;   // The menu is still open, only in another window.
+        Application.Current.MainWindow = next;
+        next.Show();
+        Close();
     }
 
     /// <summary>Shows a sub-page (e.g. the Fast Flag editor) without changing the selected tab.</summary>
@@ -52,9 +74,9 @@ public partial class MainWindow : Window, IGlassWindow
     public void RefreshFooter()
     {
         bool downloaded = Store.State.VersionGuid is not null;
-        FooterTitle.Text = downloaded ? "Roblox is ready" : "Roblox not downloaded yet";
-        FooterSubtitle.Text = Store.State.VersionGuid ?? "downloads on first launch";
-        FooterVersion.Text = $"Blox Code v{App.Version}" + (Installer.IsInstalled ? "" : " · portable");
+        FooterTitle.Text = downloaded ? L.T("Roblox is ready") : L.T("Roblox not downloaded yet");
+        FooterSubtitle.Text = Store.State.VersionGuid ?? L.T("downloads on first launch");
+        FooterVersion.Text = $"Blox Code v{App.Version}" + (Installer.IsInstalled ? "" : L.T(" · portable"));
         FooterDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, downloaded ? "Brush.Success" : "Brush.Warning");
     }
 

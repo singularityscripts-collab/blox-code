@@ -11,7 +11,12 @@ public enum EmojiStyle { Default, Catmoji, Windows11, Windows10, Windows8 }
 /// one is replaced with. Recovered from Bloxstrap 2.11.4's ModPresetTask (see
 /// docs/REVERSE_ENGINEERING.md); the files themselves are Bloxstrap's (MIT, shared/ModPresets).
 /// </summary>
-public sealed record ModPreset(string Id, string Title, string Description, IReadOnlyDictionary<string, string> Files, bool WindowsOnly = false);
+public sealed record ModPreset(string Id, string Title, string Description, IReadOnlyDictionary<string, string> Files, bool WindowsOnly = false)
+{
+    private readonly string _title = Title, _description = Description;
+    public string Title => L.T(_title);
+    public string Description => L.T(_description);
+}
 
 /// <summary>
 /// Bloxstrap's mod presets, worked the same way: turning one on writes its files into the
@@ -25,8 +30,8 @@ public static class ModPresets
     private const string Cursors = "content/textures/Cursors/KeyboardMouse/";
     public const string EmojiFont = "content/fonts/TwemojiMozilla.ttf";
 
-    public static readonly ModPreset OldCharacterSounds = new("old-sounds", "Old character sounds",
-        "The classic walk, jump and get-up sounds; falling, landing, swimming and splashing go quiet.",
+    public static readonly ModPreset OldCharacterSounds = new("old-sounds", L.K("Old character sounds"),
+        L.K("The classic walk, jump and get-up sounds; falling, landing, swimming and splashing go quiet."),
         new Dictionary<string, string>
         {
             ["content/sounds/action_footsteps_plastic.mp3"] = "Sounds.OldWalk.mp3",
@@ -39,8 +44,8 @@ public static class ModPresets
             ["content/sounds/impact_water.mp3"] = "Sounds.Empty.mp3",
         });
 
-    public static readonly ModPreset OldAvatarBackground = new("old-avatar-background", "Old avatar editor background",
-        "The older, plain background behind your character in the avatar editor.",
+    public static readonly ModPreset OldAvatarBackground = new("old-avatar-background", L.K("Old avatar editor background"),
+        L.K("The older, plain background behind your character in the avatar editor."),
         new Dictionary<string, string> { ["ExtraContent/places/Mobile.rbxl"] = "OldAvatarBackground.rbxl" },
         WindowsOnly: true);
 
@@ -65,7 +70,7 @@ public static class ModPresets
 
     public static readonly (CursorStyle Style, string Label)[] CursorOptions =
     {
-        (CursorStyle.Default, "Default"), (CursorStyle.From2006, "2006"), (CursorStyle.From2013, "2013"),
+        (CursorStyle.Default, L.K("Default")), (CursorStyle.From2006, "2006"), (CursorStyle.From2013, "2013"),
     };
 
     // ----- built-in files -----
@@ -205,7 +210,7 @@ public static class ModPresets
 
     public static readonly (EmojiStyle Style, string Label)[] EmojiOptions =
     {
-        (EmojiStyle.Default, "Default"), (EmojiStyle.Catmoji, "Catmoji"), (EmojiStyle.Windows11, "Windows 11"),
+        (EmojiStyle.Default, L.K("Default")), (EmojiStyle.Catmoji, "Catmoji"), (EmojiStyle.Windows11, "Windows 11"),
         (EmojiStyle.Windows10, "Windows 10"), (EmojiStyle.Windows8, "Windows 8"),
     };
 
@@ -249,7 +254,7 @@ public static class ModPresets
         var (name, size, sha256) = EmojiFonts[style];
         byte[] data = await http.GetByteArrayAsync(EmojiSource + name, ct);
         if (data.Length != size || Convert.ToHexStringLower(SHA256.HashData(data)) != sha256)
-            throw new InvalidDataException($"The {style} emoji font didn't download correctly; try again.");
+            throw new InvalidDataException(L.F($"The {style} emoji font didn't download correctly; try again."));
 
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string temp = target + ".bloxcode-tmp";

@@ -54,10 +54,10 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         const string ident = "Bootstrapper::Run";
         Logger.Info(ident, $"Starting (args: '{launch.RobloxArgs}')");
 
-        Report(BootstrapPhase.Connecting, "Connecting to Roblox");
+        Report(BootstrapPhase.Connecting, L.T("Connecting to Roblox"));
         await Deployment.InitializeConnectivity(http, ct);
 
-        Report(BootstrapPhase.Checking, "Checking for updates");
+        Report(BootstrapPhase.Checking, L.T("Checking for updates"));
         var (channel, info) = await ResolveVersion(ct);
         VersionGuid = info.VersionGuid;
 
@@ -84,7 +84,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             Store.SaveState();
         }
 
-        Report(BootstrapPhase.Installing, "Applying your tweaks");
+        Report(BootstrapPhase.Installing, L.T("Applying your tweaks"));
         // Mods replace player files (cursor, sounds, font); Studio gets the Fast Flags only.
         if (!Studio)
             ApplyModifications(versionDir);
@@ -105,18 +105,18 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
         if (launch.NoLaunch)
         {
-            Report(BootstrapPhase.Done, $"{AppName} is up to date", 1);
+            Report(BootstrapPhase.Done, L.F($"{AppName} is up to date"), 1);
             return;
         }
 
-        Report(BootstrapPhase.Launching, $"Starting {AppName}", 1);
+        Report(BootstrapPhase.Launching, L.F($"Starting {AppName}"), 1);
         // Installing or updating Roblox can hand roblox:// links back to Roblox itself; take them back.
         Installer.ReclaimLinksFromRoblox();
         // Before the player starts: it must find the singleton name already taken.
         if (Store.Settings.MultiInstance && !Studio)
             MultiInstance.Acquire();
         StartRoblox(versionDir);
-        Report(BootstrapPhase.Done, $"{AppName} is running", 1);
+        Report(BootstrapPhase.Done, L.F($"{AppName} is running"), 1);
     }
 
     private async Task<(string Channel, ClientVersion Info)> ResolveVersion(CancellationToken ct)
@@ -179,7 +179,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     private async Task InstallVersion(string versionGuid, string versionDir, CancellationToken ct)
     {
         const string ident = "Bootstrapper::InstallVersion";
-        Report(BootstrapPhase.Checking, "Reading package manifest");
+        Report(BootstrapPhase.Checking, L.T("Reading package manifest"));
 
         string manifestText;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -198,7 +198,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
             {
                 // Nobody cancelled: passed on as it is, the launch window would close without a word.
-                throw new TimeoutException("Roblox's servers took too long to answer. Check your connection and try again.", ex);
+                throw new TimeoutException(L.T("Roblox's servers took too long to answer. Check your connection and try again."), ex);
             }
         }
         var packages = PackageManifest.Parse(manifestText)
@@ -213,7 +213,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         {
             // Wiping a folder Roblox is running from fails halfway and leaves a broken install.
             if (IsVersionInUse(versionDir))
-                throw new IOException($"{AppName} is still open from this version. Close it and try again.");
+                throw new RobloxOpenException(AppName);
             Directory.Delete(versionDir, recursive: true);
         }
         Directory.CreateDirectory(versionDir);
@@ -223,6 +223,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         long total = Math.Max(1, packages.Sum(p => p.PackedSize));
         Directory.CreateDirectory(Paths.Downloads);
         var received = new long[packages.Count];
+        var rate = new DownloadRate();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         long reported = 0;
         var progressLock = new object();
         using var downloads = new SemaphoreSlim(ParallelDownloads);
@@ -240,7 +242,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                     return;
                 reported = sum;
             }
-            Report(BootstrapPhase.Downloading, status, (double)sum / total, $"{Mb(sum)} / {Mb(total)}");
+            string speed = rate.Describe(total - sum);
+            Report(BootstrapPhase.Downloading, status, (double)sum / total, $"{Mb(sum)} / {Mb(total)}" + (speed.Length > 0 && sum < total ? $" · {speed}" : ""));
         }
 
         // Two packages with the same MD5 share one cache file: download it once, the other waits.
@@ -253,7 +256,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             await downloads.WaitAsync(failed.Token);
             try
             {
-                await DownloadPackage(versionGuid, package, bytes => Progress(index, bytes, $"Downloading {package.Name}"), failed.Token);
+                await DownloadPackage(versionGuid, package, bytes => Progress(index, bytes, L.F($"Downloading {package.Name}")),
+                    bytes => rate.Add(bytes, clock.Elapsed), failed.Token);
             }
             finally
             {
@@ -271,12 +275,12 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                     fetches[package.Signature] = fetch = Fetch(index);
             }
             await fetch;
-            Progress(index, package.PackedSize, $"Downloading {package.Name}");
+            Progress(index, package.PackedSize, L.F($"Downloading {package.Name}"));
 
             await unpacking.WaitAsync(failed.Token);
             try
             {
-                Progress(index, package.PackedSize, $"Unpacking {package.Name}");
+                Progress(index, package.PackedSize, L.F($"Unpacking {package.Name}"));
                 await Task.Run(() => ExtractPackage(package, versionDir, DirectoryMap), failed.Token);
             }
             finally
@@ -322,7 +326,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         CleanupDownloadCache(Store.State.PackageHashes.Values.Concat(Store.State.StudioPackageHashes.Values));
     }
 
-    private async Task DownloadPackage(string versionGuid, Package package, Action<long> onBytes, CancellationToken ct)
+    /// <param name="onBytes">How much of the package is here so far.</param>
+    /// <param name="onNetwork">How much just came over the network.</param>
+    private async Task DownloadPackage(string versionGuid, Package package, Action<long> onBytes, Action<long> onNetwork, CancellationToken ct)
     {
         const string ident = "Bootstrapper::DownloadPackage";
 
@@ -334,11 +340,13 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         }
 
         // Bloxstrap keys its cache by the same MD5, so a verified copy from it saves the download.
-        string bloxstrapCopy = Path.Combine(Paths.LocalAppData, "Bloxstrap", "Downloads", package.Signature);
-        if (File.Exists(bloxstrapCopy) && Md5Of(bloxstrapCopy) == package.Signature)
+        foreach (string launcher in new[] { "Corestrap", "Bloxstrap" })
         {
+            string bloxstrapCopy = Path.Combine(Paths.LocalAppData, launcher, "Downloads", package.Signature);
+            if (!File.Exists(bloxstrapCopy) || Md5Of(bloxstrapCopy) != package.Signature)
+                continue;
             File.Copy(bloxstrapCopy, package.DownloadPath, overwrite: true);
-            Logger.Info(ident, $"{package.Name} reused from Bloxstrap's cache");
+            Logger.Info(ident, $"{package.Name} reused from {launcher}'s cache");
             onBytes(package.PackedSize);
             return;
         }
@@ -370,6 +378,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                         // Every chunk would flood the dispatcher; a quarter megabyte is smooth enough.
                         if (read - reported >= 1 << 18)
                         {
+                            onNetwork(read - reported);
                             onBytes(read);
                             reported = read;
                         }
@@ -379,7 +388,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
                 string hash = Md5Of(package.DownloadPath);
                 if (hash != package.Signature)
-                    throw new InvalidDataException($"Checksum mismatch for {package.Name}: expected {package.Signature}, got {hash}");
+                    throw new DamagedDownloadException($"Checksum mismatch for {package.Name}: expected {package.Signature}, got {hash}");
 
                 Logger.Info(ident, $"Downloaded {package.Name}");
                 return;
@@ -431,7 +440,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             return;
         }
 
-        Report(BootstrapPhase.Installing, "Installing WebView2 runtime");
+        Report(BootstrapPhase.Installing, L.T("Installing WebView2 runtime"));
         using var process = Process.Start(new ProcessStartInfo(installer, "/silent /install") { UseShellExecute = false });
         if (process is null)
             return;

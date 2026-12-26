@@ -32,7 +32,7 @@
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="Cleanup" AutomationProperties.Name="Clean up old versions" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Clean up old versions" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Delete previous Roblox versions and stale downloads after an update." />
                         </StackPanel>
@@ -48,7 +48,7 @@
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="Confirm" AutomationProperties.Name="Ask before launching" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Ask before launching" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Confirm when a website or shortcut asks Blox Code to start Roblox." />
                         </StackPanel>
@@ -139,6 +139,17 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Bring settings from another launcher" />
                             <TextBlock x:Name="ImportText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Divider}" />
+                    <DockPanel Margin="0,4">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BackupButton" Style="{StaticResource Button.Secondary}" Content="Save a backup" Click="OnBackup" />
+                            <Button x:Name="RestoreButton" Style="{StaticResource Button.Secondary}" Content="Restore" Margin="6,0,0,0" Click="OnRestore" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Back up your setup" />
+                            <TextBlock x:Name="BackupText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="Settings, Fast Flags, profiles, pinned games and mods in one file, for another PC or a clean Windows." />
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />

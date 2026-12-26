@@ -9,14 +9,14 @@ public sealed record ImportSource(string Name, string Folder, int Flags, int Mod
 public sealed record ImportResult(string Source, int Flags, int SkippedFlags, int Mods, int Settings);
 
 /// <summary>
-/// Brings Fast Flags, mods and a few preferences over from Bloxstrap and its forks (Fishstrap,
-/// Voidstrap, Froststrap), which all keep the same layout under %LocalAppData%\&lt;Name&gt;:
+/// Brings Fast Flags, mods and a few preferences over from Bloxstrap (named Corestrap since late
+/// 2026) and its forks (Fishstrap, Voidstrap, Froststrap), which all keep the same layout under %LocalAppData%\&lt;Name&gt;:
 /// Settings.json, and Modifications\ with the Fast Flags in ClientSettings\ClientAppSettings.json.
 /// Nothing in the other launcher's folder is changed.
 /// </summary>
 public static class LauncherImport
 {
-    public static readonly string[] Launchers = { "Bloxstrap", "Fishstrap", "Voidstrap", "Froststrap" };
+    public static readonly string[] Launchers = { "Corestrap", "Bloxstrap", "Fishstrap", "Voidstrap", "Froststrap" };
 
     private static readonly string FlagsFile = Path.Combine("ClientSettings", "ClientAppSettings.json");
 
@@ -33,10 +33,14 @@ public static class LauncherImport
             int mods = ModFiles(folder).Count();
             bool settings = File.Exists(Path.Combine(folder, "Settings.json"));
             if (flags > 0 || mods > 0 || settings)
-                found.Add(new ImportSource(name, folder, flags, mods, settings));
+                found.Add(new ImportSource(Title(name, folder), folder, flags, mods, settings));
         }
         return found;
     }
+
+    /// <summary>A Bloxstrap that updated itself to Corestrap keeps its old folder.</summary>
+    private static string Title(string name, string folder) =>
+        name == "Bloxstrap" && File.Exists(Path.Combine(folder, "Corestrap.exe")) ? "Corestrap" : name;
 
     /// <summary>
     /// Imports one launcher. Its Fast Flags become a profile named after it, and the current flags

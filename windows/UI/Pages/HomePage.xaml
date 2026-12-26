@@ -52,6 +52,8 @@
                 </Border>
                 <TextBlock x:Name="ComposerHint" Style="{StaticResource Text.Mono}" HorizontalAlignment="Center" Margin="0,14,0,0"
                            Text="Enter to launch · empty opens Roblox" />
+                <Button x:Name="PinLinkButton" Style="{StaticResource Button.Ghost}" Content="Pin this game to Home" HorizontalAlignment="Center" Padding="12,6" Margin="0,8,0,0"
+                        Visibility="Collapsed" Click="OnPinLink" />
 
                 <!-- Recent games and this week's play time -->
                 <StackPanel x:Name="RecentSection" Visibility="Collapsed" Margin="0,48,0,0">

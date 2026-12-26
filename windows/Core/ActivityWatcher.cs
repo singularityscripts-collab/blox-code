@@ -64,7 +64,8 @@ public static class ActivityWatcher
         var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => cts.Cancel(), null, Timeout.Infinite, executeOnlyOnce: true);
         using var discord = Store.Settings.DiscordRichPresence && Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
         bool tookOver = false;
-        var optimizer = new PlaySession(launchedAt);
+        using var probe = new SessionProbe();
+        var optimizer = new PlaySession(launchedAt) { Probe = probe.Sample };
 
         try
         {
@@ -87,7 +88,11 @@ public static class ActivityWatcher
             // The same goes for the power plan and priorities: the newer one finds them in State.json.
             if (!tookOver)
             {
-                try { Optimizer.RestorePlayChanges(); }
+                try
+                {
+                    optimizer.Stop();
+                    Optimizer.RestorePlayChanges();
+                }
                 catch (Exception ex) { Logger.Warn(ident, $"Optimizer: {ex.Message}"); }
             }
             // Every Roblox window is closed: so are the programs that opened with it.
@@ -252,7 +257,7 @@ public static class ActivityWatcher
             if (_break.Tick(playing, DateTime.UtcNow, out var played))
             {
                 Logger.Info("ActivityWatcher::Break", $"Reminding of a break after {played}");
-                notify("Time for a break?", $"You've been playing for {GameHistory.Duration(played)}. Stretch, drink some water.", null);
+                notify(L.T("Time for a break?"), L.F($"You've been playing for {GameHistory.Duration(played)}. Stretch, drink some water."), null);
             }
         }
 
@@ -382,8 +387,8 @@ public static class ActivityWatcher
                     string? where = await location;
                     ct.ThrowIfCancellationRequested();
                     // A public server can be shared: the invite link opens this very server (also pasted into Blox Code's bar).
-                    notify(session.Kind == ServerKind.Public ? "Connected to a server" : "Connected to a private server",
-                        where is null ? "Location unknown" : $"Location: {where}",
+                    notify(session.Kind == ServerKind.Public ? L.T("Connected to a server") : L.T("Connected to a private server"),
+                        where is null ? L.T("Location unknown") : L.F($"Location: {where}"),
                         session.Kind == ServerKind.Public ? RobloxGames.JoinLink(session) : null);
                 }
 
@@ -407,7 +412,7 @@ public static class ActivityWatcher
     /// <summary>What Discord shows: the game, who made it, how long, and buttons to its page (and server).</summary>
     public static JsonObject BuildActivity(GameSession session, GameInfo? game)
     {
-        string name = Clip(game?.Name is { Length: > 0 } n ? n : "a Roblox game", 128);
+        string name = Clip(game?.Name is { Length: > 0 } n ? n : L.T("a Roblox game"), 128);
         var assets = new JsonObject { ["large_text"] = name };
         if (game?.IconUrl is { } icon)
             assets["large_image"] = icon;
@@ -419,8 +424,8 @@ public static class ActivityWatcher
 
         var buttons = new JsonArray();
         if (Store.Settings.DiscordJoinButton && session.Kind == ServerKind.Public)
-            buttons.Add(new JsonObject { ["label"] = "Join server", ["url"] = RobloxGames.JoinLink(session) });
-        buttons.Add(new JsonObject { ["label"] = "See game page", ["url"] = RobloxGames.GamePage(session.PlaceId) });
+            buttons.Add(new JsonObject { ["label"] = L.T("Join server"), ["url"] = RobloxGames.JoinLink(session) });
+        buttons.Add(new JsonObject { ["label"] = L.T("See game page"), ["url"] = RobloxGames.GamePage(session.PlaceId) });
 
         var activity = new JsonObject
         {
@@ -430,7 +435,7 @@ public static class ActivityWatcher
             ["assets"] = assets,
             ["buttons"] = buttons,
         };
-        string state = session.Kind != ServerKind.Public ? "In a private server"
+        string state = session.Kind != ServerKind.Public ? L.T("In a private server")
             : game?.Creator is { Length: > 0 } creator ? $"by {creator}" : "";
         if (state.Length >= 2)
             activity["state"] = Clip(state, 128);

@@ -19,7 +19,7 @@ public partial class FastFlagsPage : UserControl
         InitializeComponent();
         BuildSegments(GraphicsSegments, "graphics", GraphicsPresetText.Options, v => FastFlagPresets.ApplyGraphicsPreset(Enum.Parse<GraphicsPreset>(v!)));
         BuildSegments(MsaaSegments, "msaa", FastFlagPresets.MsaaModes, v => FastFlagPresets.MsaaSamples = v);
-        BuildSegments(TextureSegments, "texture", FastFlagPresets.TextureLevels, v => FastFlagPresets.TextureLevel = v);
+
         Sync();
     }
 
@@ -48,7 +48,7 @@ public partial class FastFlagsPage : UserControl
         SelectSegment(GraphicsSegments, graphics?.ToString(), fallbackToFirst: false);
         GraphicsHint.Text = GraphicsPresetText.Describe(graphics);
         SelectSegment(MsaaSegments, FastFlagPresets.MsaaSamples);
-        SelectSegment(TextureSegments, FastFlagPresets.TextureLevel);
+
         PauseLighting.IsChecked = FastFlagPresets.PauseLighting;
         PlainSky.IsChecked = FastFlagPresets.PlainSky;
         _syncing = false;

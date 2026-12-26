@@ -16,10 +16,11 @@ public partial class LaunchMenuWindow : Window
     public LaunchMenuWindow()
     {
         InitializeComponent();
+        Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
         VersionText.Text = $"v{App.Version}";
         LaunchSummary.Text = LaunchMenu.Summary();
-        StudioSummary.Text = Store.State.StudioVersionGuid is null ? "Downloads Studio the first time" : "With your Fast Flags";
+        StudioSummary.Text = Store.State.StudioVersionGuid is null ? L.T("Downloads Studio the first time") : L.T("With your Fast Flags");
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;
         KeyDown += (_, e) =>
@@ -51,8 +52,8 @@ public partial class LaunchMenuWindow : Window
     private void OnWhatsNew(object sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        MessageDialog.Show(this, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $" — {n.Title}" : ""),
-            notes?.Body ?? "This build has no notes.");
+        MessageDialog.Show(this, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $" — {n.Title}" : ""),
+            notes?.Body ?? L.T("This build has no notes."));
     }
 
     private void OnSource(object sender, RoutedEventArgs e)

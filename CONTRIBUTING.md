@@ -5,7 +5,7 @@ Thanks for helping! English and Portuguese are both welcome. *(Em português mai
 ## Reporting a problem
 
 [Open an issue](https://github.com/singularityscripts-collab/blox-code/issues/new/choose) and say what you did, what
-happened and what you expected. The log helps a lot: on Windows it's in **About → Open logs**, on Linux in
+happened and what you expected. The log helps a lot: on Windows use **About → Save a report**, on Linux go to
 **Settings**, which can also export a diagnostics zip. Have a look at it before you attach it, since it can include
 folder names from your computer.
 
@@ -40,7 +40,7 @@ that gets around Roblox's security.
 Pode escrever em português ou inglês.
 
 - **Achou um problema?** [Abra uma issue](https://github.com/singularityscripts-collab/blox-code/issues/new/choose) dizendo
-  o que você fez, o que aconteceu e o que esperava. O log ajuda muito: no Windows fica em **About → Open logs**, e no
+  o que você fez, o que aconteceu e o que esperava. O log ajuda muito: no Windows use **About → Save a report**, e no
   Linux em **Settings**, que também exporta um zip de diagnóstico. Dê uma olhada antes de anexar, porque ele pode ter
   nomes de pastas do seu computador.
 - **Quer mudar o código?** Faça um fork, rode os dois testes acima e abra um pull request dizendo o que muda para quem

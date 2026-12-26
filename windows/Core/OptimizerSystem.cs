@@ -19,6 +19,12 @@ public sealed record ProcessTuning(uint Priority, uint? MemoryPriority, uint Thr
 
 public sealed record PowerPlan(Guid Id, bool IsHighPerformance, bool IsPowerSaver);
 
+/// <summary>A size the main screen can show, with the highest rate it does so at.</summary>
+public sealed record DisplayMode(int Width, int Height, int Hz)
+{
+    public string Size => $"{Width}x{Height}";
+}
+
 /// <summary>
 /// Everything the optimizer reads from or changes in Windows, behind one door: the real one, one
 /// that refuses every change (sandboxed runs), and the tests' fakes.
@@ -41,6 +47,15 @@ public interface IOptimizerSystem
     Guid? ActivePowerPlan();
     IReadOnlyList<PowerPlan> PowerPlans();
     bool SetPowerPlan(Guid plan);
+    /// <summary>Windows' power mode (Settings → Power), a layer over the balanced plan; null when this Windows has none.</summary>
+    Guid? PowerMode();
+    bool SetPowerMode(Guid mode);
+
+    DisplayMode? CurrentDisplayMode();
+    /// <summary>One per size, the largest first.</summary>
+    IReadOnlyList<DisplayMode> DisplayModes();
+    /// <summary>For now only: Windows' settings keep the normal one, and null goes back to it.</summary>
+    bool SetDisplayMode(DisplayMode? mode);
 
     bool GpuPreferencesKeyExists { get; }
     string? ReadGpuPreference(string exe);
@@ -241,6 +256,52 @@ public sealed class WindowsOptimizerSystem(RegistryKey? currentUser = null) : IO
 
     public bool SetPowerPlan(Guid plan) => PowerSetActiveScheme(IntPtr.Zero, ref plan) == 0;
 
+    public Guid? PowerMode()
+    {
+        try { return PowerGetActualOverlayScheme(out var mode) == 0 ? mode : null; }
+        catch (EntryPointNotFoundException) { return null; }   // Before Windows 10 1709.
+    }
+
+    public bool SetPowerMode(Guid mode)
+    {
+        try { return PowerSetActiveOverlayScheme(mode) == 0; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    // ---- The main screen -------------------------------------------------------------------------
+
+    // DEVMODEW, 220 bytes: size at 68, bits per pixel at 168, width at 172, height at 176, rate at 184.
+    private static byte[]? ReadMode(int index)
+    {
+        var mode = new byte[220];
+        BitConverter.TryWriteBytes(mode.AsSpan(68), (ushort)mode.Length);
+        return EnumDisplaySettings(null, index, mode) ? mode : null;
+    }
+
+    private static DisplayMode Describe(byte[] mode) => new(BitConverter.ToInt32(mode, 172), BitConverter.ToInt32(mode, 176), BitConverter.ToInt32(mode, 184));
+
+    private static IEnumerable<byte[]> AllModes()
+    {
+        for (int i = 0; ReadMode(i) is { } mode; i++)
+            if (BitConverter.ToInt32(mode, 168) == 32)
+                yield return mode;
+    }
+
+    public DisplayMode? CurrentDisplayMode() => ReadMode(-1) is { } mode ? Describe(mode) : null;
+
+    public IReadOnlyList<DisplayMode> DisplayModes() =>
+        AllModes().Select(Describe).GroupBy(m => (m.Width, m.Height)).Select(g => g.MaxBy(m => m.Hz)!)
+            .OrderByDescending(m => m.Width * m.Height).ToList();
+
+    public bool SetDisplayMode(DisplayMode? mode)
+    {
+        const uint onlyForNow = 4;   // CDS_FULLSCREEN: nothing is saved
+        if (mode is null)
+            return ChangeDisplaySettings(null, null, IntPtr.Zero, 0, IntPtr.Zero) == 0;
+        return AllModes().FirstOrDefault(m => Describe(m) == mode) is { } wanted
+            && ChangeDisplaySettings(null, wanted, IntPtr.Zero, onlyForNow, IntPtr.Zero) == 0;
+    }
+
     // ---- Graphics card per app -------------------------------------------------------------------
 
     public bool GpuPreferencesKeyExists
@@ -410,6 +471,19 @@ public sealed class WindowsOptimizerSystem(RegistryKey? currentUser = null) : IO
     [DllImport("powrprof.dll")]
     private static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
 
+    [DllImport("user32.dll", EntryPoint = "EnumDisplaySettingsW", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplaySettings(string? device, int mode, [In, Out] byte[] settings);
+
+    [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsExW", CharSet = CharSet.Unicode)]
+    private static extern int ChangeDisplaySettings(string? device, byte[]? mode, IntPtr window, uint flags, IntPtr parameter);
+
+    // Behind the slider in Windows' power settings. Not in the documentation, so a refusal is simply accepted.
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerGetActualOverlayScheme(out Guid mode);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerSetActiveOverlayScheme(Guid mode);
+
     [DllImport("powrprof.dll")]
     private static extern uint PowerSetActiveScheme(IntPtr root, ref Guid scheme);
 
@@ -436,6 +510,11 @@ public sealed class ReadOnlyOptimizerSystem(IOptimizerSystem real) : IOptimizerS
     public Guid? ActivePowerPlan() => real.ActivePowerPlan();
     public IReadOnlyList<PowerPlan> PowerPlans() => real.PowerPlans();
     public bool SetPowerPlan(Guid plan) => false;
+    public Guid? PowerMode() => real.PowerMode();
+    public bool SetPowerMode(Guid mode) => false;
+    public DisplayMode? CurrentDisplayMode() => real.CurrentDisplayMode();
+    public IReadOnlyList<DisplayMode> DisplayModes() => real.DisplayModes();
+    public bool SetDisplayMode(DisplayMode? mode) => false;
     public bool GpuPreferencesKeyExists => real.GpuPreferencesKeyExists;
     public string? ReadGpuPreference(string exe) => real.ReadGpuPreference(exe);
     public bool WriteGpuPreference(string exe, string? value) => false;

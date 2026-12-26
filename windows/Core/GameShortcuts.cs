@@ -27,7 +27,7 @@ public static class GameShortcuts
         string? icon = iconUrl is null ? null : await SaveIconAsync(http, placeId, iconUrl);
         // The installed copy when there is one, so the shortcut keeps working after this exe moves.
         string target = File.Exists(Paths.Application) ? Paths.Application : Paths.Process;
-        ShellLink.Create(lnk, target, $"-player \"{LaunchLink(placeId)}\"", $"Play {name} with Blox Code", icon);
+        ShellLink.Create(lnk, target, $"-player \"{LaunchLink(placeId)}\"", L.F($"Play {name} with Blox Code"), icon);
         Logger.Info("GameShortcuts::Create", $"{lnk} -> place {placeId}");
         return lnk;
     }

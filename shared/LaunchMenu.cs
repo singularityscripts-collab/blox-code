@@ -10,15 +10,15 @@ public static class LaunchMenu
     public static string Summary()
     {
         var preset = FastFlagPresets.CurrentGraphicsPreset;
-        var parts = new List<string> { "Graphics: " + (preset?.ToString() ?? "custom") };
+        var parts = new List<string> { L.T("Graphics: ") + (preset is { } known ? GraphicsPresetText.Name(known) : L.T("custom")) };
 
         int mods = CountMods();
         if (mods > 0)
-            parts.Add(mods == 1 ? "1 mod" : $"{mods} mods");
+            parts.Add(mods == 1 ? L.T("1 mod") : L.F($"{mods} mods"));
 
         int flags = Store.Settings.FastFlags.Count;
         if (flags > 0)
-            parts.Add(flags == 1 ? "1 Fast Flag" : $"{flags} Fast Flags");
+            parts.Add(flags == 1 ? L.T("1 Fast Flag") : L.F($"{flags} Fast Flags"));
 
         return string.Join(" · ", parts);
     }

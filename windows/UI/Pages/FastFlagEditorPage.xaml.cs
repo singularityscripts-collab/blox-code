@@ -66,7 +66,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
 
     public string? NameError { get; set; }
     public string? ValueError { get; set; }
-    public string? Error => NameError is not null ? $"Not saved — {NameError}" : ValueError;
+    public string? Error => NameError is not null ? L.F($"Not saved — {NameError}") : ValueError;
     public bool HasError => Error is not null;
     /// <summary>Valid but pointless: Roblox drops local flags that aren't on its allow-list.</summary>
     public bool IsIgnored => !HasError && !FastFlagPresets.IsAllowlisted(Name);
@@ -90,6 +90,7 @@ public partial class FastFlagEditorPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
 
         foreach (var (name, value) in Store.Settings.FastFlags.OrderBy(f => f.Key, StringComparer.OrdinalIgnoreCase))
             _entries.Add(NewEntry(name, value));
@@ -140,7 +141,7 @@ public partial class FastFlagEditorPage : UserControl
         foreach (var entry in _entries)
         {
             entry.NameError = FastFlagValidator.ValidateName(entry.Name)
-                              ?? (!seen.Add(entry.Name) ? "an entry for this flag name already exists." : null);
+                              ?? (!seen.Add(entry.Name) ? L.T("an entry for this flag name already exists.") : null);
             if (entry.NameError is not null && entry.NameError.Length > 0)
                 entry.NameError = char.ToLowerInvariant(entry.NameError[0]) + entry.NameError[1..];
             entry.ValueError = entry.NameError is null ? FastFlagValidator.ValidateValue(entry.Name, entry.Value) : null;
@@ -168,18 +169,18 @@ public partial class FastFlagEditorPage : UserControl
         int problems = _entries.Count(e => e.HasError);
 
         DeleteButton.IsEnabled = selected > 0;
-        DeleteText.Text = selected > 0 ? $"Delete {selected}" : "Delete selected";
+        DeleteText.Text = selected > 0 ? L.F($"Delete {selected}") : L.T("Delete selected");
         SelectAll.IsChecked = visible.Count > 0 && selected == visible.Count ? true : selected == 0 ? false : null;
 
         bool searching = SearchBox.Text.Trim().Length > 0;
         EmptyState.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = searching ? "Nothing matches your search" : "No custom flags yet";
-        EmptyText.Text = searching ? "Try part of the name or the value." : "Add one by name, or paste a whole JSON config.";
+        EmptyTitle.Text = searching ? L.T("Nothing matches your search") : L.T("No custom flags yet");
+        EmptyText.Text = searching ? L.T("Try part of the name or the value.") : L.T("Add one by name, or paste a whole JSON config.");
         EmptyButton.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
 
-        var parts = new List<string> { _entries.Count == 1 ? "1 flag" : $"{_entries.Count} flags" };
-        if (hiddenPresets > 0) parts.Add($"{hiddenPresets} preset hidden");
-        if (problems > 0) parts.Add(problems == 1 ? "1 needs attention" : $"{problems} need attention");
+        var parts = new List<string> { _entries.Count == 1 ? L.T("1 flag") : L.F($"{_entries.Count} flags") };
+        if (hiddenPresets > 0) parts.Add(L.F($"{hiddenPresets} preset hidden"));
+        if (problems > 0) parts.Add(problems == 1 ? L.T("1 needs attention") : L.F($"{problems} need attention"));
         Summary.Text = string.Join(" · ", parts);
     }
 
@@ -226,7 +227,7 @@ public partial class FastFlagEditorPage : UserControl
             FlagList.Dispatcher.InvokeAsync(() => (FlagList.ItemContainerGenerator.ContainerFromItem(last) as FrameworkElement)?.BringIntoView(),
                 DispatcherPriority.Loaded);
 
-        ShowToast(dialog.Result.Count == 1 ? "Flag added." : $"{dialog.Result.Count} flags imported.");
+        ShowToast(dialog.Result.Count == 1 ? L.T("Flag added.") : L.F($"{dialog.Result.Count} flags imported."));
     }
 
     private void OnDeleteSelected(object sender, RoutedEventArgs e)
@@ -234,7 +235,7 @@ public partial class FastFlagEditorPage : UserControl
         var doomed = Visible.Where(x => x.IsChecked).ToList();
         if (doomed.Count == 0)
             return;
-        if (doomed.Count > 1 && !MessageDialog.Ask(_window, $"Delete {doomed.Count} flags?", string.Join(", ", doomed.Take(6).Select(x => x.Name)) + (doomed.Count > 6 ? "…" : ""), "Delete", "Cancel", danger: true))
+        if (doomed.Count > 1 && !MessageDialog.Ask(_window, L.F($"Delete {doomed.Count} flags?"), string.Join(", ", doomed.Take(6).Select(x => x.Name)) + (doomed.Count > 6 ? "…" : ""), L.T("Delete"), L.T("Cancel"), danger: true))
             return;
 
         _bulk = true;
@@ -244,7 +245,7 @@ public partial class FastFlagEditorPage : UserControl
         Revalidate();
         Save();
         RefreshChrome();
-        ShowToast(doomed.Count == 1 ? "Flag deleted." : $"{doomed.Count} flags deleted.");
+        ShowToast(doomed.Count == 1 ? L.T("Flag deleted.") : L.F($"{doomed.Count} flags deleted."));
     }
 
     private void OnDeleteRow(object sender, RoutedEventArgs e)
@@ -272,7 +273,7 @@ public partial class FastFlagEditorPage : UserControl
     private void OnExport(object sender, RoutedEventArgs e)
     {
         string json = JsonSerializer.Serialize(Store.Settings.FastFlags, new JsonSerializerOptions { WriteIndented = true });
-        ShowToast(Shell.TryCopy(json) ? "Copied to clipboard." : "The clipboard is busy — try again.");
+        ShowToast(Shell.TryCopy(json) ? L.T("Copied to clipboard.") : L.T("The clipboard is busy — try again."));
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)

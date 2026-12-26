@@ -58,6 +58,6 @@ public static class RobloxStatus
     public static string? Explain(RobloxStatusReport? report) =>
         report is null || report.AllGood
             ? null
-            : $"Roblox's status page reports a problem right now ({report.Summary}"
-              + (report.Problems.Count > 0 ? ": " + string.Join("; ", report.Problems.Take(2)) : "") + "), so this may not be on your side.";
+            : L.F($"Roblox's status page reports a problem right now ({report.Summary}")
+              + (report.Problems.Count > 0 ? ": " + string.Join("; ", report.Problems.Take(2)) : "") + L.T("), so this may not be on your side.");
 }

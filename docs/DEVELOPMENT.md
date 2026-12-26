@@ -131,6 +131,11 @@ Para mexer na versão Linux pelo Windows, rode o `BloxCode.Linux` com `BLOXCODE_
 temporário (as pastas seguem o padrão do Linux dentro dele). `BloxCode --self-test` roda os testes
 sem tela numa pasta temporária, em qualquer sistema.
 
+**Idiomas (Windows).** O texto em inglês no código é a chave: `L.T("Cancel")`, `L.F($"Delete {name}?")` e, em
+tabelas fixas, `L.K("Off")` (traduzido onde aparece). Os textos do XAML são trocados por `Localizer.Apply`. O
+português fica em [shared/Languages/pt.json](../shared/Languages/pt.json); o que faltar lá aparece em inglês, e o
+teste `I5` do `bug-hunt` acusa.
+
 Argumentos: `-player [uri]`, `-menu`/`-settings`, `-uninstall [-quiet]`, `-nolaunch`, `-force`,
 `-channel <nome>` (só Windows), `-noupdate`.
 

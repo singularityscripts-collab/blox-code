@@ -46,8 +46,7 @@ public static class Optimizer
         }
         if (plans.FirstOrDefault(p => p.IsHighPerformance) is not { } best)
         {
-            Store.SaveState();
-            Logger.Info(ident, "This PC has no high performance plan; leaving the current one");
+            ApplyPowerMode(ident);
             return;
         }
         Store.State.PowerPlan = new PowerPlanUndo { Previous = active, Applied = best.Id };
@@ -66,12 +65,53 @@ public static class Optimizer
         Store.SaveState();
     }
 
+    /// <summary>"Best performance" in Windows' power settings.</summary>
+    public static readonly Guid BestPerformance = new("ded574b5-45a0-4f42-8737-46345c09c238");
+
+    /// <summary>Many laptops have only the balanced plan; the power mode on top of it is their way to go faster.</summary>
+    private static void ApplyPowerMode(string ident)
+    {
+        var now = Pc.PowerMode();
+        if (Store.State.PowerMode is { } earlier)
+        {
+            if (earlier.Applied == now)
+                return;
+            Store.State.PowerMode = null;
+        }
+        if (now is null || now == BestPerformance)
+        {
+            Store.SaveState();
+            Logger.Info(ident, now is null ? "This PC has no high performance plan; leaving the current one" : "Windows is already set to best performance");
+            return;
+        }
+        Store.State.PowerMode = new PowerPlanUndo { Previous = now.Value, Applied = BestPerformance };
+        if (Store.SaveState() && Pc.SetPowerMode(BestPerformance) && Pc.PowerMode() == BestPerformance)
+        {
+            Logger.Info(ident, $"Power mode set to best performance (was {now})");
+            return;
+        }
+        Logger.Info(ident, "Windows didn't switch the power mode; leaving it as it is");
+        Store.State.PowerMode = null;
+        Store.SaveState();
+    }
+
+    private static void RestorePowerMode()
+    {
+        if (Store.State.PowerMode is not { } undo)
+            return;
+        if (Pc.PowerMode() == undo.Applied)
+            Logger.Info("Optimizer::PowerPlan", Pc.SetPowerMode(undo.Previous) ? $"Back to power mode {undo.Previous}" : "Couldn't restore the power mode");
+        Store.State.PowerMode = null;
+        Store.SaveState();
+    }
+
     /// <summary>Back to the plan from before, unless the user has picked another one meanwhile.</summary>
     public static void RestorePowerPlan()
     {
         const string ident = "Optimizer::PowerPlan";
         using var _ = Lock();
         Store.SaveState();
+        RestorePowerMode();
         if (Store.State.PowerPlan is not { } undo)
             return;
         if (Pc.ActivePowerPlan() == undo.Applied)
@@ -88,6 +128,107 @@ public static class Optimizer
         Store.SaveState();
     }
 
+    // ---- Resolution while playing ----------------------------------------------------------------
+
+    /// <summary>
+    /// The smaller sizes worth offering: the same shape as the screen's (anything else would be
+    /// stretched), and still large enough for Roblox's own menus.
+    /// </summary>
+    public static IReadOnlyList<DisplayMode> PlayResolutions()
+    {
+        // While ours is on, what counts is the size Windows goes back to, which only its settings know.
+        if (Store.State.LowResolution || Pc.CurrentDisplayMode() is not { } now)
+            return Array.Empty<DisplayMode>();
+        double shape = (double)now.Width / now.Height;
+        return Pc.DisplayModes().Where(m => m.Width < now.Width && m.Height < now.Height && m.Height >= 540 && Math.Abs((double)m.Width / m.Height - shape) < 0.02).ToList();
+    }
+
+    public static bool ApplyResolution(string size)
+    {
+        const string ident = "Optimizer::Resolution";
+        using var _ = Lock();
+        Store.SaveState();
+        if (Pc.CurrentDisplayMode() is not { } now || now.Size == size)
+            return false;
+        if (Pc.DisplayModes().FirstOrDefault(m => m.Size == size) is not { } mode)
+        {
+            Logger.Info(ident, $"The main screen doesn't have {size}; leaving it as it is");
+            return false;
+        }
+        Store.State.LowResolution = true;
+        if (Store.SaveState() && Pc.SetDisplayMode(mode))
+        {
+            Logger.Info(ident, $"Main screen at {mode.Size}, {mode.Hz} Hz (was {now.Size})");
+            return true;
+        }
+        Logger.Warn(ident, $"Windows didn't switch to {size}");
+        Store.State.LowResolution = false;
+        Store.SaveState();
+        return false;
+    }
+
+    public static void RestoreResolution()
+    {
+        using var _ = Lock();
+        Store.SaveState();
+        if (!Store.State.LowResolution)
+            return;
+        if (!Pc.SetDisplayMode(null))
+        {
+            Logger.Warn("Optimizer::Resolution", "Couldn't go back to the normal resolution; trying again next time");
+            return;
+        }
+        Logger.Info("Optimizer::Resolution", "Back to the normal resolution");
+        Store.State.LowResolution = false;
+        Store.SaveState();
+    }
+
+    // ---- Roblox's FPS limit ----------------------------------------------------------------------
+
+    /// <summary>Roblox's settings file, or another one in the tests.</summary>
+    public static string? RobloxSettingsPath { get; set; }
+
+    /// <summary>Roblox reads its settings when it starts and writes them when it closes: with any copy open, even a hidden one, a change is lost.</summary>
+    public static bool CanChangeRobloxSettings => Pc.Processes(PlayerProcess).Count == 0;
+
+    public static bool SetFrameCap(int cap)
+    {
+        using var _ = Lock();
+        Store.SaveState();
+        if (!CanChangeRobloxSettings || RobloxSettingsFile.ReadFrameCap(RobloxSettingsPath) is not { } now || now == cap)
+            return false;
+        static string Text(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var earlier = Store.State.FrameCap;
+        // A second round still leads back to where the user started.
+        Store.State.FrameCap = new ValueUndo { Before = earlier?.After == Text(now) ? earlier.Before : Text(now), After = Text(cap) };
+        Store.State.FrameCapUndoWaits = false;
+        if (Store.SaveState() && RobloxSettingsFile.WriteFrameCap(cap, RobloxSettingsPath))
+            return true;
+        Store.State.FrameCap = earlier;
+        Store.SaveState();
+        return false;
+    }
+
+    public static void RestoreFrameCap()
+    {
+        using var _ = Lock();
+        Store.SaveState();
+        if (Store.State.FrameCap is not { } undo)
+            return;
+        if (!CanChangeRobloxSettings)
+        {
+            Store.State.FrameCapUndoWaits = true;
+            Store.SaveState();
+            return;
+        }
+        // Changed in Roblox's own menu since: that's the user's.
+        if (RobloxSettingsFile.ReadFrameCap(RobloxSettingsPath)?.ToString(System.Globalization.CultureInfo.InvariantCulture) == undo.After && int.TryParse(undo.Before, out int before))
+            RobloxSettingsFile.WriteFrameCap(before, RobloxSettingsPath);
+        Store.State.FrameCap = null;
+        Store.State.FrameCapUndoWaits = false;
+        Store.SaveState();
+    }
+
     // ---- Priorities ------------------------------------------------------------------------------
 
     /// <summary>
@@ -101,13 +242,14 @@ public static class Optimizer
         ThrottleState = now.ThrottleState & ~ProcessTuning.ExecutionSpeed,
     };
 
-    private const uint MediumMemoryPriority = 3;
+    // 5 is normal. Where memory is scarce the programs that stepped back give theirs up first (1, very low).
+    private static uint BackgroundMemoryPriority => PcProfile.Current.IsWeak ? 1u : 3u;
 
     /// <summary>One step below normal, first to give up memory, and marked as background work (EcoQoS). It keeps running.</summary>
     public static ProcessTuning ForBackground(ProcessTuning now) => now with
     {
         Priority = now.Priority is ProcessTuning.Normal or ProcessTuning.AboveNormal or ProcessTuning.High ? ProcessTuning.BelowNormal : now.Priority,
-        MemoryPriority = now.MemoryPriority is { } memory ? Math.Min(memory, MediumMemoryPriority) : null,
+        MemoryPriority = now.MemoryPriority is { } memory ? Math.Min(memory, BackgroundMemoryPriority) : null,
         ThrottleControl = now.ThrottleControl | ProcessTuning.ExecutionSpeed,
         ThrottleState = now.ThrottleState | ProcessTuning.ExecutionSpeed,
     };
@@ -284,7 +426,9 @@ public static class Optimizer
     {
         try
         {
-            if (Store.State.PowerPlan is null && Store.State.TunedProcesses.Count == 0)
+            if (Store.State.FrameCapUndoWaits)
+                RestoreFrameCap();
+            if (Store.State is { PowerPlan: null, PowerMode: null, LowResolution: false, TunedProcesses.Count: 0 })
                 return;
             if (watched ?? ActivityWatcher.IsRunning)
                 return;
@@ -301,9 +445,10 @@ public static class Optimizer
         }
     }
 
-    /// <summary>What only lasts while a game is open: the power plan and other programs' priorities.</summary>
+    /// <summary>What only lasts while a game is open: the resolution, the power plan and other programs' priorities.</summary>
     public static void RestorePlayChanges()
     {
+        RestoreResolution();
         RestorePowerPlan();
         RestoreTuned();
     }
@@ -322,6 +467,7 @@ public static class Optimizer
             BackgroundApps = Store.Settings.Optimizer.BackgroundApps,
         };
         int kept = OptimizePlan.UndoFlags();
+        RestoreFrameCap();
         RestoreSystem();
         return kept;
     }
@@ -334,8 +480,9 @@ public static class Optimizer
     }
 
     public static bool HasSomethingToUndo =>
-        Store.Settings.Optimizer is { PrioritizeRoblox: true } or { CloseHiddenRoblox: true } or { PreferFastGpu: true } or { BestPowerPlan: true } or { CalmBackgroundApps: true }
-        || Store.State.OptimizedFlags.Count > 0 || Store.State.GpuPreferences.Count > 0 || Store.State.PowerPlan is not null || Store.State.TunedProcesses.Count > 0;
+        Store.Settings.Optimizer is { PrioritizeRoblox: true } or { CloseHiddenRoblox: true } or { PreferFastGpu: true } or { BestPowerPlan: true } or { CalmBackgroundApps: true } or { PlayResolution: not null }
+        || Store.State.OptimizedFlags.Count > 0 || Store.State.GpuPreferences.Count > 0 || Store.State.TunedProcesses.Count > 0
+        || Store.State is not { PowerPlan: null, PowerMode: null, FrameCap: null, LowResolution: false };
 
     // ---- Blox Code itself ------------------------------------------------------------------------
 
@@ -406,7 +553,17 @@ public sealed class PlaySession(DateTime launchedAt)
     public static readonly TimeSpan LeftHidden = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan AskedNicely = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan LookForPrograms = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SampleEvery = TimeSpan.FromSeconds(5);
 
+    /// <summary>How the PC is doing, given the players' process IDs. Left out in most tests.</summary>
+    public Func<IEnumerable<int>, SessionSample?>? Probe { get; init; }
+
+    private SessionTally? _tally;
+    private DateTime _sampledAt;
+    private static readonly TimeSpan Settling = TimeSpan.FromSeconds(15);
+    private string? _resolution;
+    private DateTime _resolutionAt;
+    private bool _resolutionWorks;
     private DateTime? _lastWindow;
     private bool _powerApplied, _onBattery, _calm;
     private DateTime _programsAt;
@@ -432,6 +589,11 @@ public sealed class PlaySession(DateTime launchedAt)
         if (IsPlaying)
         {
             Power(options);
+            if (window)
+            {
+                Resolution(options, now);
+                Sample(now, players.Where(p => owners.Contains(p.Pid)).Select(p => p.Pid));
+            }
             Players(options, players.Where(p => owners.Contains(p.Pid) || _lastWindow is null));
             Programs(options, now);
         }
@@ -445,12 +607,51 @@ public sealed class PlaySession(DateTime launchedAt)
     /// <summary>The game is closed: put back what only lasted while it ran.</summary>
     public void Stop()
     {
-        if (_powerApplied || _players.Count > 0 || _calm)
+        if (_powerApplied || _players.Count > 0 || _calm || _resolution is not null)
             Optimizer.RestorePlayChanges();
         _powerApplied = _calm = false;
+        _resolution = null;
+        if (_tally?.Report() is { } report)
+        {
+            Store.State.LastSession = report;
+            Store.SaveState();
+        }
+        _tally = null;
         _players.Clear();
         _programs.Clear();
         _programsAt = default;
+    }
+
+    /// <summary>
+    /// Once per game: a resolution the user picks in the middle of one stays. Windows takes the size
+    /// back when the process that chose it ends, so after taking over from another watcher it is
+    /// looked at again until that one has surely gone.
+    /// </summary>
+    private void Resolution(OptimizerSettings options, DateTime now)
+    {
+        if (options.PlayResolution != _resolution)
+        {
+            if (_resolution is not null)
+                Optimizer.RestoreResolution();
+            _resolution = options.PlayResolution;
+            _resolutionAt = now;
+            if (_resolution is not null)
+                _resolutionWorks = Optimizer.ApplyResolution(_resolution) || Optimizer.Pc.CurrentDisplayMode()?.Size == _resolution;
+        }
+        else if (_resolution is not null && _resolutionWorks && now - _resolutionAt < Settling)
+        {
+            Optimizer.ApplyResolution(_resolution);
+        }
+    }
+
+    private void Sample(DateTime now, IEnumerable<int> players)
+    {
+        if (Probe is null || now - _sampledAt < SampleEvery)
+            return;
+        _sampledAt = now;
+        _tally ??= new SessionTally(now);
+        if (Probe(players) is { } sample)
+            _tally.Add(sample, now);
     }
 
     private void Power(OptimizerSettings options)

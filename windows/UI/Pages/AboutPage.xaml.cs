@@ -11,6 +11,7 @@ public partial class AboutPage : UserControl
     public AboutPage()
     {
         InitializeComponent();
+        Localizer.Apply(this);
         VersionText.Text = $"v{App.Version} · .NET {Environment.Version}";
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;
@@ -27,6 +28,14 @@ public partial class AboutPage : UserControl
 
     private void OnOpenBase(object sender, RoutedEventArgs e) => Open(Paths.Base);
     private void OnOpenLogs(object sender, RoutedEventArgs e) => Open(Paths.Logs);
+
+    private async void OnSaveReport(object sender, RoutedEventArgs e)
+    {
+        ReportButton.IsEnabled = false;
+        await Shell.SaveReportAsync(Window.GetWindow(this));
+        ReportButton.IsEnabled = true;
+    }
+
     private void OnSource(object sender, RoutedEventArgs e)
     {
         if (Updater.Homepage is { } url)

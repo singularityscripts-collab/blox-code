@@ -26,7 +26,7 @@
         </DockPanel>
 
         <!-- Bit walks along the progress bar; the block sits centred between title bar and footer -->
-        <StackPanel Grid.Row="2" Margin="60,0,60,0">
+        <StackPanel x:Name="Block" Grid.Row="2" Margin="60,0,60,0">
             <Canvas x:Name="Stage" Height="60" Margin="0,0,0,4" ClipToBounds="False" SizeChanged="OnStageSizeChanged">
                 <ui:BitMascot x:Name="Mascot" Unit="3.2" Mood="Walk" Canvas.Bottom="0" Canvas.Left="0"
                               Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
@@ -53,6 +53,9 @@
         <DockPanel Grid.Row="4" Margin="18,0,18,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="LogButton" Style="{StaticResource Button.Ghost}" Content="Open log" Margin="0,0,6,0" Visibility="Collapsed" Click="OnOpenLog" />
+                <Button x:Name="ReportButton" Style="{StaticResource Button.Ghost}" Content="Save a report" Margin="0,0,6,0" Visibility="Collapsed" Click="OnSaveReport"
+                        ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
+                <Button x:Name="RetryButton" Style="{StaticResource Button.Primary}" Content="Try again" Margin="0,0,8,0" Visibility="Collapsed" Click="OnRetry" />
                 <Button x:Name="CancelButton" Style="{StaticResource Button.Secondary}" Content="Cancel" Click="OnCancel" />
             </StackPanel>
             <TextBlock x:Name="VersionText" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

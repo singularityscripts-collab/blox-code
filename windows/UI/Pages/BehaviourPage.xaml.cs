@@ -13,6 +13,7 @@ public partial class BehaviourPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
 
         ChannelBox.Text = Store.Settings.Channel == Deployment.DefaultChannel ? "" : Store.Settings.Channel;
         Cleanup.IsChecked = Store.Settings.CleanupOldVersions;
@@ -30,11 +31,11 @@ public partial class BehaviourPage : UserControl
         _ = MeasureCleanupAsync();
         Discord.IsEnabled = ActivityWatcher.DiscordAvailable;
         if (!ActivityWatcher.DiscordAvailable)
-            DiscordText.Text = "This build has no Discord app (set DiscordAppId in Directory.Build.props).";
+            DiscordText.Text = L.T("This build has no Discord app (set DiscordAppId in Directory.Build.props).");
         RefreshDiscordJoin();
         RefreshUpdateStatus();
         if (Store.State.ForceReinstall)
-            ReinstallText.Text = "Scheduled — Roblox will be reinstalled on the next launch.";
+            ReinstallText.Text = L.T("Scheduled — Roblox will be reinstalled on the next launch.");
         RefreshHandler();
         RefreshImport();
         RefreshIntegrations();
@@ -44,7 +45,7 @@ public partial class BehaviourPage : UserControl
 
     private void BuildBreakSegments()
     {
-        foreach (var (label, minutes) in new[] { ("Off", 0), ("1 h", 60), ("1.5 h", 90), ("2 h", 120) })
+        foreach (var (label, minutes) in new[] { (L.T("Off"), 0), ("1 h", 60), ("1.5 h", 90), ("2 h", 120) })
         {
             var segment = new RadioButton { Content = label, GroupName = "break" + GetHashCode(), IsChecked = Store.Settings.BreakReminderMinutes == minutes };
             segment.SetResourceReference(StyleProperty, "Segment");
@@ -65,7 +66,7 @@ public partial class BehaviourPage : UserControl
         foreach (var app in Store.Settings.Integrations.ToList())
         {
             var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var remove = new Button { Content = "Remove", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
+            var remove = new Button { Content = L.T("Remove"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(8, 0, 0, 0) };
             remove.SetResourceReference(StyleProperty, "Button.Ghost");
             remove.Click += (_, _) =>
             {
@@ -76,9 +77,9 @@ public partial class BehaviourPage : UserControl
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
 
-            var close = new CheckBox { IsChecked = app.CloseWithRoblox, ToolTip = "Close it when the last Roblox window closes", Margin = new Thickness(8, 0, 0, 0) };
+            var close = new CheckBox { IsChecked = app.CloseWithRoblox, ToolTip = L.T("Close it when the last Roblox window closes"), Margin = new Thickness(8, 0, 0, 0) };
             close.SetResourceReference(StyleProperty, "Toggle");
-            System.Windows.Automation.AutomationProperties.SetName(close, $"Close {app.Name} with Roblox");
+            System.Windows.Automation.AutomationProperties.SetName(close, L.F($"Close {app.Name} with Roblox"));
             void SetClose(bool value)
             {
                 app.CloseWithRoblox = value;
@@ -91,7 +92,7 @@ public partial class BehaviourPage : UserControl
 
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = app.Name });
-            var path = new TextBlock { Text = File.Exists(app.Path) ? app.Path : $"{app.Path} (not found)", TextTrimming = TextTrimming.CharacterEllipsis };
+            var path = new TextBlock { Text = File.Exists(app.Path) ? app.Path : L.F($"{app.Path} (not found)"), TextTrimming = TextTrimming.CharacterEllipsis };
             path.SetResourceReference(StyleProperty, "Text.Mono");
             text.Children.Add(path);
             row.Children.Add(text);
@@ -101,7 +102,7 @@ public partial class BehaviourPage : UserControl
 
     private void OnAddIntegration(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Programs (*.exe)|*.exe", Title = "A program to open with Roblox" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L.T("Programs (*.exe)|*.exe"), Title = L.T("A program to open with Roblox") };
         if (dialog.ShowDialog(_window) != true)
             return;
         if (Store.Settings.Integrations.Any(i => string.Equals(i.Path, dialog.FileName, StringComparison.OrdinalIgnoreCase)))
@@ -119,11 +120,11 @@ public partial class BehaviourPage : UserControl
         ImportButtons.Children.Clear();
         var found = LauncherImport.Find();
         ImportText.Text = found.Count == 0
-            ? "Bloxstrap, Fishstrap, Voidstrap or Froststrap: none found on this PC."
-            : string.Join(" · ", found.Select(s => $"{s.Name}: {s.Flags} flags, {s.Mods} mod files"));
+            ? L.T("Corestrap (once Bloxstrap), Fishstrap, Voidstrap or Froststrap: none found on this PC.")
+            : string.Join(" · ", found.Select(s => L.F($"{s.Name}: {s.Flags} flags, {s.Mods} mod files")));
         foreach (var source in found)
         {
-            var button = new Button { Content = $"From {source.Name}", Margin = new Thickness(6, 0, 0, 0) };
+            var button = new Button { Content = L.F($"From {source.Name}"), Margin = new Thickness(6, 0, 0, 0) };
             button.SetResourceReference(StyleProperty, "Button.Secondary");
             button.Click += (_, _) =>
             {
@@ -138,25 +139,73 @@ public partial class BehaviourPage : UserControl
     /// <summary>Asks, imports one launcher's flags, mods and preferences, and says what came over.</summary>
     public static bool RunImport(Window owner, ImportSource source)
     {
-        if (!MessageDialog.Ask(owner, $"Import from {source.Name}?",
-                $"Its Fast Flags become a profile called \"{source.Name}\" (and your flags, if you have none yet), its mod files are copied where you have none, and Discord, server location and launch confirmation follow its settings. {source.Name} itself isn't changed.",
-                "Import", "Cancel"))
+        if (!MessageDialog.Ask(owner, L.F($"Import from {source.Name}?"),
+                L.F($"Its Fast Flags become a profile called \"{source.Name}\" (and your flags, if you have none yet), its mod files are copied where you have none, and Discord, server location and launch confirmation follow its settings. {source.Name} itself isn't changed."),
+                L.T("Import"), L.T("Cancel")))
             return false;
         try
         {
             var result = LauncherImport.Import(source);
             Store.State.ImportOffered = true;
             Store.SaveState();
-            MessageDialog.Show(owner, $"Imported from {source.Name}",
-                $"{result.Flags} Fast Flags" + (result.SkippedFlags > 0 ? $" ({result.SkippedFlags} invalid left out)" : "")
-                + $", {result.Mods} mod files and {result.Settings} settings.");
+            MessageDialog.Show(owner, L.F($"Imported from {source.Name}"),
+                L.F($"{result.Flags} Fast Flags") + (result.SkippedFlags > 0 ? L.F($" ({result.SkippedFlags} invalid left out)") : "")
+                + L.F($", {result.Mods} mod files and {result.Settings} settings."));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Logger.Error("BehaviourPage::RunImport", ex);
-            MessageDialog.Show(owner, "Couldn't finish the import", ex.Message);
+            MessageDialog.Show(owner, L.T("Couldn't finish the import"), ex.Message);
             return false;
+        }
+    }
+
+    private async void OnBackup(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = L.T("Save your setup"), FileName = Backup.SuggestedName, InitialDirectory = Paths.Desktop, Filter = "Zip (*.zip)|*.zip" };
+        if (dialog.ShowDialog(_window) != true)
+            return;
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = false;
+        try
+        {
+            Store.SaveSettings();
+            await Backup.WriteAsync(dialog.FileName);
+            BackupText.Text = L.F($"Saved to {Path.GetFileName(dialog.FileName)}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Error("BehaviourPage::Backup", ex);
+            MessageDialog.Show(_window, L.T("Couldn't save the backup"), ex.Message);
+        }
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
+    }
+
+    private async void OnRestore(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = L.T("A backup made by Blox Code"), InitialDirectory = Paths.Desktop, Filter = "Zip (*.zip)|*.zip" };
+        if (dialog.ShowDialog(_window) != true
+            || !MessageDialog.Ask(_window, L.T("Restore this backup?"), L.T("Its settings, Fast Flags, profiles and pinned games replace the ones you have now, and its mod files replace yours of the same name. A copy of how things are now is kept."), L.T("Restore"), L.T("Cancel")))
+            return;
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = false;
+        try
+        {
+            var result = await Backup.RestoreAsync(dialog.FileName);
+            ThemeManager.Apply(Store.Settings.Theme);
+            _window.RefreshMascots();
+            JumpLists.Refresh();
+            MessageDialog.Show(_window, L.T("Setup restored"), L.F($"{result.Settings} settings, {result.Flags} Fast Flags and {result.Mods} mod files are back.")
+                + (result.SkippedFlags > 0 ? L.F($" {result.SkippedFlags} invalid flags were left out.") : "")
+                + (result.SkippedMods > 0 ? L.F($" {result.SkippedMods} files that aren't safe as mods were left out.") : "")
+                + L.F($"\n\nHow things were before: {Backup.BeforeRestore}"));
+            // A fresh page: this one's switches still show, and would save, what was set before.
+            _window.ShowPage(new BehaviourPage(_window));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Logger.Error("BehaviourPage::Restore", ex);
+            MessageDialog.Show(_window, L.T("Couldn't restore the backup"), ex.Message);
+            BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
         }
     }
 
@@ -166,10 +215,10 @@ public partial class BehaviourPage : UserControl
         RegisterButton.IsEnabled = installed && !Installer.IsDefaultLauncher;
         UninstallButton.IsEnabled = installed;
         HandlerText.Text = !installed
-            ? "Install Blox Code from Home first."
+            ? L.T("Install Blox Code from Home first.")
             : Installer.IsDefaultLauncher
-                ? "Blox Code opens roblox:// and roblox-player: links."
-                : $"Currently: {Installer.CurrentProtocolHandler() ?? "not registered"}";
+                ? L.T("Blox Code opens roblox:// and roblox-player: links.")
+                : L.F($"Currently: {Installer.CurrentProtocolHandler() ?? L.T("not registered")}");
     }
 
     private void OnChannelChanged(object sender, TextChangedEventArgs e)
@@ -216,26 +265,29 @@ public partial class BehaviourPage : UserControl
         string? pin = Store.Settings.PinnedVersion;
         PinButton.IsEnabled = Store.State.VersionGuid is { } current && current != pin;
         PinText.Text = pin is null
-            ? "Stay on one version (version-…) instead of updating. Roblox may refuse old versions after a while."
+            ? L.T("Stay on one version (version-…) instead of updating. Roblox may refuse old versions after a while.")
             : Bootstrapper.PinnedVersionRegex().IsMatch(pin)
-                ? $"Pinned: Roblox stays on {pin}. Clear the box to follow {Store.Settings.Channel} again."
-                : "That isn't a version name: it looks like version-0123456789abcdef. Until it is, Roblox stays up to date.";
+                ? L.F($"Pinned: Roblox stays on {pin}. Clear the box to follow {Store.Settings.Channel} again.")
+                : L.T("That isn't a version name: it looks like version-0123456789abcdef. Until it is, Roblox stays up to date.");
     }
 
     private void RefreshMulti()
     {
         int open = MultiInstance.RunningPlayers();
-        string now = open switch { 0 => "", 1 => " 1 Roblox window is open now.", _ => $" {open} Roblox windows are open now." };
+        string now = open switch { 0 => "", 1 => L.T(" 1 Roblox window is open now."), _ => L.F($" {open} Roblox windows are open now.") };
         MultiText.Text = Store.Settings.MultiInstance
-            ? "Every Play, link or recent game opens one more window; the open ones stay." + now
-            : "Every Play, link or recent game opens one more window instead of replacing the open one." + now;
+            ? L.T("Every Play, link or recent game opens one more window; the open ones stay.") + now
+            : L.T("Every Play, link or recent game opens one more window instead of replacing the open one.") + now;
         CloseAllButton.IsEnabled = open > 0;
     }
 
     private void OnClearHistory(object sender, RoutedEventArgs e)
     {
-        if (MessageDialog.Ask(_window, "Clear your game history?", "Recent games and play time on Home start over.", "Clear", "Cancel", danger: true))
+        if (MessageDialog.Ask(_window, L.T("Clear your game history?"), L.T("Recent games and play time on Home start over."), L.T("Clear"), L.T("Cancel"), danger: true))
+        {
             GameHistory.Clear();
+            JumpLists.Refresh();
+        }
     }
 
     private void OnCloseAll(object sender, RoutedEventArgs e)
@@ -243,10 +295,10 @@ public partial class BehaviourPage : UserControl
         int open = MultiInstance.RunningPlayers();
         if (open == 0)
         {
-            MessageDialog.Show(_window, "No Roblox open", "There's no Roblox window to close.");
+            MessageDialog.Show(_window, L.T("No Roblox open"), L.T("There's no Roblox window to close."));
             return;
         }
-        if (MessageDialog.Ask(_window, open == 1 ? "Close Roblox?" : $"Close all {open} Roblox windows?", "Anything unsaved in those games is lost.", "Close all", "Cancel", danger: true))
+        if (MessageDialog.Ask(_window, open == 1 ? L.T("Close Roblox?") : L.F($"Close all {open} Roblox windows?"), L.T("Anything unsaved in those games is lost."), L.T("Close all"), L.T("Cancel"), danger: true))
         {
             MultiInstance.CloseAllPlayers();
             MultiInstance.RemoveIdleJunctions();
@@ -258,17 +310,17 @@ public partial class BehaviourPage : UserControl
     {
         long bytes = await Task.Run(DiskCleanup.Measure);
         CleanText.Text = bytes < 1 << 20
-            ? "Nothing worth cleaning: no old Roblox versions, downloads or logs piling up."
-            : $"{DiskCleanup.Size(bytes)} in old Roblox versions, cached downloads and old logs.";
+            ? L.T("Nothing worth cleaning: no old Roblox versions, downloads or logs piling up.")
+            : L.F($"{DiskCleanup.Size(bytes)} in old Roblox versions, cached downloads and old logs.");
         CleanButton.IsEnabled = bytes >= 1 << 20;
     }
 
     private async void OnCleanUp(object sender, RoutedEventArgs e)
     {
         CleanButton.IsEnabled = false;
-        CleanText.Text = "Cleaning…";
+        CleanText.Text = L.T("Cleaning…");
         long freed = await Task.Run(DiskCleanup.Run);
-        CleanText.Text = $"Freed {DiskCleanup.Size(freed)}.";
+        CleanText.Text = L.F($"Freed {DiskCleanup.Size(freed)}.");
     }
 
     private void RefreshDiscordJoin() => DiscordJoin.IsEnabled = Discord.IsEnabled && Discord.IsChecked == true;
@@ -279,27 +331,27 @@ public partial class BehaviourPage : UserControl
         AutoUpdate.IsEnabled = Updater.IsConfigured;
         CheckUpdatesButton.IsEnabled = usable;
         UpdateText.Text = message ?? (!Updater.IsConfigured
-            ? $"v{Updater.Current} · this build has no update source (set UpdateFeeds and UpdatePublicKey in Directory.Build.props)."
+            ? L.F($"v{Updater.Current} · this build has no update source (set UpdateFeeds and UpdatePublicKey in Directory.Build.props).")
             : !Paths.IsRunningInstalled
-                ? $"v{Updater.Current} · install Blox Code from Home to get updates."
-                : $"v{Updater.Current} · signed releases come from {Updater.FeedHost}{(Updater.Feeds.Count > 1 ? $" (+{Updater.Feeds.Count - 1} backup{(Updater.Feeds.Count > 2 ? "s" : "")})" : "")}.");
+                ? L.F($"v{Updater.Current} · install Blox Code from Home to get updates.")
+                : L.F($"v{Updater.Current} · signed releases come from {Updater.FeedHost}{(Updater.Feeds.Count > 1 ? L.F($" (+{Updater.Feeds.Count - 1} backup{(Updater.Feeds.Count > 2 ? "s" : "")})") : "")}."));
     }
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
-        RefreshUpdateStatus("Checking…");
+        RefreshUpdateStatus(L.T("Checking…"));
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var update = await Updater.CheckAsync(App.Http, cts.Token);
             if (update is null)
             {
-                RefreshUpdateStatus($"v{Updater.Current} · you're on the latest version.");
+                RefreshUpdateStatus(L.F($"v{Updater.Current} · you're on the latest version."));
                 return;
             }
 
-            if (MessageDialog.Ask(_window, $"Blox Code v{update.Version} is out", $"You have v{Updater.Current}. Update and reinstall now? Blox Code will reopen right after.", "Update now", "Later"))
+            if (MessageDialog.Ask(_window, L.F($"Blox Code v{update.Version} is out"), L.F($"You have v{Updater.Current}. Update and reinstall now? Blox Code will reopen right after."), L.T("Update now"), L.T("Later")))
             {
                 Store.SaveSettings();
                 var updater = BootstrapperWindow.ForUpdate(update, Array.Empty<string>());
@@ -308,12 +360,12 @@ public partial class BehaviourPage : UserControl
                 _window.Close();
                 return;
             }
-            RefreshUpdateStatus($"v{update.Version} is available — it installs automatically on the next start.");
+            RefreshUpdateStatus(L.F($"v{update.Version} is available — it installs automatically on the next start."));
         }
         catch (Exception ex)
         {
             Logger.Warn("BehaviourPage::OnCheckUpdates", ex.Message);
-            RefreshUpdateStatus($"Couldn't check for updates: {ex.Message}");
+            RefreshUpdateStatus(L.F($"Couldn't check for updates: {ex.Message}"));
         }
         finally
         {
@@ -331,13 +383,13 @@ public partial class BehaviourPage : UserControl
     {
         Store.State.ForceReinstall = true;
         Store.SaveState();
-        ReinstallText.Text = "Scheduled — Roblox will be reinstalled on the next launch.";
+        ReinstallText.Text = L.T("Scheduled — Roblox will be reinstalled on the next launch.");
     }
 
     private void OnUninstall(object sender, RoutedEventArgs e)
     {
-        if (!MessageDialog.Ask(_window, "Uninstall Blox Code?",
-                Installer.UninstallWarning, "Uninstall", "Cancel", danger: true))
+        if (!MessageDialog.Ask(_window, L.T("Uninstall Blox Code?"),
+                Installer.UninstallWarning, L.T("Uninstall"), L.T("Cancel"), danger: true))
             return;
 
         Installer.Uninstall();

@@ -5,7 +5,24 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="640" Margin="40,8,40,40">
             <TextBlock Text="Look" Style="{StaticResource Text.H1}" />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,0,0,20" Text="Theme, colour and motion." />
+            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,0,0,20" Text="Theme, colour, motion and language." />
+
+            <TextBlock Text="language" Style="{StaticResource Text.Group}" />
+            <Border Style="{StaticResource Card}">
+                <DockPanel Margin="0,4">
+                    <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="LanguageSystem" Style="{StaticResource Segment}" GroupName="Language" Content="System" Checked="OnLanguageChanged" />
+                            <RadioButton x:Name="LanguageEnglish" Style="{StaticResource Segment}" GroupName="Language" Content="English" Checked="OnLanguageChanged" />
+                            <RadioButton x:Name="LanguagePortuguese" Style="{StaticResource Segment}" GroupName="Language" Content="Português" Checked="OnLanguageChanged" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Language" />
+                        <TextBlock Style="{StaticResource Text.Muted}" Text="System follows the language of Windows." TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
             <TextBlock Text="theme" Style="{StaticResource Text.Group}" />
             <Border Style="{StaticResource Card}">
@@ -60,7 +77,7 @@
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="Animate" AutomationProperties.Name="Animate Bit" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimateChanged" Unchecked="OnAnimateChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Animate Bit" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Walking, blinking and the little victory hop. Turn off for a calmer screen." />
                         </StackPanel>
@@ -68,7 +85,7 @@
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="Animations" AutomationProperties.Name="Interface animations" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimationsChanged" Unchecked="OnAnimationsChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Interface animations" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Pages slide in and cards follow one after another. Also off when Windows' animation effects are off." />
                         </StackPanel>

@@ -3,7 +3,7 @@ namespace BloxCode.Core;
 public enum RenderingMode { Default, D3D11, Vulkan, OpenGL }
 
 /// <summary>Auto leaves graphics to Roblox; the others pin a whole set of allowlisted flags at once.</summary>
-public enum GraphicsPreset { Auto, Lowest, Low, Medium, High }
+public enum GraphicsPreset { Auto, Potato, Lowest, Low, Medium, High }
 
 /// <summary>
 /// Friendly presets backed by real Fast Flags, modelled on Bloxstrap's FastFlagManager (2.11.4, read
@@ -20,8 +20,6 @@ public static class FastFlagPresets
     public const string ExclusiveFullscreen = "FFlagHandleAltEnterFullscreenManually";
     public const string DisableDpiScale = "DFFlagDisableDPIScale";
     public const string Msaa = "FIntDebugForceMSAASamples";
-    public const string TextureOverrideEnabled = "DFFlagTextureQualityOverrideEnabled";
-    public const string TextureQuality = "DFIntTextureQualityOverride";
     public const string QualityLevel = "DFIntDebugFRMQualityLevelOverride";
     public const string GrassMaxDistance = "FIntFRMMaxGrassDistance";
     public const string GrassMinDistance = "FIntFRMMinGrassDistance";
@@ -33,13 +31,19 @@ public static class FastFlagPresets
     public const string PauseVoxelizer = "DFFlagDebugPauseVoxelizer";
     public const string GraySky = "FFlagDebugSkyGray";
 
-    /// <summary>Roblox's allowlist for local Fast Flags, as published on the DevForum.</summary>
+    /// <summary>
+    /// Flags that Blox Code's presets used to write and Roblox no longer has (their names are gone
+    /// from RobloxPlayerBeta.exe since late 2026): they do nothing, so they are cleaned out once.
+    /// </summary>
+    public static readonly string[] Retired = { "DFFlagTextureQualityOverrideEnabled", "DFIntTextureQualityOverride" };
+
+    /// <summary>Roblox's allowlist for local Fast Flags, as published on the DevForum, minus what it has since removed.</summary>
     public static readonly HashSet<string> Allowlist = new(StringComparer.Ordinal)
     {
         // Geometry
         LodDistance, LodDistanceL12, LodDistanceL23, LodDistanceL34,
         // Rendering
-        ExclusiveFullscreen, TextureOverrideEnabled, TextureQuality, Msaa, DisableDpiScale,
+        ExclusiveFullscreen, Msaa, DisableDpiScale,
         "FFlagDebugGraphicsPreferD3D11", GraySky, PauseVoxelizer,
         QualityLevel, GrassMaxDistance, GrassMinDistance,
         "FFlagDebugGraphicsPreferVulkan", "FFlagDebugGraphicsPreferOpenGL",
@@ -53,8 +57,7 @@ public static class FastFlagPresets
         ["Rendering.ManualFullscreen"] = ExclusiveFullscreen,
         ["Rendering.DisableScaling"] = DisableDpiScale,
         ["Rendering.MSAA"] = Msaa,
-        ["Rendering.TextureQuality.OverrideEnabled"] = TextureOverrideEnabled,
-        ["Rendering.TextureQuality.Level"] = TextureQuality,
+
         ["Rendering.Mode.D3D11"] = "FFlagDebugGraphicsPreferD3D11",
         ["Rendering.Mode.Vulkan"] = "FFlagDebugGraphicsPreferVulkan",
         ["Rendering.Mode.OpenGL"] = "FFlagDebugGraphicsPreferOpenGL",
@@ -76,10 +79,8 @@ public static class FastFlagPresets
     public static bool IsAllowlisted(string flag) => Allowlist.Contains(flag);
 
     public static readonly (string Label, string? Value)[] MsaaModes =
-        { ("Auto", null), ("1x", "1"), ("2x", "2"), ("4x", "4") };
+        { (L.K("Auto"), null), ("1x", "1"), ("2x", "2"), ("4x", "4") };
 
-    public static readonly (string Label, string? Value)[] TextureLevels =
-        { ("Auto", null), ("Lowest", "0"), ("Low", "1"), ("Medium", "2"), ("High", "3") };
 
     public static readonly IReadOnlyDictionary<RenderingMode, string> RenderingModes = new Dictionary<RenderingMode, string>
     {
@@ -185,15 +186,6 @@ public static class FastFlagPresets
         set => SetPreset("Rendering.MSAA", value);
     }
 
-    public static string? TextureLevel
-    {
-        get => GetPreset("Rendering.TextureQuality.Level");
-        set
-        {
-            SetPreset("Rendering.TextureQuality.Level", value);
-            SetPreset("Rendering.TextureQuality.OverrideEnabled", value is null ? null : "True");
-        }
-    }
 
     /// <summary>
     /// Stops Roblox recomputing its lighting grid as things move: a solid FPS gain on weak GPUs, but
@@ -222,27 +214,26 @@ public static class FastFlagPresets
     /// <summary>
     /// Every flag a graphics preset writes, with its value per level (null = Roblox's default). The
     /// quality level is Roblox's 1-21 FRM scale, the one the in-game graphics slider moves along.
-    /// Lowest stays at quality 4 and texture level 1: quality 1-3 and texture level 0 make the
-    /// whole picture blurry, which costs more than the few frames they win back. Medium leaves the
-    /// textures to Roblox, which picks the sharpest the GPU's memory allows.
+    /// Lowest stays at quality 4: 1-3 make the picture blurry and cut how far the game is drawn.
+    /// Potato goes all the way to 1 for PCs where frames matter more than looks. Textures are left
+    /// to Roblox, which no longer lets anyone choose them.
     /// </summary>
-    private static readonly (string Flag, string? Lowest, string? Low, string? Medium, string? High)[] GraphicsTable =
+    private static readonly (string Flag, string? Potato, string? Lowest, string? Low, string? Medium, string? High)[] GraphicsTable =
     {
-        (QualityLevel,           "4",    "6",    "11",   "21"),
-        (Msaa,                   "1",    "1",    null,   "4"),
-        (TextureOverrideEnabled, "True", "True", null,   "True"),
-        (TextureQuality,         "1",    "2",    null,   "3"),
-        (GrassMaxDistance,       "0",    "0",    null,   null),
-        (GrassMinDistance,       "0",    "0",    null,   null),
-        (GrassMotion,            "0",    "0",    null,   null),
-        (LodDistance,            "0",    null,   null,   null),
-        (LodDistanceL12,         "0",    null,   null,   null),
-        (LodDistanceL23,         "0",    null,   null,   null),
-        (LodDistanceL34,         "0",    null,   null,   null),
+        (QualityLevel,     "1",  "4",  "6",  "11", "21"),
+        (Msaa,             "1",  "1",  "1",  null, "4"),
+        (GrassMaxDistance, "0",  "0",  "0",  null, null),
+        (GrassMinDistance, "0",  "0",  "0",  null, null),
+        (GrassMotion,      "0",  "0",  "0",  null, null),
+        (LodDistance,      "0",  "0",  null, null, null),
+        (LodDistanceL12,   "0",  "0",  null, null, null),
+        (LodDistanceL23,   "0",  "0",  null, null, null),
+        (LodDistanceL34,   "0",  "0",  null, null, null),
     };
 
-    private static string? ValueFor(GraphicsPreset preset, (string Flag, string? Lowest, string? Low, string? Medium, string? High) row) => preset switch
+    private static string? ValueFor(GraphicsPreset preset, (string Flag, string? Potato, string? Lowest, string? Low, string? Medium, string? High) row) => preset switch
     {
+        GraphicsPreset.Potato => row.Potato,
         GraphicsPreset.Lowest => row.Lowest,
         GraphicsPreset.Low => row.Low,
         GraphicsPreset.Medium => row.Medium,
@@ -272,22 +263,31 @@ public static class FastFlagPresets
 
     /// <summary>
     /// Earlier versions' presets, flag by flag (missing = unset): 1.2.0's blurry Lowest and Low
-    /// (quality 1/5, textures 0/1) and the Medium that forced textures to level 2 until 1.4.
+    /// (quality 1 and 5). Today's Potato spells the same as that Lowest, which is why this runs once.
     /// </summary>
     private static readonly (GraphicsPreset Preset, Dictionary<string, string> Flags)[] LegacyPresets =
     {
-        (GraphicsPreset.Lowest, Legacy(("1", "1", "0"), grass: true, lod: true)),
-        (GraphicsPreset.Low, Legacy(("5", "1", "1"), grass: true, lod: false)),
-        (GraphicsPreset.Medium, Legacy(("11", null, "2"), grass: false, lod: false)),
+        (GraphicsPreset.Lowest, Legacy("1", lod: true)),
+        (GraphicsPreset.Low, Legacy("5", lod: false)),
     };
 
-    private static Dictionary<string, string> Legacy((string Quality, string? Msaa, string Texture) core, bool grass, bool lod)
+    private static Dictionary<string, string> Legacy(string quality, bool lod)
     {
-        var flags = new Dictionary<string, string> { [QualityLevel] = core.Quality, [TextureOverrideEnabled] = "True", [TextureQuality] = core.Texture };
-        if (core.Msaa is { } msaa) flags[Msaa] = msaa;
-        if (grass) flags[GrassMaxDistance] = flags[GrassMinDistance] = flags[GrassMotion] = "0";
+        var flags = new Dictionary<string, string> { [QualityLevel] = quality, [Msaa] = "1", [GrassMaxDistance] = "0", [GrassMinDistance] = "0", [GrassMotion] = "0" };
         if (lod) flags[LodDistance] = flags[LodDistanceL12] = flags[LodDistanceL23] = flags[LodDistanceL34] = "0";
         return flags;
+    }
+
+    /// <summary>Takes the <see cref="Retired"/> flags out of the current flags and the saved profiles; true if any was there.</summary>
+    public static bool RemoveRetired()
+    {
+        bool any = false;
+        foreach (var set in Store.Settings.FastFlagProfiles.Values.Append(Store.Settings.FastFlags))
+            foreach (string flag in Retired)
+                any |= set.Remove(flag);
+        if (any)
+            Logger.Info($"{LogIdent}::RemoveRetired", "Removed the texture quality flags: Roblox no longer has them");
+        return any;
     }
 
     /// <summary>
@@ -320,24 +320,29 @@ public static class GraphicsPresetText
     public static readonly (string Label, string? Value)[] Options =
         Enum.GetValues<GraphicsPreset>().Select(p => (p.ToString(), (string?)p.ToString())).ToArray();
 
+    /// <summary>The preset's name in the interface's language.</summary>
+    public static string Name(GraphicsPreset preset) => L.T(preset.ToString());
+
     /// <summary>A few words for the Home page.</summary>
     public static string Short(GraphicsPreset? preset) => preset switch
     {
-        GraphicsPreset.Auto => "Roblox decides",
-        GraphicsPreset.Lowest => "Most FPS",
-        GraphicsPreset.Low => "For older PCs",
-        GraphicsPreset.Medium => "Balanced",
-        GraphicsPreset.High => "Best looks",
-        _ => "Custom flags",
+        GraphicsPreset.Auto => L.T("Roblox decides"),
+        GraphicsPreset.Potato => L.T("Every frame counts"),
+        GraphicsPreset.Lowest => L.T("More FPS"),
+        GraphicsPreset.Low => L.T("For older PCs"),
+        GraphicsPreset.Medium => L.T("Balanced"),
+        GraphicsPreset.High => L.T("Best looks"),
+        _ => L.T("Custom flags"),
     };
 
     public static string Describe(GraphicsPreset? preset) => preset switch
     {
-        GraphicsPreset.Auto => "Roblox picks the quality itself and the in-game graphics slider works as usual.",
-        GraphicsPreset.Lowest => "The most FPS without a blurry picture: quality 4 of 21, low textures, no grass and simplified distant parts. The in-game slider stops having an effect.",
-        GraphicsPreset.Low => "Quality 6 of 21, medium textures and no grass. Good for older laptops and integrated graphics. The in-game slider stops having an effect.",
-        GraphicsPreset.Medium => "Balanced: quality 11 of 21, and Roblox picks the sharpest textures your graphics card has room for. The in-game slider stops having an effect.",
-        GraphicsPreset.High => "Quality 21 of 21, high textures and 4x anti-aliasing. Needs a strong graphics card. The in-game slider stops having an effect.",
-        _ => "Custom: some of these flags were changed by hand. Pick a preset to set them all again.",
+        GraphicsPreset.Auto => L.T("Roblox picks the quality itself and the in-game graphics slider works as usual."),
+        GraphicsPreset.Potato => L.T("The lightest Roblox gets: quality 1 of 21, no grass and simplified parts. It looks rough and you see less far, which can matter in a game. The in-game slider stops having an effect."),
+        GraphicsPreset.Lowest => L.T("Few details without a blurry picture: quality 4 of 21, no grass and simplified distant parts. The in-game slider stops having an effect."),
+        GraphicsPreset.Low => L.T("Quality 6 of 21 and no grass. Good for older laptops and integrated graphics. The in-game slider stops having an effect."),
+        GraphicsPreset.Medium => L.T("Balanced: quality 11 of 21. The in-game slider stops having an effect."),
+        GraphicsPreset.High => L.T("Quality 21 of 21 and 4x anti-aliasing. Needs a strong graphics card. The in-game slider stops having an effect."),
+        _ => L.T("Custom: some of these flags were changed by hand. Pick a preset to set them all again."),
     };
 }

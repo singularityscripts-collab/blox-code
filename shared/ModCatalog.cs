@@ -12,6 +12,11 @@ public enum ModKind { Image, Sound, Font }
 /// </summary>
 public sealed record ModSlot(string Id, string Group, string Title, string Description, ModKind Kind, params string[] Targets)
 {
+    // Written in English in the catalog, which is built once; translated each time they're shown.
+    private readonly string _title = Title, _description = Description;
+    public string Title => L.T(_title);
+    public string Description => L.T(_description);
+
     public string[] Extensions => Kind switch
     {
         ModKind.Image => new[] { ".png" },
@@ -21,9 +26,9 @@ public sealed record ModSlot(string Id, string Group, string Title, string Descr
 
     public string FileTypes => Kind switch
     {
-        ModKind.Image => "PNG image",
-        ModKind.Sound => "OGG, MP3 or WAV",
-        _ => "TTF or OTF font",
+        ModKind.Image => L.T("PNG image"),
+        ModKind.Sound => L.T("OGG, MP3 or WAV"),
+        _ => L.T("TTF or OTF font"),
     };
 }
 
@@ -42,21 +47,21 @@ public static class ModCatalog
 
     public static readonly ModSlot[] Slots =
     {
-        new("cursor", "Cursor", "Mouse cursor", "The arrow you aim and click with. A 64 × 64 PNG with a transparent background works best.",
+        new("cursor", L.K("Cursor"), L.K("Mouse cursor"), L.K("The arrow you aim and click with. A 64 × 64 PNG with a transparent background works best."),
             ModKind.Image, Cursors + "ArrowCursor.png", Cursors + "ArrowFarCursor.png"),
-        new("cursor-text", "Cursor", "Text cursor", "The I-beam shown over text boxes.", ModKind.Image, Cursors + "IBeamCursor.png"),
+        new("cursor-text", L.K("Cursor"), L.K("Text cursor"), L.K("The I-beam shown over text boxes."), ModKind.Image, Cursors + "IBeamCursor.png"),
 
-        new("death", "Sounds", "Death", "The sound a character makes when it dies.", ModKind.Sound, "content/sounds/ouch.ogg"),
-        new("jump", "Sounds", "Jump", "Every jump.", ModKind.Sound, "content/sounds/action_jump.mp3"),
-        new("land", "Sounds", "Landing", "Touching the ground after a jump or fall.", ModKind.Sound, "content/sounds/action_jump_land.mp3"),
-        new("footsteps", "Sounds", "Footsteps", "Walking and running.", ModKind.Sound, "content/sounds/action_footsteps_plastic.mp3"),
-        new("falling", "Sounds", "Falling", "The wind while falling.", ModKind.Sound, "content/sounds/action_falling.ogg"),
-        new("swim", "Sounds", "Swimming", "Moving through water.", ModKind.Sound, "content/sounds/action_swim.mp3"),
-        new("splash", "Sounds", "Water splash", "Jumping into water.", ModKind.Sound, "content/sounds/impact_water.mp3"),
-        new("getup", "Sounds", "Getting up", "Standing back up after a fall.", ModKind.Sound, "content/sounds/action_get_up.mp3"),
-        new("explosion", "Sounds", "Explosion", "Roblox's default explosion.", ModKind.Sound, "content/sounds/impact_explosion_03.mp3"),
+        new("death", L.K("Sounds"), L.K("Death"), L.K("The sound a character makes when it dies."), ModKind.Sound, "content/sounds/ouch.ogg"),
+        new("jump", L.K("Sounds"), L.K("Jump"), L.K("Every jump."), ModKind.Sound, "content/sounds/action_jump.mp3"),
+        new("land", L.K("Sounds"), L.K("Landing"), L.K("Touching the ground after a jump or fall."), ModKind.Sound, "content/sounds/action_jump_land.mp3"),
+        new("footsteps", L.K("Sounds"), L.K("Footsteps"), L.K("Walking and running."), ModKind.Sound, "content/sounds/action_footsteps_plastic.mp3"),
+        new("falling", L.K("Sounds"), L.K("Falling"), L.K("The wind while falling."), ModKind.Sound, "content/sounds/action_falling.ogg"),
+        new("swim", L.K("Sounds"), L.K("Swimming"), L.K("Moving through water."), ModKind.Sound, "content/sounds/action_swim.mp3"),
+        new("splash", L.K("Sounds"), L.K("Water splash"), L.K("Jumping into water."), ModKind.Sound, "content/sounds/impact_water.mp3"),
+        new("getup", L.K("Sounds"), L.K("Getting up"), L.K("Standing back up after a fall."), ModKind.Sound, "content/sounds/action_get_up.mp3"),
+        new("explosion", L.K("Sounds"), L.K("Explosion"), L.K("Roblox's default explosion."), ModKind.Sound, "content/sounds/impact_explosion_03.mp3"),
 
-        new("font", "Font", "Game font", "Replaces every built-in Roblox font: menus, chat and games that use Roblox's fonts.",
+        new("font", L.K("Font"), L.K("Game font"), L.K("Replaces every built-in Roblox font: menus, chat and games that use Roblox's fonts."),
             ModKind.Font, CustomFont),
     };
 
@@ -81,11 +86,11 @@ public static class ModCatalog
     {
         modsDir ??= Paths.Modifications;
         if (!Accepts(slot, sourceFile))
-            throw new InvalidOperationException($"{slot.Title} needs a {slot.FileTypes} file.");
+            throw new InvalidOperationException(L.F($"{slot.Title} needs a {slot.FileTypes} file."));
         if (new FileInfo(sourceFile).Length == 0)
-            throw new InvalidOperationException("That file is empty.");
+            throw new InvalidOperationException(L.T("That file is empty."));
         if (slot.Kind == ModKind.Image && !IsPng(sourceFile))
-            throw new InvalidOperationException("That file isn't really a PNG image, even if its name ends in .png. Save it as PNG in an image editor and try again.");
+            throw new InvalidOperationException(L.T("That file isn't really a PNG image, even if its name ends in .png. Save it as PNG in an image editor and try again."));
 
         foreach (string rel in slot.Targets)
         {

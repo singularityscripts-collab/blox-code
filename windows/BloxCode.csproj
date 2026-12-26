@@ -9,6 +9,8 @@
     <Description>A Claude-themed Roblox bootstrapper</Description>
     <ApplicationIcon>Resources\BloxCode.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- FrameMeter calls a few Windows interfaces by hand. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Version and UpdateRepository come from Directory.Build.props at the repository root. -->

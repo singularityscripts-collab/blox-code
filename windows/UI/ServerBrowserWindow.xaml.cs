@@ -25,6 +25,7 @@ public partial class ServerBrowserWindow : Window
     {
         _placeId = placeId;
         InitializeComponent();
+        Localizer.Apply(this);
         Owner = owner;
         ThemeManager.ApplyChrome(this);
         GameText.Text = gameName;
@@ -51,7 +52,7 @@ public partial class ServerBrowserWindow : Window
         _loading = true;
         MoreButton.IsEnabled = false;
         RetryButton.Visibility = Visibility.Collapsed;
-        StatusText.Text = _servers.Count == 0 ? "Asking Roblox for servers…" : "";
+        StatusText.Text = _servers.Count == 0 ? L.T("Asking Roblox for servers…") : "";
         try
         {
             var page = await ServerBrowser.GetAsync(App.Http, _placeId, ApiSort, _cursor, ct);
@@ -68,9 +69,9 @@ public partial class ServerBrowserWindow : Window
         {
             Logger.Warn("ServerBrowserWindow::Load", ex.Message);
             StatusText.Text = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
-                ? "Roblox asked us to slow down. Try again in a minute."
-                : ex is OperationCanceledException ? "Roblox took too long to answer. Try again."
-                : $"Couldn't get the servers: {ex.Message}";
+                ? L.T("Roblox asked us to slow down. Try again in a minute.")
+                : ex is OperationCanceledException ? L.T("Roblox took too long to answer. Try again.")
+                : L.F($"Couldn't get the servers: {ex.Message}");
             RetryButton.Visibility = Visibility.Visible;
         }
         finally
@@ -97,15 +98,15 @@ public partial class ServerBrowserWindow : Window
         ServerList.Children.Clear();
         foreach (var server in shown)
             ServerList.Children.Add(Row(server));
-        StatusText.Text = _servers.Count == 0 ? "No public server with room right now." : "";
-        CountText.Text = _servers.Count == 0 ? "" : $"{_servers.Count} servers";
+        StatusText.Text = _servers.Count == 0 ? L.T("No public server with room right now.") : "";
+        CountText.Text = _servers.Count == 0 ? "" : L.F($"{_servers.Count} servers");
         MoreButton.Visibility = _cursor is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private UIElement Row(ServerInfo server)
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 4, 0) };
-        var join = new Button { Content = "Join", Padding = new Thickness(16, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center };
+        var join = new Button { Content = L.T("Join"), Padding = new Thickness(16, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center };
         join.SetResourceReference(StyleProperty, "Button.Primary");
         join.Click += (_, _) =>
         {
@@ -117,7 +118,7 @@ public partial class ServerBrowserWindow : Window
 
         // Players, as a number and a thin bar of how full it is.
         var players = new StackPanel { Width = 150, VerticalAlignment = VerticalAlignment.Center };
-        players.Children.Add(new TextBlock { Text = $"{server.Playing} / {server.MaxPlayers} players", FontSize = 13.5 });
+        players.Children.Add(new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players"), FontSize = 13.5 });
         var track = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 6, 24, 0) };
         track.SetResourceReference(Border.BackgroundProperty, "Brush.ToggleOff");
         var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = 126.0 * Math.Clamp(server.Playing / (double)server.MaxPlayers, 0, 1) };
@@ -128,7 +129,7 @@ public partial class ServerBrowserWindow : Window
 
         var details = new TextBlock
         {
-            Text = (server.Ping is { } ping ? $"{ping} ms" : "ping ?") + $"  ·  {Math.Round(server.Fps):0} fps",
+            Text = (server.Ping is { } ping ? $"{ping} ms" : L.T("ping ?")) + L.F($"  ·  {Math.Round(server.Fps):0} fps"),
             VerticalAlignment = VerticalAlignment.Center,
         };
         details.SetResourceReference(StyleProperty, "Text.Mono");

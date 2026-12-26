@@ -26,10 +26,12 @@
 
             <Border Style="{StaticResource Card}">
                 <WrapPanel>
-                    <Button Style="{StaticResource Button.Secondary}" Content="Open install folder" Click="OnOpenBase" Margin="0,0,8,0" />
-                    <Button Style="{StaticResource Button.Secondary}" Content="Open logs" Click="OnOpenLogs" Margin="0,0,8,0" />
-                    <Button x:Name="SourceButton" Style="{StaticResource Button.Secondary}" Content="Source code" Click="OnSource" Margin="0,0,8,0" />
-                    <Button Style="{StaticResource Button.Ghost}" Content="Bloxstrap on GitHub" Click="OnBloxstrap" />
+                    <Button Style="{StaticResource Button.Secondary}" Content="Open install folder" Click="OnOpenBase" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource Button.Secondary}" Content="Open logs" Click="OnOpenLogs" Margin="0,0,8,8" />
+                    <Button x:Name="ReportButton" Style="{StaticResource Button.Secondary}" Content="Save a report" Click="OnSaveReport" Margin="0,0,8,8"
+                            ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
+                    <Button x:Name="SourceButton" Style="{StaticResource Button.Secondary}" Content="Source code" Click="OnSource" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource Button.Ghost}" Content="Bloxstrap on GitHub" Click="OnBloxstrap" Margin="0,0,0,8" />
                 </WrapPanel>
             </Border>
         </StackPanel>

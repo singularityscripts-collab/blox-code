@@ -20,6 +20,7 @@ public partial class AddFlagDialog : Window
     {
         _existing = existing;
         InitializeComponent();
+        Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
         Owner = owner;
 
@@ -77,18 +78,18 @@ public partial class AddFlagDialog : Window
         ValueBox.Visibility = boolValue ? Visibility.Collapsed : Visibility.Visible;
         ValueBox.Tag = filtered ? "True;1818" : kind switch
         {
-            FlagKind.Int or FlagKind.Log => "a whole number, e.g. 144",
-            FlagKind.String => "text",
-            _ => "value",
+            FlagKind.Int or FlagKind.Log => L.T("a whole number, e.g. 144"),
+            FlagKind.String => L.T("text"),
+            _ => L.T("value"),
         };
 
         string? nameError = name.Length == 0 ? null : FastFlagValidator.ValidateName(name);
         if (nameError is null && _existing.Contains(name))
-            nameError = "An entry for this flag name already exists.";
+            nameError = L.T("An entry for this flag name already exists.");
 
         SetHint(NameHint, nameError, name.Length == 0
-            ? "Pick a prefix above or type the full name."
-            : $"{FastFlagValidator.Describe(kind)} flag{(filtered ? " with a place filter" : "")}.");
+            ? L.T("Pick a prefix above or type the full name.")
+            : L.F($"{FastFlagValidator.Describe(kind)} flag{(filtered ? L.T(" with a place filter") : "")}."));
 
         string value = SingleValue;
         string? valueError = name.Length == 0 || nameError is not null || (value.Length == 0 && !boolValue)
@@ -96,7 +97,7 @@ public partial class AddFlagDialog : Window
             : FastFlagValidator.ValidateValue(name, value);
         SetHint(ValueHint, valueError, "");
 
-        ConfirmButton.Content = "Add flag";
+        ConfirmButton.Content = L.T("Add flag");
         ConfirmButton.IsEnabled = name.Length > 0 && nameError is null && valueError is null && (boolValue || value.Length > 0);
     }
 
@@ -112,7 +113,7 @@ public partial class AddFlagDialog : Window
 
         if (text.Length == 0)
         {
-            SetHint(JsonHint, null, "A ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines.");
+            SetHint(JsonHint, null, L.T("A ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines."));
         }
         else
         {
@@ -121,25 +122,25 @@ public partial class AddFlagDialog : Window
                 _parsed = FastFlagValidator.ParseJson(text);
                 int bad = _parsed.Keys.Count(k => FastFlagValidator.ValidateName(k) is not null);
                 int conflicts = _parsed.Keys.Count(_existing.Contains);
-                var parts = new List<string> { _parsed.Count == 1 ? "1 flag found" : $"{_parsed.Count} flags found" };
-                if (conflicts > 0) parts.Add($"{conflicts} already set");
-                if (bad > 0) parts.Add($"{bad} with an invalid name will be skipped");
+                var parts = new List<string> { _parsed.Count == 1 ? L.T("1 flag found") : L.F($"{_parsed.Count} flags found") };
+                if (conflicts > 0) parts.Add(L.F($"{conflicts} already set"));
+                if (bad > 0) parts.Add(L.F($"{bad} with an invalid name will be skipped"));
                 SetHint(JsonHint, null, string.Join(" · ", parts) + ".");
             }
             catch (JsonException ex)
             {
-                SetHint(JsonHint, $"That isn't valid JSON yet — {ex.Message.Split('.')[0].ToLowerInvariant()}.", "");
+                SetHint(JsonHint, L.F($"That isn't valid JSON yet — {ex.Message.Split('.')[0].ToLowerInvariant()}."), "");
             }
         }
 
         int valid = _parsed?.Keys.Count(k => FastFlagValidator.ValidateName(k) is null) ?? 0;
-        ConfirmButton.Content = valid > 0 ? $"Import {valid}" : "Import";
+        ConfirmButton.Content = valid > 0 ? L.F($"Import {valid}") : L.T("Import");
         ConfirmButton.IsEnabled = valid > 0;
     }
 
     private void OnLoadFile(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Filter = "JSON files|*.json|All files|*.*", Title = "Import Fast Flags" };
+        var picker = new OpenFileDialog { Filter = L.T("JSON files|*.json|All files|*.*"), Title = L.T("Import Fast Flags") };
         if (picker.ShowDialog(this) != true)
             return;
         try
@@ -147,14 +148,14 @@ public partial class AddFlagDialog : Window
             // A real flag config is a few KB; refuse something huge that would freeze the editor.
             if (new FileInfo(picker.FileName).Length > 2 * 1024 * 1024)
             {
-                SetHint(JsonHint, "That file is too big to be a Fast Flags config (over 2 MB).", "");
+                SetHint(JsonHint, L.T("That file is too big to be a Fast Flags config (over 2 MB)."), "");
                 return;
             }
             JsonBox.Text = File.ReadAllText(picker.FileName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetHint(JsonHint, $"Couldn't read that file: {ex.Message}", "");
+            SetHint(JsonHint, L.F($"Couldn't read that file: {ex.Message}"), "");
         }
     }
 
@@ -185,10 +186,10 @@ public partial class AddFlagDialog : Window
 
         if (conflicts.Count > 0)
         {
-            string names = string.Join(", ", conflicts.Take(5)) + (conflicts.Count > 5 ? $" and {conflicts.Count - 5} more" : "");
-            bool overwrite = MessageDialog.Ask(this, "Overwrite existing flags?",
-                $"{conflicts.Count} of these flags already have a value: {names}. Use the imported values?",
-                "Overwrite", "Keep mine");
+            string names = string.Join(", ", conflicts.Take(5)) + (conflicts.Count > 5 ? L.F($" and {conflicts.Count - 5} more") : "");
+            bool overwrite = MessageDialog.Ask(this, L.T("Overwrite existing flags?"),
+                L.F($"{conflicts.Count} of these flags already have a value: {names}. Use the imported values?"),
+                L.T("Overwrite"), L.T("Keep mine"));
             if (!overwrite)
                 foreach (string name in conflicts)
                     incoming.Remove(name);

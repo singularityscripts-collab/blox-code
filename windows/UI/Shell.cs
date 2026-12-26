@@ -22,7 +22,31 @@ public static class Shell
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
             Logger.Warn("Shell::Open", $"{target}: {ex.Message}");
-            MessageDialog.Show(owner, "Couldn't open that", $"{target}\n\n{ex.Message}");
+            MessageDialog.Show(owner, L.T("Couldn't open that"), $"{target}\n\n{ex.Message}");
+        }
+    }
+
+    /// <summary>Asks where to save the report for whoever is helping, writes it and shows it in its folder.</summary>
+    public static async Task SaveReportAsync(Window? owner)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = L.T("Save a report"),
+            FileName = Diagnostics.SuggestedName,
+            InitialDirectory = Paths.Desktop,
+            Filter = "Zip (*.zip)|*.zip",
+        };
+        if (dialog.ShowDialog(owner) != true)
+            return;
+        try
+        {
+            await Diagnostics.WriteAsync(dialog.FileName);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{dialog.FileName}\""));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Logger.Error("Shell::SaveReport", ex);
+            MessageDialog.Show(owner, L.T("Couldn't save the report"), ex.Message);
         }
     }
 

@@ -18,6 +18,7 @@ public partial class StatsPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         _history = Store.Settings.RememberGames ? GameHistory.Load() : new();
         Render();
     }
@@ -34,16 +35,16 @@ public partial class StatsPage : UserControl
     {
         var report = PlayStatsReport.Build(_history, Days, DateTime.UtcNow);
         Intro.Text = !Store.Settings.RememberGames
-            ? "Turn on \"Remember the games I play\" in Settings to see your play time here."
+            ? L.T("Turn on \"Remember the games I play\" in Settings to see your play time here.")
             : _history.Count == 0
-                ? "Play a game through Blox Code and your time shows up here. It stays on this PC."
-                : "Kept only on this PC, from the games you open through Blox Code.";
+                ? L.T("Play a game through Blox Code and your time shows up here. It stays on this PC.")
+                : L.T("Kept only on this PC, from the games you open through Blox Code.");
 
         Numbers.Children.Clear();
-        Numbers.Children.Add(Number(GameHistory.Duration(report.Total).Replace("under a minute", "0m"), "played"));
-        Numbers.Children.Add(Number(report.Sessions.ToString(), report.Sessions == 1 ? "session" : "sessions"));
-        Numbers.Children.Add(Number(report.Games.ToString(), report.Games == 1 ? "game" : "games"));
-        Numbers.Children.Add(Number(report.StreakDays.ToString(), report.StreakDays == 1 ? "day in a row" : "days in a row"));
+        Numbers.Children.Add(Number(GameHistory.Duration(report.Total).Replace(L.T("under a minute"), "0m"), L.T("played")));
+        Numbers.Children.Add(Number(report.Sessions.ToString(), report.Sessions == 1 ? L.T("session") : L.T("sessions")));
+        Numbers.Children.Add(Number(report.Games.ToString(), report.Games == 1 ? L.T("game") : L.T("games")));
+        Numbers.Children.Add(Number(report.StreakDays.ToString(), report.StreakDays == 1 ? L.T("day in a row") : L.T("days in a row")));
 
         DrawDays(report);
 
@@ -53,7 +54,7 @@ public partial class StatsPage : UserControl
         foreach (var game in top)
             TopGames.Children.Add(GameRow(game, most));
         if (top.Count == 0)
-            TopGames.Children.Add(Muted("Nothing in this period yet."));
+            TopGames.Children.Add(Muted(L.T("Nothing in this period yet.")));
     }
 
     private static UIElement Number(string value, string label)
@@ -85,15 +86,15 @@ public partial class StatsPage : UserControl
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(days.Count > 14 ? 2 : 5, 0, days.Count > 14 ? 2 : 5, 0),
                 CornerRadius = new CornerRadius(3),
-                ToolTip = $"{day:ddd d MMM}: {(time > TimeSpan.Zero ? GameHistory.Duration(time) : "no play")}",
+                ToolTip = $"{day:ddd d MMM}: {(time > TimeSpan.Zero ? GameHistory.Duration(time) : L.T("no play"))}",
             };
             bar.SetResourceReference(Border.BackgroundProperty, time > TimeSpan.Zero ? "Brush.Accent" : "Brush.Border");
             Grid.SetColumn(bar, i);
             DayChart.Children.Add(bar);
         }
-        DaysTitle.Text = Days is null ? "the last 30 days" : "every day";
+        DaysTitle.Text = Days is null ? L.T("the last 30 days") : L.T("every day");
         ChartStart.Text = days.Count > 0 ? days[0].Day.ToString("d MMM") : "";
-        ChartEnd.Text = "today";
+        ChartEnd.Text = L.T("today");
     }
 
     private UIElement GameRow(GameTime game, double most)
@@ -138,7 +139,7 @@ public partial class StatsPage : UserControl
         text.Children.Add(track);
         row.Children.Add(text);
 
-        var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0), ToolTip = $"Play {game.Name} · {game.Sessions} sessions" };
+        var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0), ToolTip = L.F($"Play {game.Name} · {game.Sessions} sessions") };
         button.SetResourceReference(StyleProperty, "Button.Base");
         button.Background = Brushes.Transparent;
         button.Click += (_, _) => _window.LaunchRoblox(GameShortcuts.LaunchLink(game.PlaceId));

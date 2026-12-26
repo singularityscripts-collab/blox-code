@@ -33,15 +33,17 @@ No admin rights needed. What changed in each version is in the [changelog](CHANG
 
 ### Optimize for your PC (Windows)
 
-One click suggests what helps on your hardware, shows every change before applying it, and undoes all of
-it with another click. It also points out what holds the PC back, such as full memory or an old graphics
-driver. No admin, and no FPS promises.
+Pick a goal (Recommended, Max FPS, Potato PC or Battery) and one click suggests what helps on your hardware,
+shows every change before applying it, and undoes all of it with another click. It points out what holds the
+PC back, such as full memory or an old graphics driver, and after a game it says whether the graphics card,
+the processor or the memory was the limit. **Measure FPS** counts the game's real frames, so you can check
+whether a change helped instead of taking our word for it. No admin.
 
 <p align="center"><img src="docs/images/optimize.png" width="760" alt="The Optimize page listing the changes it would make, each with a checkbox"></p>
 
 ### Graphics presets and Fast Flags
 
-Auto, Lowest, Low, Medium and High, made only of flags on
+Auto, Potato, Lowest, Low, Medium and High, made only of flags on
 [Roblox's allowlist](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569).
 The editor adds, imports, exports, searches and checks flags, and warns about the ones Roblox ignores.
 Save sets as profiles.
@@ -67,7 +69,9 @@ Old cursors, old character sounds and emoji styles in one click, or your own cur
 | Choose a server, several windows, pinned Roblox version | ✓ | |
 | Roblox Studio | ✓ | |
 | Sober's own options, explained | | ✓ |
+| Backup of settings, flags, profiles and mods in one file | ✓ | |
 | Dark and light themes | ✓ | ✓ |
+| Interface in English and Portuguese | ✓ | English |
 
 ## Install
 

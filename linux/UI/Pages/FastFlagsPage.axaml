@@ -12,7 +12,7 @@
             <Border Classes="card">
                 <StackPanel>
                     <TextBlock Text="Graphics preset" Classes="h2" />
-                    <TextBlock Classes="muted" Margin="0,3,0,10" Text="Quality, textures, grass and detail in one go." />
+                    <TextBlock Classes="muted" Margin="0,3,0,10" Text="Quality, grass and detail in one go." />
                     <Border Classes="segmented">
                         <StackPanel x:Name="GraphicsSegments" Orientation="Horizontal" />
                     </Border>
@@ -58,13 +58,6 @@
                         <StackPanel x:Name="MsaaSegments" Orientation="Horizontal" />
                     </Border>
 
-                    <Border Classes="divider" />
-
-                    <TextBlock Text="Texture quality" Classes="h2" />
-                    <TextBlock Classes="muted" Margin="0,3,0,10" Text="Forces a texture level instead of Roblox's automatic choice. Lower helps on GPUs with 2 GB of memory or less." />
-                    <Border Classes="segmented">
-                        <StackPanel x:Name="TextureSegments" Orientation="Horizontal" />
-                    </Border>
                 </StackPanel>
             </Border>
 

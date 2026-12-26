@@ -184,17 +184,17 @@ public static class GameHistory
     public static string Duration(TimeSpan time) =>
         time.TotalHours >= 1 ? $"{(int)time.TotalHours}h {time.Minutes:00}m"
         : time.TotalMinutes >= 1 ? $"{(int)time.TotalMinutes}m"
-        : "under a minute";
+        : L.T("under a minute");
 
     /// <summary>"just now", "25m ago", "3h ago", "yesterday", "4 days ago".</summary>
     public static string Ago(DateTime utc)
     {
         var age = DateTime.UtcNow - utc;
-        return age.TotalMinutes < 2 ? "just now"
-            : age.TotalHours < 1 ? $"{(int)age.TotalMinutes}m ago"
-            : age.TotalDays < 1 ? $"{(int)age.TotalHours}h ago"
-            : age.TotalDays < 2 ? "yesterday"
-            : $"{(int)age.TotalDays} days ago";
+        return age.TotalMinutes < 2 ? L.T("just now")
+            : age.TotalHours < 1 ? L.F($"{(int)age.TotalMinutes}m ago")
+            : age.TotalDays < 1 ? L.F($"{(int)age.TotalHours}h ago")
+            : age.TotalDays < 2 ? L.T("yesterday")
+            : L.F($"{(int)age.TotalDays} days ago");
     }
 
     /// <summary>

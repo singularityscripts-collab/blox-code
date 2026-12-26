@@ -12,6 +12,8 @@
        so they don't depend on any website staying up. -->
   <ItemGroup>
     <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="CHANGELOG.md" Visible="false" />
+    <!-- The interface in Portuguese, by its English texts (see L.cs). -->
+    <EmbeddedResource Include="Languages\pt.json" LogicalName="pt.json" />
     <!-- Bloxstrap's mod preset files (MIT, see ModPresets/LICENSE-Bloxstrap.txt). -->
     <EmbeddedResource Include="ModPresets\*.png;ModPresets\*.mp3;ModPresets\*.rbxl" LogicalName="ModPresets.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -108,16 +108,16 @@ public static class Installer
         }
 
         // A shortcut failing (locked file, odd shell setup) shouldn't leave a half-done install.
-        TryShortcut(StartMenuShortcut, "", "Blox Code settings");
-        TryShortcut(PlayShortcut, "-player", "Play Roblox with Blox Code");
+        TryShortcut(StartMenuShortcut, "", L.T("Blox Code settings"));
+        TryShortcut(PlayShortcut, "-player", L.T("Play Roblox with Blox Code"));
         if (desktopShortcut)
             TryShortcut(DesktopShortcut, "", "Blox Code");
         RefreshIcons();
 
         File.WriteAllText(Path.Combine(Paths.Modifications, "README.txt"),
-            "Files placed here are copied over the Roblox installation every launch.\r\n" +
-            "Mirror Roblox's folder layout, e.g. content\\sounds\\ouch.ogg.\r\n" +
-            "Delete a file to restore the original.\r\n");
+            L.T("Files placed here are copied over the Roblox installation every launch.") + "\r\n" +
+            L.T("Mirror Roblox's folder layout, e.g. content\\sounds\\ouch.ogg.") + "\r\n" +
+            L.T("Delete a file to restore the original.") + "\r\n");
 
         Logger.Info(ident, "Installation finished");
     }
@@ -147,8 +147,8 @@ public static class Installer
             return;
 
         // Re-create the shortcuts that exist with the new icon, and point Apps & Features at it.
-        if (File.Exists(StartMenuShortcut)) TryShortcut(StartMenuShortcut, "", "Blox Code settings");
-        if (File.Exists(PlayShortcut)) TryShortcut(PlayShortcut, "-player", "Play Roblox with Blox Code");
+        if (File.Exists(StartMenuShortcut)) TryShortcut(StartMenuShortcut, "", L.T("Blox Code settings"));
+        if (File.Exists(PlayShortcut)) TryShortcut(PlayShortcut, "-player", L.T("Play Roblox with Blox Code"));
         if (File.Exists(DesktopShortcut)) TryShortcut(DesktopShortcut, "", "Blox Code");
         try
         {
@@ -193,8 +193,8 @@ public static class Installer
     {
         var shortcuts = new (string Path, string Arguments, string Description)[]
         {
-            (StartMenuShortcut, "", "Blox Code settings"),
-            (PlayShortcut, "-player", "Play Roblox with Blox Code"),
+            (StartMenuShortcut, "", L.T("Blox Code settings")),
+            (PlayShortcut, "-player", L.T("Play Roblox with Blox Code")),
             (DesktopShortcut, "", "Blox Code"),
         };
         foreach (var (lnk, arguments, description) in shortcuts)
@@ -235,8 +235,7 @@ public static class Installer
 
     /// <summary>What uninstalling takes with it: the whole BloxCode folder, so the mods and settings too.</summary>
     public static string UninstallWarning =>
-        "This removes Blox Code, its shortcuts and the Roblox files it downloaded, along with your settings, Fast Flags and mods "
-        + $"(the files in {Paths.Modifications}). Copy anything you want to keep first.";
+        L.F($"This removes Blox Code, its shortcuts and the Roblox files it downloaded, along with your settings, Fast Flags and mods (the files in {Paths.Modifications}). Copy anything you want to keep first.");
 
     public static void Uninstall()
     {

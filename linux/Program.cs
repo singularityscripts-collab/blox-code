@@ -12,6 +12,9 @@ public static class Program
         // Headless checks for CI and for the remote test PC: no display needed.
         if (args.Contains("--self-test") && !args.Contains("--ui"))
             return SelfTest.Run();
+        // With a window too, and never on the settings of whoever runs it.
+        if (args.Contains("--self-test"))
+            SelfTest.UseThrowawayHome();
 
         try
         {

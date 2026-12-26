@@ -53,15 +53,15 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         try
         {
             var progress = new Progress<(long Done, long Total)>(p =>
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, $"Updating Blox Code to v{update.Version}",
+                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Updating Blox Code to v{update.Version}"),
                     p.Total > 0 ? (double)p.Done / p.Total : null, $"{p.Done / 1048576.0:0.0} MB / {p.Total / 1048576.0:0.0} MB")));
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, $"Updating Blox Code to v{update.Version}"));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Updating Blox Code to v{update.Version}")));
             string exe = await Updater.DownloadAsync(App.Http, update, progress, _cts.Token);
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, "Reinstalling Blox Code", 1));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Reinstalling Blox Code"), 1));
             Updater.LaunchUpgrade(exe, forwardArgs);
-            Succeed($"Updated to v{update.Version} — restarting");
+            Succeed(L.F($"Updated to v{update.Version} — restarting"));
             await Task.Delay(900);
             Application.Current.Shutdown();
         }
@@ -72,9 +72,8 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         catch (Exception ex)
         {
             Logger.Error("BootstrapperWindow::RunUpdate", ex);
-            Fail($"Couldn't update Blox Code: {Describe(ex)}");
-            DetailText.Text = "(you can keep going on this version — it'll try again next time)";
-            CancelButton.Content = "Continue";
+            Fail(L.F($"Couldn't update Blox Code. {LaunchProblem.From(ex).What}"), L.T("You can keep going on this version; it'll try again next time."));
+            CancelButton.Content = L.T("Continue");
             _continueArgs = forwardArgs;
         }
     }
@@ -84,6 +83,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
     private BootstrapperWindow()
     {
         InitializeComponent();
+        Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
         ApplyLaunchTheme(Store.Settings.LaunchTheme);
@@ -139,7 +139,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         // takes, or until Cancel) and then finds Roblox up to date.
         using var gate = new LaunchGate(LaunchGate.Launch, _cts.Token);
         if (await Task.WhenAny(gate.Entered, Task.Delay(200)) != gate.Entered)
-            OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, "Waiting for another Blox Code launch to finish"));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, L.T("Waiting for another Blox Code launch to finish")));
 
         try
         {
@@ -159,7 +159,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
 
             VersionText.Text = $"{Store.State.Channel} · {bootstrapper.VersionGuid}";
             string app = _launch!.Mode == LaunchMode.Studio ? "Roblox Studio" : "Roblox";
-            Succeed(_launch.NoLaunch ? $"{app} is up to date" : $"{app} is running");
+            Succeed(_launch.NoLaunch ? L.F($"{app} is up to date") : L.F($"{app} is running"));
             if (bootstrapper.LaunchedAt is { } launchedAt && ActivityWatcher.IsWanted)
                 WatchRoblox(launchedAt);
             await Task.Delay(1400);
@@ -175,7 +175,10 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         catch (Exception ex)
         {
             Logger.Error("BootstrapperWindow::Run", ex);
-            Fail(Describe(ex));
+            var problem = LaunchProblem.From(ex, FreeSpace());
+            Fail(problem.What, problem.Fix);
+            RetryButton.Visibility = ReportButton.Visibility = Visibility.Visible;
+            VersionText.Visibility = Visibility.Collapsed;   // The buttons need its room; the report has the version.
             // A network or Roblox failure may be Roblox's own outage: ask its status page and say so.
             if (ex is not IOException and not PinnedVersionGoneException)
                 _ = AddRobloxStatusAsync();
@@ -188,8 +191,14 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         if (note is null)
             return;
         Logger.Info("BootstrapperWindow::Fail", note);
-        StatusText.Text += "\n" + note;
-        Height = 380;
+        DetailText.Text += "\n\n" + note;
+        FitHeight();
+    }
+
+    private static long? FreeSpace()
+    {
+        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Paths.Base))!).AvailableFreeSpace; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     /// <summary>Keeps Blox Code running in the background (no window) until Roblox closes, for Discord and the server notice.</summary>
@@ -201,7 +210,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         // Signing out or shutting down mid-game ends this process without its usual goodbye.
         app.SessionEnding += (_, _) => Optimizer.RestorePlayChanges();
         Task.Run(() => ActivityWatcher.RunAsync(App.Http, launchedAt,
-                (title, body, invite) => dispatcher.BeginInvoke(() => ToastWindow.Show(title, body, copyLabel: "Copy invite link", copy: invite))))
+                (title, body, invite) => dispatcher.BeginInvoke(() => ToastWindow.Show(title, body, copyLabel: L.T("Copy invite link"), copy: invite))))
             .ContinueWith(_ => dispatcher.BeginInvoke(() => app.Shutdown()));
     }
 
@@ -209,7 +218,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
     {
         var steps = new (string Status, double? Fraction)[]
         {
-            ("Connecting to Roblox", null), ("Checking for updates", null),
+            (L.T("Connecting to Roblox"), null), (L.T("Checking for updates"), null),
         };
         try
         {
@@ -221,12 +230,12 @@ public partial class BootstrapperWindow : Window, IGlassWindow
             for (int i = 0; i <= 100; i++)
             {
                 string package = i < 55 ? "RobloxApp.zip" : i < 80 ? "content-textures2.zip" : "extracontent-luapackages.zip";
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, $"Downloading {package}", i / 100.0, $"{i * 1.24:0.0} MB / {124.0:0.0} MB"));
+                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Downloading {package}"), i / 100.0, $"{i * 1.24:0.0} MB / {124.0:0.0} MB"));
                 await Task.Delay(45, _cts.Token);
             }
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, "Applying your tweaks", 1));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Applying your tweaks"), 1));
             await Task.Delay(900, _cts.Token);
-            Succeed("Preview finished — nothing was launched");
+            Succeed(L.T("Preview finished — nothing was launched"));
         }
         catch (OperationCanceledException)
         {
@@ -269,7 +278,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         if (!_finished)
         {
             string size = _sizeText.Length > 0 ? $" · {_sizeText}" : "";
-            DetailText.Text = $"({(int)_elapsed.Elapsed.TotalSeconds}s{size} · esc to cancel)";
+            DetailText.Text = L.F($"({(int)_elapsed.Elapsed.TotalSeconds}s{size} · esc to cancel)");
         }
         PlaceMascot();
     }
@@ -312,30 +321,41 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         if (_theme == LaunchTheme.Terminal)
             AsciiBar.Text = Bar(1);
         StatusText.Text = message;
-        DetailText.Text = $"({(int)_elapsed.Elapsed.TotalSeconds}s · done)";
+        DetailText.Text = L.F($"({(int)_elapsed.Elapsed.TotalSeconds}s · done)");
         ShowGlyph("✓", "Brush.Success");
-        CancelButton.Content = "Close";
+        CancelButton.Content = L.T("Close");
         Mascot.Celebrate();
         if (TaskbarItemInfo is not null)
             TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
     }
 
-    private void Fail(string message)
+    /// <param name="message">What happened.</param>
+    /// <param name="fix">What to do about it.</param>
+    private void Fail(string message, string fix)
     {
         _finished = true;
         StatusText.Text = message;
         StatusText.TextWrapping = TextWrapping.Wrap;
         StatusText.TextTrimming = TextTrimming.None;
-        DetailText.Text = "(Bit tripped — the log has the details)";
+        DetailText.Style = (Style)FindResource("Text.Muted");
+        DetailText.Text = fix;
+        PercentText.Text = "";
         ShowGlyph("✗", "Brush.Danger");
         Progress.SetResourceReference(ForegroundProperty, "Brush.Danger");
         Mascot.Mood = MascotMood.Sad;
-        CancelButton.Content = "Close";
+        CancelButton.Content = L.T("Close");
         LogButton.Visibility = Visibility.Visible;
-        // The failure message may wrap onto more lines than the status line has room for.
-        Height = 340;
+        FitHeight();
         if (TaskbarItemInfo is not null)
             TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.Error;
+    }
+
+    /// <summary>What went wrong and what to do may wrap onto more lines than the window has room for.</summary>
+    private void FitHeight()
+    {
+        const double titleAndFooter = 100, air = 56;
+        UpdateLayout();
+        Height = Math.Max(300, titleAndFooter + Block.ActualHeight + air);
     }
 
     private void ShowGlyph(string glyph, string brushKey)
@@ -346,16 +366,24 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         ResultGlyph.Visibility = Visibility.Visible;
     }
 
-    private static string Describe(Exception ex) => ex switch
+    /// <summary>The same launch from the start, in a window of its own.</summary>
+    private void OnRetry(object sender, RoutedEventArgs e)
     {
-        AggregateException { InnerExceptions.Count: > 0 } when ex.Message.Contains("mirror") =>
-            "Couldn't reach Roblox. Check your connection or status.roblox.com.",
-        HttpRequestException http => $"Network error: {http.Message}",
-        InvalidChannelException channel => channel.Message,
-        OperationCanceledException => "The connection took too long. Check it and try again.",
-        IOException io => $"File error: {io.Message} (is Roblox still open?)",
-        _ => ex.Message,
-    };
+        Logger.Info("BootstrapperWindow::Retry", "Trying the launch again");
+        // Settings may have been the problem, and may have been changed in the meantime.
+        Store.Load();
+        var again = new BootstrapperWindow(_launch!);
+        Application.Current.MainWindow = again;
+        again.Show();
+        SafeClose();
+    }
+
+    private async void OnSaveReport(object sender, RoutedEventArgs e)
+    {
+        ReportButton.IsEnabled = false;
+        await Shell.SaveReportAsync(this);
+        ReportButton.IsEnabled = true;
+    }
 
     private void OnCancel(object sender, RoutedEventArgs e)
     {

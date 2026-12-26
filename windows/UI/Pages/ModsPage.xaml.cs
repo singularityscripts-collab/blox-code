@@ -13,7 +13,7 @@ namespace BloxCode.UI.Pages;
 /// </summary>
 public partial class ModsPage : UserControl
 {
-    private const string AllTab = "All", PresetsTab = "Presets", AdvancedTab = "Your files";
+    private static readonly string AllTab = L.K("All"), PresetsTab = L.K("Presets"), AdvancedTab = L.K("Your files");
 
     private readonly MainWindow _window;
     private readonly MediaPlayer _player = new();
@@ -24,11 +24,12 @@ public partial class ModsPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         FolderPath.Text = Paths.Modifications;
 
         foreach (string tab in ModCatalog.Groups.Select(g => g.Key).Prepend(PresetsTab).Prepend(AllTab).Append(AdvancedTab))
         {
-            var segment = new RadioButton { Content = tab, GroupName = "modTabs" + GetHashCode(), IsChecked = tab == _tab };
+            var segment = new RadioButton { Content = L.T(tab), GroupName = "modTabs" + GetHashCode(), IsChecked = tab == _tab };
             segment.SetResourceReference(StyleProperty, "Segment");
             segment.Checked += (_, _) =>
             {
@@ -44,8 +45,8 @@ public partial class ModsPage : UserControl
             Logger.Warn("ModsPage::Preview", e.ErrorException.Message);
             if (_previewFailed) return;
             _previewFailed = true;
-            MessageDialog.Show(_window, "Windows can't play this one",
-                "This sound's format isn't supported by Windows here (OGG needs Microsoft's Web Media Extensions). Roblox plays it fine in game.");
+            MessageDialog.Show(_window, L.T("Windows can't play this one"),
+                L.T("This sound's format isn't supported by Windows here (OGG needs Microsoft's Web Media Extensions). Roblox plays it fine in game."));
         };
         Unloaded += (_, _) => _player.Close();
         CleanPreviews();
@@ -73,9 +74,9 @@ public partial class ModsPage : UserControl
     {
         BuildPresets();
         BuildSlots();
-        PresetsHost.Visibility = _tab is AllTab or PresetsTab ? Visibility.Visible : Visibility.Collapsed;
-        Groups.Visibility = _tab is AdvancedTab or PresetsTab ? Visibility.Collapsed : Visibility.Visible;
-        AdvancedCard.Visibility = _tab is AllTab or AdvancedTab ? Visibility.Visible : Visibility.Collapsed;
+        PresetsHost.Visibility = _tab == AllTab || _tab == PresetsTab ? Visibility.Visible : Visibility.Collapsed;
+        Groups.Visibility = _tab == AdvancedTab || _tab == PresetsTab ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedCard.Visibility = _tab == AllTab || _tab == AdvancedTab ? Visibility.Visible : Visibility.Collapsed;
         ResetAllButton.Visibility = ModPresets.CurrentChanges().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         List<string> mods;
@@ -97,7 +98,7 @@ public partial class ModsPage : UserControl
         }
 
         ModList.ItemsSource = mods;
-        CountText.Text = mods.Count == 1 ? "1 file" : $"{mods.Count} files";
+        CountText.Text = mods.Count == 1 ? L.T("1 file") : L.F($"{mods.Count} files");
         EmptyState.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ModList.Visibility = mods.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -109,11 +110,11 @@ public partial class ModsPage : UserControl
     private void BuildPresets()
     {
         PresetsHost.Children.Clear();
-        PresetsHost.Children.Add(new TextBlock { Text = "presets · from bloxstrap" }.Styled("Text.Group"));
+        PresetsHost.Children.Add(new TextBlock { Text = L.T("presets · from bloxstrap") }.Styled("Text.Group"));
         var rows = new StackPanel();
 
         var cursor = ModPresets.CurrentCursor();
-        rows.Children.Add(PresetRow("", "Mouse cursor", "Roblox's arrow from 2006 or 2013.",
+        rows.Children.Add(PresetRow("", L.T("Mouse cursor"), L.T("Roblox's arrow from 2006 or 2013."),
             Segments(ModPresets.CursorOptions.Select(o => (o.Label, o.Style == cursor, (Action)(() => Run(() => ModPresets.SetCursor(o.Style))))))));
 
         foreach (var preset in ModPresets.Toggles)
@@ -128,12 +129,12 @@ public partial class ModsPage : UserControl
 
         rows.Children.Add(new Border().Styled("Divider"));
         var emoji = ModPresets.CurrentEmoji();
-        string emojiText = _emojiBusy ? "Downloading the font…"
-            : emoji is null ? "You have your own emoji font in the Modifications folder; picking one here replaces it."
-            : "Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.";
+        string emojiText = _emojiBusy ? L.T("Downloading the font…")
+            : emoji is null ? L.T("You have your own emoji font in the Modifications folder; picking one here replaces it.")
+            : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
         var emojiSegments = Segments(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => PickEmoji(o.Style)))));
         emojiSegments.IsEnabled = !_emojiBusy;
-        rows.Children.Add(PresetRow("", "Emoji style", emojiText, emojiSegments, stacked: true));
+        rows.Children.Add(PresetRow("", L.T("Emoji style"), emojiText, emojiSegments, stacked: true));
 
         PresetsHost.Children.Add(new Border { Child = rows }.Styled("Card"));
     }
@@ -176,7 +177,7 @@ public partial class ModsPage : UserControl
         string group = "preset" + Guid.NewGuid().ToString("N");
         foreach (var (label, selected, pick) in options)
         {
-            var segment = new RadioButton { Content = label, GroupName = group, IsChecked = selected };
+            var segment = new RadioButton { Content = L.T(label), GroupName = group, IsChecked = selected };
             segment.SetResourceReference(StyleProperty, "Segment");
             segment.Checked += (_, _) => { if (!selected) pick(); };
             panel.Children.Add(segment);
@@ -196,7 +197,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             Logger.Warn("ModsPage::PickEmoji", ex.Message);
-            MessageDialog.Show(_window, "Couldn't change the emoji font", ex is OperationCanceledException ? "The download took too long. Check your connection and try again." : ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't change the emoji font"), ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex.Message);
         }
         finally
         {
@@ -212,7 +213,7 @@ public partial class ModsPage : UserControl
         Groups.Children.Clear();
         foreach (var group in ModCatalog.Groups.Where(g => _tab == AllTab || g.Key == _tab))
         {
-            Groups.Children.Add(new TextBlock { Text = group.Key.ToLowerInvariant() }.Styled("Text.Group"));
+            Groups.Children.Add(new TextBlock { Text = L.T(group.Key).ToLowerInvariant() }.Styled("Text.Group"));
             var rows = new StackPanel();
 
             bool first = true;
@@ -231,20 +232,20 @@ public partial class ModsPage : UserControl
     {
         string? current = ModCatalog.CurrentFile(slot);
 
-        var choose = new Button { Content = current is null ? "Choose file…" : "Change…", Margin = new Thickness(6, 0, 0, 0) }.Styled("Button.Secondary");
+        var choose = new Button { Content = current is null ? L.T("Choose file…") : L.T("Change…"), Margin = new Thickness(6, 0, 0, 0) }.Styled("Button.Secondary");
         choose.Click += (_, _) => Pick(slot);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (slot.Kind == ModKind.Sound)
         {
             var play = new Button { Content = "", FontSize = 12, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 4, 0),
-                ToolTip = current is null ? "Play Roblox's sound" : "Play your sound" }.Styled("Button.Ghost");
+                ToolTip = current is null ? L.T("Play Roblox's sound") : L.T("Play your sound") }.Styled("Button.Ghost");
             play.SetResourceReference(Control.FontFamilyProperty, "Font.Icons");
             play.Click += (_, _) => PlaySound(slot, current);
             buttons.Children.Add(play);
         }
         if (current is not null)
         {
-            var reset = new Button { Content = "Reset" }.Styled("Button.Ghost");
+            var reset = new Button { Content = L.T("Reset") }.Styled("Button.Ghost");
             reset.Click += (_, _) => Run(() => ModCatalog.Reset(slot));
             buttons.Children.Add(reset);
         }
@@ -254,15 +255,15 @@ public partial class ModsPage : UserControl
         var status = new TextBlock { Margin = new Thickness(0, 3, 0, 0), FontSize = 12 };
         if (current is null)
         {
-            status.Text = "Roblox default";
+            status.Text = L.T("Roblox default");
             status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextMuted");
         }
         else
         {
             var info = new FileInfo(current);
             status.Text = ModPresets.OwnerOf(slot.Targets[0]) is { } preset
-                ? $"From the {preset.Title} preset"
-                : $"Custom · {Size(info.Length)} · changed {info.LastWriteTime:d MMM}";
+                ? L.F($"From the {preset.Title} preset")
+                : L.F($"Custom · {Size(info.Length)} · changed {info.LastWriteTime:d MMM}");
             status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
         }
 
@@ -274,7 +275,7 @@ public partial class ModsPage : UserControl
         var preview = Preview(slot, current);
         DockPanel.SetDock(preview, Dock.Left);
 
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Background = Brushes.Transparent, AllowDrop = true, ToolTip = $"{slot.FileTypes} · drop a file here" };
+        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Background = Brushes.Transparent, AllowDrop = true, ToolTip = L.F($"{slot.FileTypes} · drop a file here") };
         row.Children.Add(buttons);
         row.Children.Add(preview);
         row.Children.Add(text);
@@ -383,7 +384,7 @@ public partial class ModsPage : UserControl
         string? file = current ?? RobloxOriginal(slot);
         if (file is null)
         {
-            MessageDialog.Show(_window, "Nothing to play yet", "Roblox's own sounds show up here after Blox Code has downloaded Roblox once.");
+            MessageDialog.Show(_window, L.T("Nothing to play yet"), L.T("Roblox's own sounds show up here after Blox Code has downloaded Roblox once."));
             return;
         }
         try
@@ -406,8 +407,8 @@ public partial class ModsPage : UserControl
     private async void OnResetAll(object sender, RoutedEventArgs e)
     {
         var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
-        if (count == 0 || !MessageDialog.Ask(_window, count == 1 ? "Reset 1 mod?" : $"Reset {count} mods?",
-                "Roblox's own cursor, sounds, font and emoji come back on the next launch. Files in the Advanced folder stay.", "Reset all", "Cancel"))
+        if (count == 0 || !MessageDialog.Ask(_window, count == 1 ? L.T("Reset 1 mod?") : L.F($"Reset {count} mods?"),
+                L.T("Roblox's own cursor, sounds, font and emoji come back on the next launch. Files in the Advanced folder stay."), L.T("Reset all"), L.T("Cancel")))
             return;
         Run(() =>
         {
@@ -425,7 +426,7 @@ public partial class ModsPage : UserControl
     private void Pick(ModSlot slot)
     {
         string patterns = string.Join(";", slot.Extensions.Select(x => "*" + x));
-        var picker = new OpenFileDialog { Title = $"Choose a file for {slot.Title}", Filter = $"{slot.FileTypes}|{patterns}" };
+        var picker = new OpenFileDialog { Title = L.F($"Choose a file for {slot.Title}"), Filter = $"{slot.FileTypes}|{patterns}" };
         if (picker.ShowDialog(_window) == true)
             Run(() => ModCatalog.Apply(slot, picker.FileName));
     }
@@ -439,7 +440,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::Run", ex.Message);
-            MessageDialog.Show(_window, "Couldn't change that mod", ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't change that mod"), ex.Message);
         }
         Refresh();
     }

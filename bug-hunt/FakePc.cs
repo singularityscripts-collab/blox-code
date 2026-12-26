@@ -94,6 +94,25 @@ public sealed class FakePc : IOptimizerSystem
         return true;
     }
 
+    /// <summary>Null: a Windows without power modes.</summary>
+    public Guid? Mode;
+    public Guid? PowerMode() => Mode;
+    public bool SetPowerMode(Guid mode) { BeforeChange?.Invoke(); Mode = mode; return true; }
+
+    public static readonly DisplayMode Normal = new(1920, 1080, 144);
+    public DisplayMode Screen = Normal;
+    public bool ScreenRefuses;
+    public DisplayMode? CurrentDisplayMode() => Screen;
+    public IReadOnlyList<DisplayMode> DisplayModes() => new DisplayMode[] { Normal, new(1600, 900, 144), new(1280, 1024, 75), new(1280, 720, 60), new(800, 450, 60) };
+    public bool SetDisplayMode(DisplayMode? mode)
+    {
+        if (ScreenRefuses)
+            return false;
+        BeforeChange?.Invoke();
+        Screen = mode ?? Normal;
+        return true;
+    }
+
     public bool GpuPreferencesKeyExists => throw new NotSupportedException();
     public string? ReadGpuPreference(string exe) => throw new NotSupportedException();
     public bool WriteGpuPreference(string exe, string? value) => throw new NotSupportedException();

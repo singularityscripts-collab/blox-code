@@ -3,6 +3,54 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.15.0 — Em português, e otimização que você pode medir
+
+### Em português (Windows)
+
+- **O Blox Code fala português.** Ele segue o idioma do Windows; para escolher, vá em **Aparência → Idioma**. O
+  inglês continua lá.
+
+### Otimização (Windows)
+
+- **Escolha o objetivo:** Recomendado, FPS máximo, PC batata ou Bateria. Cada um mostra o que mudaria antes de
+  aplicar, e **Desfazer tudo** continua devolvendo tudo como estava.
+- **Preset de gráficos Batata:** o mais leve que o Roblox aceita (qualidade 1 de 21). Fica feio e você enxerga
+  menos longe; é para quando cada quadro conta.
+- **Medir FPS:** conta os quadros de verdade do jogo por 10 segundos e guarda as medições, para comparar antes e
+  depois de uma mudança.
+- **Seu último jogo:** quando você para de jogar, a página diz se o limite foi a placa de vídeo, o processador, a
+  memória, o calor ou o antivírus, e o que fazer.
+- **Limite de FPS** direto no Blox Code, sem entrar num jogo. É a mesma opção do menu do Roblox.
+- **Resolução menor enquanto você joga:** troca a tela só com o jogo aberto e volta sozinha. Antes de valer, ela
+  testa e pergunta se você consegue ler; sem resposta em 15 segundos, volta.
+- **Alto desempenho em PCs sem esse plano:** usa o modo de energia do próprio Windows.
+- **O Roblox abre junto com o Windows?** Agora a página avisa e leva para a configuração certa.
+- **As opções de qualidade de textura saíram.** O Roblox tirou essas flags do programa e elas não faziam mais nada;
+  as suas são limpas sozinhas. (Também no Linux.)
+
+### Mais novidades (Windows)
+
+- **Velocidade e tempo restante** enquanto o Roblox baixa.
+- **Backup:** Configurações, Fast Flags, perfis, jogos fixados e mods num arquivo só, para outro PC ou um Windows
+  recém-instalado.
+- **Fixar um jogo no Início** colando o link dele.
+- **Botão direito no ícone da barra de tarefas** mostra seus jogos fixados e recentes.
+- **Importa do Corestrap** (o novo nome do Bloxstrap), além de Fishstrap, Voidstrap e Froststrap.
+
+### Quando algo dá errado (Windows)
+
+- **O Roblox não abriu? Agora o Blox Code diz por quê e o que fazer.** Sem internet, disco cheio, antivírus
+  bloqueando, download que chegou estragado, versão fixa que saiu do ar: cada caso tem a sua explicação e a sua
+  solução, no lugar da mensagem técnica.
+- **Tentar de novo** repete a abertura ali mesmo, sem voltar para o menu.
+- **Salvar um relatório** (também em Sobre) salva um zip com versões, configurações e logs para você mandar quando pedir
+  ajuda. Ele não leva o seu nome de usuário do Windows, os jogos que você joga nem os programas que você usa.
+- Textos longos não passam mais por baixo dos interruptores em Aparência, Flags e Configurações.
+
+### Linux
+
+- Uma conexão que demora demais mostra o motivo, em vez de a janela sumir.
+
 ## 1.14.0 — Página Optimize e correções
 
 ### Novidades (Windows)

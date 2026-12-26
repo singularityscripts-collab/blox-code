@@ -18,6 +18,11 @@
                         </StackPanel>
                     </DockPanel>
 
+                    <Border Style="{StaticResource Segmented}" HorizontalAlignment="Left" Margin="0,14,0,0">
+                        <StackPanel x:Name="GoalSegments" Orientation="Horizontal" />
+                    </Border>
+                    <TextBlock x:Name="GoalHint" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
+
                     <Border x:Name="PlanPanel" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Medium}" Padding="14,12" Margin="0,14,0,0" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock Text="This is what would change. Untick what you don't want." FontWeight="Medium" TextWrapping="Wrap" />
@@ -35,7 +40,7 @@
                     <DockPanel Margin="0,4">
                         <Button x:Name="UndoButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Undo everything" Click="OnUndo" VerticalAlignment="Center" />
                         <TextBlock Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,16,0"
-                                   Text="Turns off the options below and puts back the Fast Flags, power plan, priorities and graphics card choice from before." />
+                                   Text="Turns off the options below and puts back the Fast Flags, FPS limit, resolution, power plan, priorities and graphics card choice from before." />
                     </DockPanel>
                 </StackPanel>
             </Border>
@@ -48,6 +53,26 @@
                 <StackPanel>
                     <TextBlock x:Name="FindingsNote" Style="{StaticResource Text.Muted}" Margin="0,4" />
                     <StackPanel x:Name="Findings" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="measure" Style="{StaticResource Text.Group}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,4">
+                        <Button x:Name="MeasureButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Measure FPS" Click="OnMeasure" VerticalAlignment="Center" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Is it really faster?" />
+                            <TextBlock x:Name="MeasureText" Style="{StaticResource Text.Muted}" Text="With a game open, counts its frames for 10 seconds. Measure before and after a change, standing in the same place." />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel x:Name="Readings" />
+                    <StackPanel x:Name="LastGame" Visibility="Collapsed">
+                        <Border Style="{StaticResource Divider}" />
+                        <TextBlock Text="Your last game" Margin="0,4,0,0" />
+                        <TextBlock x:Name="LastGameText" Style="{StaticResource Text.Muted}" />
+                        <StackPanel x:Name="LastGameFindings" Margin="0,4,0,0" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -88,6 +113,14 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="High performance power plan" />
                             <TextBlock x:Name="PowerText" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Divider}" />
+                    <DockPanel Margin="0,4">
+                        <Button x:Name="ResolutionButton" AutomationProperties.Name="Lower resolution while you play" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Click="OnResolution" VerticalAlignment="Center" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Lower resolution while you play" />
+                            <TextBlock x:Name="ResolutionText" Style="{StaticResource Text.Muted}" />
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />

@@ -16,7 +16,7 @@
                         </Border>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="Graphics preset" Style="{StaticResource Text.H2}" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" Text="Quality, textures, grass and detail in one go." />
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" Text="Quality, grass and detail in one go." />
                         </StackPanel>
                     </DockPanel>
                     <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Medium}" Padding="12,9" Margin="0,14,0,0">
@@ -67,7 +67,7 @@
 
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="ExclusiveFullscreen" AutomationProperties.Name="Exclusive fullscreen" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnPresetChanged" Unchecked="OnPresetChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Exclusive fullscreen" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Alt+Enter switches to true exclusive fullscreen instead of a borderless window." />
                         </StackPanel>
@@ -76,7 +76,7 @@
 
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="DisableScaling" AutomationProperties.Name="Disable DPI scaling" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnPresetChanged" Unchecked="OnPresetChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Disable DPI scaling" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Render at native resolution on high-DPI displays (sharper, smaller UI)." />
                         </StackPanel>
@@ -85,7 +85,7 @@
 
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="PauseLighting" AutomationProperties.Name="Pause lighting updates" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnPresetChanged" Unchecked="OnPresetChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Pause lighting updates" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="More FPS on weak graphics cards. Light and shadows from moving things stop updating." />
                         </StackPanel>
@@ -94,7 +94,7 @@
 
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="PlainSky" AutomationProperties.Name="Plain gray sky" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnPresetChanged" Unchecked="OnPresetChanged" />
-                        <StackPanel>
+                        <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Plain gray sky" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Skips drawing the skybox for a few extra frames." />
                         </StackPanel>
@@ -121,17 +121,7 @@
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Force a sample count." />
                         </StackPanel>
                     </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
 
-                    <DockPanel Margin="0,4">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel x:Name="TextureSegments" Orientation="Horizontal" />
-                        </Border>
-                        <StackPanel>
-                            <TextBlock Text="Texture quality" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Override Roblox's automatic choice." />
-                        </StackPanel>
-                    </DockPanel>
                 </StackPanel>
             </Border>
 
@@ -170,24 +160,34 @@
                         </StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
+                    <DockPanel x:Name="FrameCapRow" Margin="0,4">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
+                            <StackPanel x:Name="FrameCapSegments" Orientation="Horizontal" />
+                        </Border>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="FPS limit" />
+                            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="A steady 30 beats a jumpy 45 on a weak PC. More than your screen's Hz isn't visible." />
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="GameFullscreen" AutomationProperties.Name="Start in fullscreen" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnGameSettingChanged" Unchecked="OnGameSettingChanged" />
-                        <StackPanel><TextBlock Text="Start in fullscreen" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Start in fullscreen" /></StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="GameStats" AutomationProperties.Name="Show performance stats" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnGameSettingChanged" Unchecked="OnGameSettingChanged" />
-                        <StackPanel><TextBlock Text="Show performance stats" /><TextBlock Style="{StaticResource Text.Muted}" Text="FPS, memory and ping in a corner of the game." /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Show performance stats" /><TextBlock Style="{StaticResource Text.Muted}" Text="FPS, memory and ping in a corner of the game." /></StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="GameInvert" AutomationProperties.Name="Invert camera up and down" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnGameSettingChanged" Unchecked="OnGameSettingChanged" />
-                        <StackPanel><TextBlock Text="Invert camera up and down" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Invert camera up and down" /></StackPanel>
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
                         <CheckBox x:Name="GameMotion" AutomationProperties.Name="Reduce motion" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnGameSettingChanged" Unchecked="OnGameSettingChanged" />
-                        <StackPanel><TextBlock Text="Reduce motion" /><TextBlock Style="{StaticResource Text.Muted}" Text="Fewer camera shakes and moving effects." /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Reduce motion" /><TextBlock Style="{StaticResource Text.Muted}" Text="Fewer camera shakes and moving effects." /></StackPanel>
                     </DockPanel>
                 </StackPanel>
             </Border>

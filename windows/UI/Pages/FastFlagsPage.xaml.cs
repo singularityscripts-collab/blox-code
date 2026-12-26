@@ -7,7 +7,7 @@ namespace BloxCode.UI.Pages;
 public partial class FastFlagsPage : UserControl
 {
     private static readonly (string Label, string? Value)[] RendererOptions =
-        { ("Auto", nameof(RenderingMode.Default)), ("D3D11", nameof(RenderingMode.D3D11)), ("Vulkan", nameof(RenderingMode.Vulkan)), ("OpenGL", nameof(RenderingMode.OpenGL)) };
+        { (L.K("Auto"), nameof(RenderingMode.Default)), ("D3D11", nameof(RenderingMode.D3D11)), ("Vulkan", nameof(RenderingMode.Vulkan)), ("OpenGL", nameof(RenderingMode.OpenGL)) };
 
     private readonly MainWindow _window;
     private bool _syncing;
@@ -16,10 +16,22 @@ public partial class FastFlagsPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         BuildSegments(GraphicsSegments, "graphics", GraphicsPresetText.Options, v => FastFlagPresets.ApplyGraphicsPreset(Enum.Parse<GraphicsPreset>(v!)));
         BuildSegments(RendererSegments, "renderer", RendererOptions, v => FastFlagPresets.Renderer = Enum.Parse<RenderingMode>(v!));
         BuildSegments(MsaaSegments, "msaa", FastFlagPresets.MsaaModes, v => FastFlagPresets.MsaaSamples = v);
-        BuildSegments(TextureSegments, "texture", FastFlagPresets.TextureLevels, v => FastFlagPresets.TextureLevel = v);
+        foreach (int cap in OptimizePlan.FrameCaps)
+        {
+            var segment = new RadioButton { Content = cap < 0 ? L.T("Default") : cap.ToString(System.Globalization.CultureInfo.InvariantCulture), GroupName = "cap" + GetHashCode(), Tag = cap };
+            segment.SetResourceReference(StyleProperty, "Segment");
+            segment.Checked += (_, _) =>
+            {
+                if (!_loadingGameSettings && (!Optimizer.CanChangeRobloxSettings || !RobloxSettingsFile.WriteFrameCap(cap)))
+                    LoadGameSettings();   // Opened meanwhile, or not writable: show what it really is.
+            };
+            FrameCapSegments.Children.Add(segment);
+        }
+
         Sync();
         LoadGameSettings();
     }
@@ -35,10 +47,10 @@ public partial class FastFlagsPage : UserControl
         bool open = MultiInstance.RunningPlayers() > 0;
         GameSettingsCard.IsEnabled = settings is not null && !open;
         GameSettingsNote.Text = settings is null
-            ? "Roblox hasn't saved its settings on this PC yet. Open it once, then come back."
+            ? L.T("Roblox hasn't saved its settings on this PC yet. Open it once, then come back.")
             : open
-                ? "Close Roblox to change these: it saves its own settings when it closes and would undo yours."
-                : "Roblox's own settings menu, changed here before a game starts.";
+                ? L.T("Close Roblox to change these: it saves its own settings when it closes and would undo yours.")
+                : L.T("Roblox's own settings menu, changed here before a game starts.");
         if (settings is null)
             return;
 
@@ -50,6 +62,10 @@ public partial class FastFlagsPage : UserControl
         GameStats.IsChecked = settings.PerformanceStats;
         GameInvert.IsChecked = settings.InvertCamera;
         GameMotion.IsChecked = settings.ReducedMotion;
+        int? limit = RobloxSettingsFile.ReadFrameCap();
+        FrameCapRow.IsEnabled = limit is not null;
+        foreach (var segment in FrameCapSegments.Children.OfType<RadioButton>())
+            segment.IsChecked = (int)segment.Tag == limit;
         _loadingGameSettings = false;
         ShowGameSettingValues();
     }
@@ -58,7 +74,7 @@ public partial class FastFlagsPage : UserControl
     {
         SensitivityValue.Text = Sensitivity.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         VolumeValue.Text = $"{Volume.Value:0}%";
-        QualityValue.Text = Quality.Value < 1 ? "Auto" : $"{Quality.Value:0}";
+        QualityValue.Text = Quality.Value < 1 ? L.T("Auto") : $"{Quality.Value:0}";
     }
 
     private void OnGameSettingChanged(object sender, RoutedEventArgs e)
@@ -85,10 +101,10 @@ public partial class FastFlagsPage : UserControl
         var profiles = Store.Settings.FastFlagProfiles;
         string? active = profiles.FirstOrDefault(p => SameFlags(p.Value, Store.Settings.FastFlags)).Key;
         ProfilesHint.Text = profiles.Count == 0
-            ? "Save the flags you have now under a name (say \"Max FPS\" or \"Pretty\") and switch between sets with one click."
+            ? L.T("Save the flags you have now under a name (say \"Max FPS\" or \"Pretty\") and switch between sets with one click.")
             : active is null
-                ? "Your current flags don't match a saved profile. Click one to switch; right-click for more."
-                : $"Using {active}. Click another to switch; right-click for more.";
+                ? L.T("Your current flags don't match a saved profile. Click one to switch; right-click for more.")
+                : L.F($"Using {active}. Click another to switch; right-click for more.");
         ProfileChips.Children.Clear();
         foreach (var (name, flags) in profiles.OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase))
             ProfileChips.Children.Add(ProfileChip(name, flags, name == active));
@@ -101,35 +117,35 @@ public partial class FastFlagsPage : UserControl
             Content = $"{name}  ·  {flags.Count}",
             Margin = new Thickness(4),
             Padding = new Thickness(12, 6, 12, 6),
-            ToolTip = active ? "In use" : $"Switch to {name} ({flags.Count} flags)",
+            ToolTip = active ? L.T("In use") : L.F($"Switch to {name} ({flags.Count} flags)"),
         };
         chip.SetResourceReference(StyleProperty, active ? "Button.Primary" : "Button.Secondary");
         chip.Click += (_, _) => ApplyProfile(name);
 
         var menu = new ContextMenu();
         void Add(string header, Action action) { var item = new MenuItem { Header = header }; item.Click += (_, _) => action(); menu.Items.Add(item); }
-        Add("Use this profile", () => ApplyProfile(name));
-        Add("Update with current flags", () =>
+        Add(L.T("Use this profile"), () => ApplyProfile(name));
+        Add(L.T("Update with current flags"), () =>
         {
             Store.Settings.FastFlagProfiles[name] = new(Store.Settings.FastFlags);
             Store.SaveSettings();
             RefreshProfiles();
         });
-        Add("Rename…", () =>
+        Add(L.T("Rename…"), () =>
         {
-            if (MessageDialog.Prompt(_window, "Rename profile", "A new name for this set of flags.", name, "Rename") is not { } renamed || renamed == name)
+            if (MessageDialog.Prompt(_window, L.T("Rename profile"), L.T("A new name for this set of flags."), name, L.T("Rename")) is not { } renamed || renamed == name)
                 return;
             if (Store.Settings.FastFlagProfiles.ContainsKey(renamed) &&
-                !MessageDialog.Ask(_window, $"Replace {renamed}?", "Another profile already has this name; renaming replaces it.", "Replace", "Cancel"))
+                !MessageDialog.Ask(_window, L.F($"Replace {renamed}?"), L.T("Another profile already has this name; renaming replaces it."), L.T("Replace"), L.T("Cancel")))
                 return;
             GameProfiles.RenameProfile(name, renamed);
             Store.SaveSettings();
             RefreshProfiles();
         });
-        Add("Export to a file…", () => ExportProfile(name, flags));
-        Add("Delete", () =>
+        Add(L.T("Export to a file…"), () => ExportProfile(name, flags));
+        Add(L.T("Delete"), () =>
         {
-            if (!MessageDialog.Ask(_window, $"Delete {name}?", "Only the saved profile goes; the flags you have now stay as they are.", "Delete", "Cancel", danger: true))
+            if (!MessageDialog.Ask(_window, L.F($"Delete {name}?"), L.T("Only the saved profile goes; the flags you have now stay as they are."), L.T("Delete"), L.T("Cancel"), danger: true))
                 return;
             Store.Settings.FastFlagProfiles.Remove(name);
             Store.SaveSettings();
@@ -145,9 +161,9 @@ public partial class FastFlagsPage : UserControl
             return;
         // Unsaved flags would be lost: offer to keep them first.
         bool saved = Store.Settings.FastFlags.Count == 0 || Store.Settings.FastFlagProfiles.Values.Any(p => SameFlags(p, Store.Settings.FastFlags));
-        if (!saved && !MessageDialog.Ask(_window, $"Switch to {name}?",
-                "The flags you have now aren't saved in a profile and will be replaced. Save them first with \"Save current as…\" if you want them back later.",
-                "Switch", "Cancel"))
+        if (!saved && !MessageDialog.Ask(_window, L.F($"Switch to {name}?"),
+                L.T("The flags you have now aren't saved in a profile and will be replaced. Save them first with \"Save current as…\" if you want them back later."),
+                L.T("Switch"), L.T("Cancel")))
             return;
         FastFlagPresets.ReplaceAll(flags);
         Store.SaveSettings();
@@ -156,10 +172,10 @@ public partial class FastFlagsPage : UserControl
 
     private void OnSaveProfile(object sender, RoutedEventArgs e)
     {
-        if (MessageDialog.Prompt(_window, "Save as a profile", $"A name for the {Store.Settings.FastFlags.Count} flags you have now.", "", "Save") is not { } name)
+        if (MessageDialog.Prompt(_window, L.T("Save as a profile"), L.F($"A name for the {Store.Settings.FastFlags.Count} flags you have now."), "", L.T("Save")) is not { } name)
             return;
         if (Store.Settings.FastFlagProfiles.ContainsKey(name) &&
-            !MessageDialog.Ask(_window, $"Replace {name}?", "A profile with this name already exists.", "Replace", "Cancel"))
+            !MessageDialog.Ask(_window, L.F($"Replace {name}?"), L.T("A profile with this name already exists."), L.T("Replace"), L.T("Cancel")))
             return;
         Store.Settings.FastFlagProfiles[name] = new(Store.Settings.FastFlags);
         Store.SaveSettings();
@@ -181,13 +197,13 @@ public partial class FastFlagsPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(_window, "Couldn't export", ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't export"), ex.Message);
         }
     }
 
     private void OnImportProfile(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Fast Flags (*.json;*.txt)|*.json;*.txt|All files|*.*" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L.T("Fast Flags (*.json;*.txt)|*.json;*.txt|All files|*.*") };
         if (dialog.ShowDialog(_window) != true)
             return;
         try
@@ -196,14 +212,14 @@ public partial class FastFlagsPage : UserControl
             var (flags, skipped) = FastFlagValidator.ValidOnly(FastFlagValidator.ParseJson(File.ReadAllText(dialog.FileName)));
             if (flags.Count == 0)
             {
-                MessageDialog.Show(_window, "Nothing to import", skipped == 0 ? "That file has no flags." : $"None of its {skipped} entries is a valid Fast Flag.");
+                MessageDialog.Show(_window, L.T("Nothing to import"), skipped == 0 ? L.T("That file has no flags.") : L.F($"None of its {skipped} entries is a valid Fast Flag."));
                 return;
             }
-            string found = $"{flags.Count} flags found" + (skipped > 0 ? $" ({skipped} invalid left out)" : "") + ". A name for this profile:";
-            if (MessageDialog.Prompt(_window, "Import as a profile", found, Path.GetFileNameWithoutExtension(dialog.FileName), "Import") is not { } name)
+            string found = L.F($"{flags.Count} flags found") + (skipped > 0 ? L.F($" ({skipped} invalid left out)") : "") + L.T(". A name for this profile:");
+            if (MessageDialog.Prompt(_window, L.T("Import as a profile"), found, Path.GetFileNameWithoutExtension(dialog.FileName), L.T("Import")) is not { } name)
                 return;
             if (Store.Settings.FastFlagProfiles.ContainsKey(name) &&
-                !MessageDialog.Ask(_window, $"Replace {name}?", "A profile with this name already exists.", "Replace", "Cancel"))
+                !MessageDialog.Ask(_window, L.F($"Replace {name}?"), L.T("A profile with this name already exists."), L.T("Replace"), L.T("Cancel")))
                 return;
             Store.Settings.FastFlagProfiles[name] = flags;
             Store.SaveSettings();
@@ -211,7 +227,7 @@ public partial class FastFlagsPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(_window, "Couldn't import", $"That file isn't a Fast Flags JSON: {ex.Message}");
+            MessageDialog.Show(_window, L.T("Couldn't import"), L.F($"That file isn't a Fast Flags JSON: {ex.Message}"));
         }
     }
 
@@ -219,7 +235,7 @@ public partial class FastFlagsPage : UserControl
     {
         foreach (var (label, value) in options)
         {
-            var segment = new RadioButton { Content = label, GroupName = group + GetHashCode(), Tag = value };
+            var segment = new RadioButton { Content = L.T(label), GroupName = group + GetHashCode(), Tag = value };
             segment.SetResourceReference(StyleProperty, "Segment");
             segment.Checked += (_, _) =>
             {
@@ -249,21 +265,21 @@ public partial class FastFlagsPage : UserControl
             RecommendRow.Visibility = Visibility.Visible;
             bool current = graphics == recommended;
             RecommendText.Text = current
-                ? $"{recommended} is the preset suggested for your {gpu.Describe()}."
-                : $"Suggested for your {gpu.Describe()}: {recommended}";
+                ? L.F($"{GraphicsPresetText.Name(recommended)} is the preset suggested for your {gpu.Describe()}.")
+                : L.F($"Suggested for your {gpu.Describe()}: {GraphicsPresetText.Name(recommended)}");
             RecommendButton.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
         }
         SelectSegment(RendererSegments, FastFlagPresets.Renderer.ToString());
         SelectSegment(MsaaSegments, FastFlagPresets.MsaaSamples);
-        SelectSegment(TextureSegments, FastFlagPresets.TextureLevel);
+
         _syncing = false;
 
         int custom = Store.Settings.FastFlags.Keys.Count(k => !FastFlagPresets.PresetFlags.Contains(k));
         EditorSummary.Text = custom switch
         {
-            0 => "Add your own flags one by one or paste a JSON config.",
-            1 => "1 custom flag set · add, edit, import or export",
-            _ => $"{custom} custom flags set · add, edit, import or export",
+            0 => L.T("Add your own flags one by one or paste a JSON config."),
+            1 => L.T("1 custom flag set · add, edit, import or export"),
+            _ => L.F($"{custom} custom flags set · add, edit, import or export"),
         };
         RefreshProfiles();
     }

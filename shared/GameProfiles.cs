@@ -59,8 +59,8 @@ public static partial class GameProfiles
     public static string? Describe(string? choice) => choice switch
     {
         null => null,
-        _ when choice.StartsWith(PresetPrefix, StringComparison.Ordinal) => $"{choice[PresetPrefix.Length..]} preset",
-        _ when choice.StartsWith(ProfilePrefix, StringComparison.Ordinal) => $"{choice[ProfilePrefix.Length..]} profile",
+        _ when choice.StartsWith(PresetPrefix, StringComparison.Ordinal) => L.F($"{L.T(choice[PresetPrefix.Length..])} preset"),
+        _ when choice.StartsWith(ProfilePrefix, StringComparison.Ordinal) => L.F($"{choice[ProfilePrefix.Length..]} profile"),
         _ => null,
     };
 

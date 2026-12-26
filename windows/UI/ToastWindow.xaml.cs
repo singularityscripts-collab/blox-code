@@ -19,12 +19,13 @@ public partial class ToastWindow : Window
     private ToastWindow(string title, string body, TimeSpan duration, string? copyLabel, string? copy)
     {
         InitializeComponent();
+        Localizer.Apply(this);
         TitleText.Text = title;
         BodyText.Text = body;
         _copy = copy;
         if (copy is not null)
         {
-            ActionButton.Content = copyLabel ?? "Copy";
+            ActionButton.Content = copyLabel ?? L.T("Copy");
             ActionButton.Visibility = Visibility.Visible;
         }
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
@@ -78,10 +79,10 @@ public partial class ToastWindow : Window
         if (!copied)
         {
             // Another program holds the clipboard; say so rather than pretend.
-            ActionButton.Content = "Clipboard busy, try again";
+            ActionButton.Content = L.T("Clipboard busy, try again");
             return;
         }
-        ActionButton.Content = "Copied";
+        ActionButton.Content = L.T("Copied");
         // A moment to read "Copied", then out of the way.
         _hide.Stop();
         _hide.Interval = TimeSpan.FromSeconds(1.5);

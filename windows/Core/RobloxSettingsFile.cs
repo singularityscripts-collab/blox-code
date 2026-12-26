@@ -19,11 +19,32 @@ public sealed record RobloxGameSettings(
 /// "Global Basic Settings" editor. Roblox rewrites it when it closes, so changes are only made while
 /// no Roblox window is open; only the text of those settings changes (the rest of the file stays
 /// byte for byte), and a copy of the original is kept once.
-/// The frame rate cap lives here too, but Roblox ignores it from this file now, so it isn't offered.
+/// The frame rate limit lives here too and Roblox follows it (measured with FrameMeter: 30 gives 30.0).
 /// </summary>
 public static class RobloxSettingsFile
 {
     public static string DefaultPath => Path.Combine(Paths.LocalAppData, "Roblox", "GlobalBasicSettings_13.xml");
+
+    /// <summary>The frame rate limit: -1 is Roblox's default, otherwise one of its menu's values. Null when it isn't known.</summary>
+    public static int? ReadFrameCap(string? path = null)
+    {
+        path ??= DefaultPath;
+        try
+        {
+            return File.Exists(path) && Properties(XDocument.Load(path)).TryGetValue("FramerateCap", out var e)
+                && int.TryParse(e.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int cap) ? cap : null;
+        }
+        catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("RobloxSettingsFile::ReadFrameCap", ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>Only values Roblox's own menu offers. False when there is no such setting in the file, or it can't be written.</summary>
+    public static bool WriteFrameCap(int cap, string? path = null) =>
+        OptimizePlan.FrameCaps.Contains(cap) && ReadFrameCap(path) is not null
+        && Change(path, set => set("FramerateCap", cap.ToString(CultureInfo.InvariantCulture)), $"FPS limit {cap}");
 
     public static RobloxGameSettings? Read(string? path = null)
     {
@@ -48,8 +69,29 @@ public static class RobloxSettingsFile
     }
 
     /// <summary>Writes the values into the file; false (logged) if it isn't there or can't be written.</summary>
-    public static bool Write(RobloxGameSettings settings, string? path = null)
+    public static bool Write(RobloxGameSettings settings, string? path = null) => Change(path, set =>
     {
+        string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        string B(bool v) => v ? "true" : "false";
+
+        set("MouseSensitivity", F(Math.Clamp(settings.MouseSensitivity, 0.1, 4)));
+        set("MasterVolume", F(Math.Clamp(settings.Volume, 0, 1)));
+        int quality = Math.Clamp(settings.Quality, 0, 10);
+        set("SavedQualityLevel", quality.ToString(CultureInfo.InvariantCulture));
+        // The manual level also shows in GraphicsQualityLevel (1–21 scale); automatic leaves it to Roblox.
+        if (quality > 0)
+            set("GraphicsQualityLevel", (quality * 2 + 1).ToString(CultureInfo.InvariantCulture));
+        set("Fullscreen", B(settings.Fullscreen));
+        set("PerformanceStatsVisible", B(settings.PerformanceStats));
+        set("ReducedMotion", B(settings.ReducedMotion));
+        set("CameraYInverted", B(settings.InvertCamera));
+    }, settings.ToString());
+
+    private static bool Change(string? path, Action<Action<string, string>> change, string what)
+    {
+        // A run in a throwaway folder must not reach the real Roblox.
+        if (path is null && Paths.IsXdg)
+            return false;
         path ??= DefaultPath;
         if (!File.Exists(path))
             return false;
@@ -64,26 +106,13 @@ public static class RobloxSettingsFile
             void Set(string name, string value) =>
                 text = System.Text.RegularExpressions.Regex.Replace(text,
                     "(<(\\w+) name=\"" + name + "\">)[^<]*(</\\2>)", m => m.Groups[1].Value + value + m.Groups[3].Value);
-            string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-            string B(bool v) => v ? "true" : "false";
-
-            Set("MouseSensitivity", F(Math.Clamp(settings.MouseSensitivity, 0.1, 4)));
-            Set("MasterVolume", F(Math.Clamp(settings.Volume, 0, 1)));
-            int quality = Math.Clamp(settings.Quality, 0, 10);
-            Set("SavedQualityLevel", quality.ToString(CultureInfo.InvariantCulture));
-            // The manual level also shows in GraphicsQualityLevel (1–21 scale); automatic leaves it to Roblox.
-            if (quality > 0)
-                Set("GraphicsQualityLevel", (quality * 2 + 1).ToString(CultureInfo.InvariantCulture));
-            Set("Fullscreen", B(settings.Fullscreen));
-            Set("PerformanceStatsVisible", B(settings.PerformanceStats));
-            Set("ReducedMotion", B(settings.ReducedMotion));
-            Set("CameraYInverted", B(settings.InvertCamera));
+            change(Set);
 
             XDocument.Parse(text);   // still well-formed before it replaces the original
             string temp = path + ".tmp";
             File.WriteAllText(temp, text, new System.Text.UTF8Encoding(false));
             File.Move(temp, path, overwrite: true);
-            Logger.Info("RobloxSettingsFile::Write", $"Saved Roblox's settings: {settings}");
+            Logger.Info("RobloxSettingsFile::Write", $"Saved Roblox's settings: {what}");
             return true;
         }
         catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException)

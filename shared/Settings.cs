@@ -28,6 +28,8 @@ public sealed class Settings
     public bool PrefetchUpdates { get; set; } = true;
     public bool ConfirmLaunches { get; set; }
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>Windows: the interface's language; System follows Windows.</summary>
+    public AppLanguage Language { get; set; } = AppLanguage.System;
     /// <summary>Windows: show the game being played on the Discord profile.</summary>
     public bool DiscordRichPresence { get; set; } = true;
     /// <summary>Windows: let Discord friends join the same public server from that status.</summary>
@@ -125,10 +127,24 @@ public sealed class State
     public Dictionary<string, ValueUndo> GpuPreferences { get; set; } = new();
     /// <summary>The registry key for those choices didn't exist before, so it goes when they do.</summary>
     public bool CreatedGpuPreferencesKey { get; set; }
+    /// <summary>Windows' power mode (the "Best performance" choice in its settings), switched on PCs without a high performance plan.</summary>
+    public PowerPlanUndo? PowerMode { get; set; }
+    /// <summary>The screen runs at the resolution chosen for playing. Windows itself remembers the normal one.</summary>
+    public bool LowResolution { get; set; }
+    /// <summary>Roblox's frame rate limit, set by "Optimize for this PC".</summary>
+    public ValueUndo? FrameCap { get; set; }
+    /// <summary>That limit has to go back, but Roblox was open: done at the next start.</summary>
+    public bool FrameCapUndoWaits { get; set; }
+    /// <summary>The last FPS measurements, the newest first.</summary>
+    public List<FrameReading> FrameReadings { get; set; } = new();
+    /// <summary>How the PC did during the last game.</summary>
+    public SessionReport? LastSession { get; set; }
     /// <summary>Fast Flags set by "Optimize for this PC".</summary>
     public Dictionary<string, ValueUndo> OptimizedFlags { get; set; } = new();
     /// <summary>Flags left by an earlier version's graphics presets were already brought up to date.</summary>
     public bool PresetsUpgraded { get; set; }
+    /// <summary>The texture quality flags Roblox removed were already taken out.</summary>
+    public bool RetiredFlagsRemoved { get; set; }
 }
 
 public static class Store
@@ -178,11 +194,16 @@ public static class Store
 
         // Once per person: the same flags chosen by hand later (Medium, with Medium textures) are a
         // choice, and undoing them at every start made it impossible to keep.
-        if (!State.PresetsUpgraded)
+        if (!State.PresetsUpgraded || !State.RetiredFlagsRemoved)
         {
-            if (FastFlagPresets.UpgradeBlurryPresets())
+            bool changed = !State.PresetsUpgraded && FastFlagPresets.UpgradeBlurryPresets();
+            if (!State.RetiredFlagsRemoved)
+                changed |= FastFlagPresets.RemoveRetired();
+            if (changed)
                 SaveSettings();
-            State.PresetsUpgraded = true;
+            State.PresetsUpgraded = State.RetiredFlagsRemoved = true;
+            foreach (string flag in FastFlagPresets.Retired)
+                State.OptimizedFlags.Remove(flag);
             // A state file that couldn't be read just now isn't written over for this.
             if (newState || savedState is not null)
                 SaveState();
@@ -199,6 +220,7 @@ public static class Store
         state.TunedProcesses = (state.TunedProcesses ?? new()).Where(p => p is not null && !string.IsNullOrEmpty(p.Name)).ToList();
         state.GpuPreferences = Known(state.GpuPreferences);
         state.OptimizedFlags = Known(state.OptimizedFlags);
+        state.FrameReadings = (state.FrameReadings ?? new()).Where(r => r is not null).Take(FrameStats.Keep).ToList();
     }
 
     /// <summary>
@@ -221,6 +243,19 @@ public static class Store
     /// <summary>A flag set without "Name": null entries (a hand-edited file); the code after this assumes every value is text.</summary>
     private static Dictionary<string, string> WithoutNulls(Dictionary<string, string>? flags) =>
         flags is null ? new() : flags.Where(f => f.Value is not null).ToDictionary(f => f.Key, f => f.Value);
+
+    public static JsonObject ToJson(Settings settings) => JsonSerializer.SerializeToNode(settings, Options)!.AsObject();
+
+    public static Settings? FromJson(JsonObject json) => json.Deserialize<Settings>(Options);
+
+    /// <summary>Uses these settings from now on, and saves them.</summary>
+    public static void ReplaceSettings(Settings settings)
+    {
+        if (!Write(Paths.SettingsFile, settings))
+            throw new IOException("The settings file couldn't be written.");
+        Load();
+        SettingsSaved?.Invoke();
+    }
 
     public static void SaveSettings()
     {

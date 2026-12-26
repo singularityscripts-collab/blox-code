@@ -32,31 +32,33 @@ Não precisa de admin. O que mudou em cada versão está no [log de atualizaçõ
 
 ## O que ele faz
 
-O app está em inglês por enquanto.
+O app está em português e em inglês no Windows (muda em Aparência → Idioma). No Linux, por enquanto, só em inglês.
 
 ### Otimiza para o seu PC (Windows)
 
-Um clique sugere o que ajuda no seu hardware, mostra cada mudança antes de aplicar e desfaz tudo com outro
-clique. Também aponta o que segura o PC, como memória cheia ou driver de vídeo antigo. Sem admin e sem
-prometer FPS.
+Escolha um objetivo (Recomendado, FPS máximo, PC batata ou Bateria) e um clique sugere o que ajuda no seu
+hardware, mostra cada mudança antes de aplicar e desfaz tudo com outro clique. Ele aponta o que segura o PC,
+como memória cheia ou driver de vídeo antigo, e depois do jogo diz se o limite foi a placa de vídeo, o
+processador ou a memória. **Medir FPS** conta os quadros de verdade do jogo, para você conferir se a mudança
+ajudou em vez de acreditar na gente. Sem admin.
 
-<p align="center"><img src="docs/images/optimize.png" width="760" alt="A página Optimize com a lista de mudanças, cada uma com uma caixa de marcar"></p>
+<p align="center"><img src="docs/images/optimize.pt.png" width="760" alt="A página Otimizar com a lista de mudanças, cada uma com uma caixa de marcar"></p>
 
 ### Presets gráficos e Fast Flags
 
-Auto, Lowest, Low, Medium e High, feitos só com flags da
+Auto, Batata, Mínimo, Baixo, Médio e Alto, feitos só com flags da
 [allowlist do Roblox](https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569).
 O editor adiciona, importa, exporta, busca e confere flags, e avisa quais o Roblox ignora. Dá para salvar
 conjuntos como perfis.
 
-<p align="center"><img src="docs/images/flags.png" width="760" alt="A página Fast Flags com os presets gráficos e uma sugestão para a placa de vídeo"></p>
+<p align="center"><img src="docs/images/flags.pt.png" width="760" alt="A página Fast Flags com os presets gráficos e uma sugestão para a placa de vídeo"></p>
 
 ### Mods sem fuçar pasta
 
 Cursores antigos, sons antigos do personagem e estilos de emoji com um clique, ou o seu próprio cursor, sons e
-fonte. **Reset** traz os originais de volta.
+fonte. **Restaurar** traz os originais de volta.
 
-<p align="center"><img src="docs/images/mods.png" width="760" alt="A página Mods com presets de cursor, som e emoji"></p>
+<p align="center"><img src="docs/images/mods.pt.png" width="760" alt="A página Mods com presets de cursor, som e emoji"></p>
 
 ### E também
 
@@ -70,7 +72,9 @@ fonte. **Reset** traz os originais de volta.
 | Escolher servidor, várias janelas, versão fixa do Roblox | ✓ | |
 | Roblox Studio | ✓ | |
 | Opções do próprio Sober, explicadas | | ✓ |
+| Backup de configurações, flags, perfis e mods num arquivo só | ✓ | |
 | Temas escuro e claro | ✓ | ✓ |
+| Interface em português e inglês | ✓ | inglês |
 
 ## Instalar
 
