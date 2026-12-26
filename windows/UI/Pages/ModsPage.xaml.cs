@@ -195,26 +195,30 @@ public partial class ModsPage : UserControl
             section.Visibility = _tab == AllTab || _tab == group ? Visibility.Visible : Visibility.Collapsed;
             rows.Children.Clear();
             if (section.Visibility == Visibility.Visible)
-                foreach (var slot in ModCatalog.Groups.Single(g => g.Key == group))
-                    rows.Children.Add(SlotRow(slot));
+            {
+                var slots = ModCatalog.Groups.Single(g => g.Key == group).ToList();
+                rows.Margin = new Thickness(0, slots.Count == 1 ? -10 : 0, 0, 0);   // Its sentence stands under the title, as a section's does.
+                foreach (var slot in slots)
+                    rows.Children.Add(SlotRow(slot, alone: slots.Count == 1));
+                // One file in the group: its buttons go beside the group's title, which already says what it is.
+                section.Actions = slots.Count == 1 ? SlotButtons(slots[0], ModCatalog.CurrentFile(slots[0])) : null;
+            }
         }
     }
 
-    private FrameworkElement SlotRow(ModSlot slot)
+    private Flow SlotButtons(ModSlot slot, string? current)
     {
-        string? current = ModCatalog.CurrentFile(slot);
-
         var buttons = new Flow();
         if (slot.Kind == ModKind.Sound)
         {
-            var play = new Button { Content = "\uE768", FontSize = 12, Width = 36, Height = 36, Padding = new Thickness(), Margin = new Thickness(-12, 0, 0, 0),
+            var play = new Button { Content = "\uE768", FontSize = 12, Width = 36, Height = 36, Padding = new Thickness(),
                 ToolTip = current is null ? L.T("Play Roblox's sound") : L.T("Play your sound") }.Styled("Button.Ghost");
             System.Windows.Automation.AutomationProperties.SetName(play, L.F($"{play.ToolTip}: {slot.Title}"));
             play.SetResourceReference(Control.FontFamilyProperty, "Font.Icons");
             play.Click += (_, _) => PlaySound(slot, current);
             buttons.Children.Add(play);
         }
-        var choose = new Button { Content = current is null ? L.T("Choose file…") : L.T("Change…") }.Styled("Button.Secondary");
+        var choose = new Button { Content = L.T("Change…"), ToolTip = L.T("Choose file…") }.Styled("Button.Secondary");
         System.Windows.Automation.AutomationProperties.SetName(choose, L.F($"Choose a file for {slot.Title}"));
         choose.Click += (_, _) => Pick(slot);
         buttons.Children.Add(choose);
@@ -225,11 +229,15 @@ public partial class ModsPage : UserControl
             reset.Click += (_, _) => Run(() => ModCatalog.Reset(slot));
             buttons.Children.Add(reset);
         }
+        return buttons;
+    }
 
-        var row = new SettingRow { Title = slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = buttons };
-        if (current is null)
-            row.Status(L.T("Roblox default"), "Brush.TextMuted");
-        else
+    private FrameworkElement SlotRow(ModSlot slot, bool alone)
+    {
+        string? current = ModCatalog.CurrentFile(slot);
+        var row = new SettingRow { Title = alone ? "" : slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = alone ? null : SlotButtons(slot, current) };
+        RowsPanel.SetWide(row, alone);
+        if (current is not null)
         {
             var info = new FileInfo(current);
             row.Status(ModPresets.OwnerOf(slot.Targets[0]) is { } preset
