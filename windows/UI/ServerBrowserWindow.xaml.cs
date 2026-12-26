@@ -105,37 +105,31 @@ public partial class ServerBrowserWindow : Window
 
     private UIElement Row(ServerInfo server)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 4, 0) };
-        var join = new Button { Content = L.T("Join"), Padding = new Thickness(16, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center };
-        join.SetResourceReference(StyleProperty, "Button.Primary");
+        var join = new Button { Content = L.T("Join"), VerticalAlignment = VerticalAlignment.Center };
+        join.SetResourceReference(StyleProperty, "Button.Secondary");
         join.Click += (_, _) =>
         {
             Choice = ServerBrowser.JoinArgs(_placeId, server);
             Close();
         };
         DockPanel.SetDock(join, Dock.Right);
-        row.Children.Add(join);
 
         // Players, as a number and a thin bar of how full it is.
-        var players = new StackPanel { Width = 150, VerticalAlignment = VerticalAlignment.Center };
-        players.Children.Add(new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players"), FontSize = 13.5 });
-        var track = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 6, 24, 0) };
-        track.SetResourceReference(Border.BackgroundProperty, "Brush.ToggleOff");
-        var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = 126.0 * Math.Clamp(server.Playing / (double)server.MaxPlayers, 0, 1) };
-        fill.SetResourceReference(Border.BackgroundProperty, "Brush.AccentFill");
-        players.Children.Add(new Grid { Children = { track, fill }, Margin = new Thickness(0, 0, 0, 0) });
+        var count = new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players") };
+        count.SetResourceReference(StyleProperty, "Text.H2");
+        var full = new ProgressBar { Maximum = Math.Max(1, server.MaxPlayers), Value = server.Playing, Height = 4, Margin = new Thickness(0, 6, 0, 0), Focusable = false };
+        full.SetResourceReference(StyleProperty, "Progress");
+        var players = new StackPanel { Width = 170, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center, Children = { count, full } };
         DockPanel.SetDock(players, Dock.Left);
-        row.Children.Add(players);
 
         var details = new TextBlock
         {
-            Text = (server.Ping is { } ping ? $"{ping} ms" : L.T("ping ?")) + L.F($"  ·  {Math.Round(server.Fps):0} fps"),
+            Text = (server.Ping is { } ping ? L.F($"{ping} ms") : L.T("ping ?")) + L.F($", {Math.Round(server.Fps):0} FPS"),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        details.SetResourceReference(StyleProperty, "Text.Mono");
-        row.Children.Add(details);
+        details.SetResourceReference(StyleProperty, "Text.Muted");
 
-        var line = new Border { Child = row, Padding = new Thickness(0, 10, 0, 10), BorderThickness = new Thickness(0, 0, 0, 1) };
+        var line = new Border { Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1) };
         line.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
         return line;
     }
