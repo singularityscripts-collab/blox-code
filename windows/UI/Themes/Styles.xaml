@@ -221,7 +221,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <DockPanel Background="Transparent" MinWidth="32" MinHeight="32">
-                        <ui:StyleBox x:Name="Box" DockPanel.Dock="Left" Width="20" Height="20" Margin="6" VerticalAlignment="Center"
+                        <ui:StyleBox x:Name="Box" DockPanel.Dock="Left" Notch="{DynamicResource Check.Notch}" Width="20" Height="20" Margin="6" VerticalAlignment="Center"
                                      Background="{DynamicResource Brush.Surface}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5">
                             <ui:CheckMark x:Name="Mark" Visibility="Hidden" />
                         </ui:StyleBox>

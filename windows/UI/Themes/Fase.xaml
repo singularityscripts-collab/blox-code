@@ -178,6 +178,8 @@
     </Style>
 
     <!-- ===== Slider, progress, scrollbar ===== -->
+    <!-- The corners a tick box misses: small ones, or it looks round -->
+    <sys:Double x:Key="Check.Notch">2</sys:Double>
     <sys:Double x:Key="Slider.Track">8</sys:Double>
     <CornerRadius x:Key="Slider.Corner">0</CornerRadius>
     <CornerRadius x:Key="Progress.Corner">0</CornerRadius>
@@ -224,7 +226,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ui:PageBand">
-                    <ContentPresenter ContentSource="Actions" HorizontalAlignment="Left" Margin="40,12,40,0" />
+                    <Grid MaxWidth="1200">
+                        <ContentPresenter ContentSource="Actions" HorizontalAlignment="Left" Margin="40,12,40,0" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -234,8 +238,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ui:Section">
-                    <Border Background="{TemplateBinding Background}">
-                        <StackPanel Margin="{StaticResource Page.Margin}">
+                    <!-- The soil goes from side to side; what is in it stops at 1120 -->
+                    <Grid>
+                        <ui:SoilLayer Fill="{TemplateBinding Background}" Index="{TemplateBinding Index}" />
+                        <StackPanel Margin="{StaticResource Page.Margin}" MaxWidth="1120">
                             <Border Height="16" />
                             <DockPanel x:Name="Head" MinHeight="36" LastChildFill="True">
                                 <ContentPresenter ContentSource="Actions" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
@@ -245,7 +251,7 @@
                             <ContentPresenter />
                             <Border Height="28" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Title" Value="">
                             <Setter TargetName="Head" Property="Visibility" Value="Collapsed" />
@@ -281,22 +287,7 @@
         </Setter>
     </Style>
 
-    <!-- ===== Only until Home and the flag editor are redone ===== -->
-    <Style x:Key="Button.Send" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
-        <Setter Property="Padding" Value="0" />
-    </Style>
-    <Style x:Key="SearchBar" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderStrong}" />
-        <Setter Property="BorderThickness" Value="1.5" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Height" Value="52" />
-        <Setter Property="Padding" Value="14,0,2,0" />
-    </Style>
-    <Style x:Key="Input.Bare" TargetType="TextBox" BasedOn="{StaticResource Base.Input}">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="2,4" />
-    </Style>
+    <!-- ===== Only until the flag editor is redone ===== -->
     <Style x:Key="Badge" TargetType="Border">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />

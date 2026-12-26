@@ -46,6 +46,13 @@ public abstract class ShellFrame : UserControl
     /// <summary>Roblox's state in a sentence or two, and what else there is to say about it (its version) for the tooltip.</summary>
     public abstract void SetStatus(string text, string? details);
 
+    /// <summary>Puts a page on screen.</summary>
+    public virtual void Show(UserControl page)
+    {
+        ShowBand(null);   // The page brings its own when it has one.
+        PageHost.Content = page;
+    }
+
     /// <summary>The open page's heading, for a style that shows it in the frame. Null while a page without one is open.</summary>
     public virtual void ShowBand(PageBand? band) { }
 

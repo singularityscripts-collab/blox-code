@@ -76,5 +76,7 @@
     <SolidColorBrush x:Key="Scene.Flower2" Color="#FFF3E3" />
     <SolidColorBrush x:Key="Scene.Soil" Color="#A5432C" />
     <SolidColorBrush x:Key="Scene.SoilShade" Color="#822F1E" />
+    <!-- Bare soil, before the grass grows -->
+    <SolidColorBrush x:Key="Scene.SoilTop" Color="#C25A3C" />
     <SolidColorBrush x:Key="Scene.Speck" Color="#8F3722" />
 </ResourceDictionary>

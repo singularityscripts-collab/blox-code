@@ -62,15 +62,16 @@
     <Grid Background="{DynamicResource Brush.Bg}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="8" />
+            <RowDefinition x:Name="GrassRow" Height="8" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="40" />
+            <RowDefinition x:Name="FootRow" Height="40" />
         </Grid.RowDefinitions>
         <Grid Background="{DynamicResource Scene.Sky1}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="52" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+            <ui:SceneView x:Name="Sky" Grid.RowSpan="2" Kind="Band" Visibility="Collapsed" />
             <DockPanel LastChildFill="False">
                 <TextBlock x:Name="Brand" Text="Blox Code" FontFamily="{StaticResource Font.Display}" FontSize="28" FontWeight="Normal" VerticalAlignment="Center"
                            Margin="40,0,28,0" Foreground="{DynamicResource Brush.OnFrame}" />
@@ -81,7 +82,8 @@
                 </StackPanel>
                 <Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource MoreButton}" VerticalAlignment="Center" Margin="0,0,12,0" Click="OnMore">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE713;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                        <Path Data="M0,2 H12 V4 H0 Z M0,8 H12 V10 H0 Z M7,0 H11 V6 H7 Z M1,6 H5 V12 H1 Z" Fill="{Binding Foreground, ElementName=More}" Width="12" Height="12"
+                              VerticalAlignment="Center" Margin="0,0,8,0" RenderOptions.EdgeMode="Aliased" />
                         <TextBlock x:Name="MoreText" Text="Setup" />
                     </StackPanel>
                 </Button>
@@ -106,7 +108,11 @@
         </Grid>
         <Rectangle Grid.Row="1" Fill="{DynamicResource Scene.Grass1}" />
         <ContentControl x:Name="Host" Grid.Row="2" Focusable="False" />
-        <DockPanel Grid.Row="3" Margin="40,0,32,0">
+        <!-- Hangs over whatever scrolls under it -->
+        <ui:SceneView x:Name="Tufts" Grid.Row="2" Kind="Tufts" Height="8" VerticalAlignment="Top" />
+        <!-- Whatever layer the page is at, this one is further down -->
+        <Rectangle x:Name="FootSoil" Grid.Row="3" Fill="{DynamicResource Brush.Sidebar}" />
+        <DockPanel x:Name="Foot" Grid.Row="3" Margin="40,0,32,0">
             <Button DockPanel.Dock="Right" Style="{StaticResource GroundButton}" Content="Reinstall Roblox" VerticalAlignment="Center" Click="OnReinstall" />
             <Button DockPanel.Dock="Right" Style="{StaticResource GroundButton}" Content="Open Studio" VerticalAlignment="Center" Click="OnStudio" />
             <TextBlock x:Name="Status" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

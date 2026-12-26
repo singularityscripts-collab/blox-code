@@ -64,6 +64,8 @@
     <SolidColorBrush x:Key="Scene.Flower2" Color="#C9BBA6" />
     <SolidColorBrush x:Key="Scene.Soil" Color="#4A2018" />
     <SolidColorBrush x:Key="Scene.SoilShade" Color="#34150F" />
+    <!-- Bare soil, before the grass grows -->
+    <SolidColorBrush x:Key="Scene.SoilTop" Color="#6B3324" />
     <SolidColorBrush x:Key="Scene.Speck" Color="#3E1A13" />
     <!-- The other style's drawing colours: every palette holds every key -->
     <SolidColorBrush x:Key="Draw.PlateTop" Color="#4283B8" />

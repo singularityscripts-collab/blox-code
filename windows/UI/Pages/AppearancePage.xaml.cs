@@ -202,10 +202,10 @@ public partial class AppearancePage : UserControl
 
     private void RefreshBackdropText() =>
         BackdropRow.Description = ThemeManager.Style == AppStyle.Fase
-            ? L.T("The Bit's level style is always solid.")
+            ? L.T("Only in the assembly manual style: the Bit's level is always solid.")
             : !ThemeManager.BackdropSupported
             ? Environment.OSVersion.Version.Build >= 22621
-                ? L.T("Turn on Transparency effects in Windows' colour settings to use it.")
+                ? L.T("It is off. To use it, turn on Transparency effects in Windows' colour settings.")
                 : L.T("Needs Windows 11 (22H2 or later).")
             : Store.Settings.FrameBackdrop switch
             {
