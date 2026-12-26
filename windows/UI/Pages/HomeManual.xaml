@@ -20,7 +20,7 @@
                     <ControlTemplate TargetType="pages:GameTile">
                         <Border Background="Transparent" Padding="{TemplateBinding Padding}">
                             <StackPanel>
-                                <Grid Width="{TemplateBinding Side}" Height="{TemplateBinding Side}">
+                                <Grid Width="{TemplateBinding Side}" Height="{TemplateBinding Side}" HorizontalAlignment="Left">
                                     <Rectangle Fill="{DynamicResource Brush.SurfaceAlt}" />
                                     <TextBlock Text="{TemplateBinding Letter}" Style="{StaticResource Text.Number}" Margin="12,8,0,0" />
                                     <Rectangle Fill="{TemplateBinding Art}" />

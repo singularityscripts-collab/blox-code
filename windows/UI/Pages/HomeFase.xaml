@@ -78,7 +78,7 @@
         <Canvas x:Name="Isles" />
 
         <!-- Underground -->
-        <Grid x:Name="Under" VerticalAlignment="Top" Margin="40,0">
+        <Grid x:Name="Under" VerticalAlignment="Top" Margin="40,0" SizeChanged="OnUnderSizeChanged">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LinkColumn" Width="*" />
                 <ColumnDefinition x:Name="GapColumn" Width="80" />

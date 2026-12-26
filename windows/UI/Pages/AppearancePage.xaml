@@ -101,35 +101,23 @@
                 </ui:RowsPanel>
             </ui:Section>
 
-            <ui:Section Title="Launch window">
+            <ui:Section x:Name="LaunchSection" Title="Launch window">
                 <ui:Section.Actions>
                     <Border Style="{StaticResource Segmented}">
                         <ui:Flow x:Name="LaunchThemeSegments" />
                     </Border>
                 </ui:Section.Actions>
-                <ui:RowsPanel>
-                    <ui:SettingRow x:Name="LaunchThemeRow" ui:RowsPanel.Wide="True">
-                        <ui:SettingRow.Actions>
-                            <Button Style="{StaticResource Button.Secondary}" Content="See how it looks" Click="OnPreview" />
-                        </ui:SettingRow.Actions>
-                    </ui:SettingRow>
-                </ui:RowsPanel>
+                <Button Style="{StaticResource Button.Ghost}" Content="See how it looks" HorizontalAlignment="Left" Margin="-16,2,0,0" Click="OnPreview" />
             </ui:Section>
 
-            <ui:Section Title="Shortcut icon">
-                <ui:RowsPanel>
-                    <ui:SettingRow x:Name="IconRow" ui:RowsPanel.Wide="True">
-                        <ui:SettingRow.Picture>
-                            <Image x:Name="IconPreview" Width="32" Height="32" />
-                        </ui:SettingRow.Picture>
-                        <ui:SettingRow.Actions>
-                            <ui:Flow Gap="8">
-                                <Button x:Name="ResetIconButton" Style="{StaticResource Button.Ghost}" Content="Use Bit" Click="OnResetIcon" />
-                                <Button Style="{StaticResource Button.Secondary}" Content="Choose .ico…" Click="OnChooseIcon" />
-                            </ui:Flow>
-                        </ui:SettingRow.Actions>
-                    </ui:SettingRow>
-                </ui:RowsPanel>
+            <ui:Section x:Name="IconSection" Title="Shortcut icon">
+                <ui:Section.Actions>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ResetIconButton" Style="{StaticResource Button.Ghost}" Content="Use Bit" Click="OnResetIcon" />
+                        <Image x:Name="IconPreview" Width="32" Height="32" Margin="0,0,12,0" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="Choose .ico…" Click="OnChooseIcon" />
+                    </StackPanel>
+                </ui:Section.Actions>
             </ui:Section>
         </ui:PagePanel>
     </ScrollViewer>

@@ -115,6 +115,15 @@ public partial class HomeFase : HomePage
         NoticeColumn.Width = new GridLength(1, GridUnitType.Star);
         Notice.MaxWidth = 640;
         Notice.HorizontalAlignment = width > 1300 ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        PlaceStones();
+    }
+
+    private void OnUnderSizeChanged(object sender, SizeChangedEventArgs e) => PlaceStones();
+
+    private void PlaceStones()
+    {
+        Scene.Free = Under.Margin.Top + Under.ActualHeight + 8;
+        Scene.FreeEnd = ActualHeight - 4;
     }
 
     private sealed record Size3(double Side, double Wide, double Tall, double Text, double Low, double High, double Apart);

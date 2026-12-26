@@ -45,6 +45,7 @@ public partial class OpeningFase : OpeningView
             _at = Way;
         else if (state.Fraction is { } part)
             _at = part * Way;   // When it failed, where he stopped.
+        Scene.Free = failed ? double.NaN : 284;
         // Only a download with a known size leaves something still to grow.
         Scene.Grown = !arrived && state.Fraction is not null ? Math.Floor((Start + _at + 48) / 8) * 8 : double.PositiveInfinity;
         Place();

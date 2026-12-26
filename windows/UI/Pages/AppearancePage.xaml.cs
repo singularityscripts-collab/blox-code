@@ -64,7 +64,7 @@ public partial class AppearancePage : UserControl
         RefreshLaunchThemeText();
     }
 
-    private void RefreshLaunchThemeText() => LaunchThemeRow.Description = Store.Settings.LaunchTheme switch
+    private void RefreshLaunchThemeText() => LaunchSection.Description = Store.Settings.LaunchTheme switch
     {
         LaunchTheme.Minimal => L.T("Just what is happening and a thin bar."),
         LaunchTheme.Terminal => L.T("A progress bar drawn in text, like a terminal."),
@@ -102,10 +102,10 @@ public partial class AppearancePage : UserControl
     private void RefreshIcon()
     {
         string? custom = Installer.CustomIcon;
-        IconRow.Description = custom is null
+        IconSection.Description = custom is null
             ? L.T("Bit, on the Start menu, desktop and Apps & Features.")
             : Installer.IsInstalled ? L.T("Your icon, on the Start menu, desktop and Apps & Features.") : L.T("Your icon, used once Blox Code is installed.");
-        ResetIconButton.IsEnabled = custom is not null;
+        ResetIconButton.Visibility = custom is null ? Visibility.Collapsed : Visibility.Visible;
         try
         {
             var image = new System.Windows.Media.Imaging.BitmapImage();

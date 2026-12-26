@@ -81,7 +81,7 @@ public sealed class BrickGlyph : ThemedElement
 public sealed class CheckMark : ThemedElement
 {
     private static readonly Geometry Tick = Geometry.Parse("M5.5,10.5 L8.5,13.5 L14.5,7"), Dash = Geometry.Parse("M5.5,10 L14.5,10");
-    private static readonly Point[] TickSquares = { new(4, 8), new(8, 12), new(12, 4), new(12, 8) }, DashSquares = { new(4, 8), new(8, 8), new(12, 8) };
+    private static readonly Geometry Steps = Geometry.Parse("M3,9 h4 v3 h3 v-3 h3 v-3 h4 v4 h-3 v3 h-3 v3 h-5 v-3 h-3 z"), Bar = Geometry.Parse("M4,8 h12 v4 h-12 z");
 
     public static readonly DependencyProperty IsDashProperty = DependencyProperty.Register(
         nameof(IsDash), typeof(bool), typeof(CheckMark), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -96,7 +96,6 @@ public sealed class CheckMark : ThemedElement
         if (ThemeManager.Style == AppStyle.Manual)
             dc.DrawGeometry(null, Line(Colour, 2.2), IsDash ? Dash : Tick);
         else
-            foreach (var p in IsDash ? DashSquares : TickSquares)
-                dc.DrawRectangle(Paint(Colour), null, new Rect(p, new Size(4, 4)));
+            dc.DrawGeometry(Paint(Colour), null, IsDash ? Bar : Steps);
     }
 }
