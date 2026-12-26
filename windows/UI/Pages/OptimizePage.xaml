@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer x:Name="Scroller" Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Optimize" Description="Makes room for Roblox on this PC. You can undo it all later." />
 
             <!-- One click: shows what it would change, then does what stayed ticked -->
@@ -120,6 +120,6 @@
                     <ui:RowsPanel x:Name="LastGameFindings" />
                 </StackPanel>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

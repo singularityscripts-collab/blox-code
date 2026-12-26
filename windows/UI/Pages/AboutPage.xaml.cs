@@ -17,7 +17,7 @@ public partial class AboutPage : UserControl
         {
             bool narrow = Columns.ActualWidth < 620;
             DockPanel.SetDock(BitButton, narrow ? Dock.Top : Dock.Left);
-            BitButton.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 36, 0);
+            BitButton.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 28, 0);
             BitButton.HorizontalAlignment = HorizontalAlignment.Left;
         };
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;

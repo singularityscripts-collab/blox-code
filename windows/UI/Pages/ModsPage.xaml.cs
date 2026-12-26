@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BloxCode.Core;
@@ -236,7 +237,6 @@ public partial class ModsPage : UserControl
     {
         string? current = ModCatalog.CurrentFile(slot);
         var row = new SettingRow { Title = alone ? "" : slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = alone ? null : SlotButtons(slot, current) };
-        RowsPanel.SetWide(row, alone);
         if (current is not null)
         {
             var info = new FileInfo(current);
@@ -245,25 +245,30 @@ public partial class ModsPage : UserControl
                 : L.F($"Yours, {Size(info.Length)}, changed {info.LastWriteTime:d MMM}"), "Brush.Accent");
         }
 
+        RowsPanel.SetWide(row, alone);
         // A file from Explorer can be dropped anywhere on the row, which says so while it is over it.
-        var outline = new StyleBox { Margin = new Thickness(-8), BorderThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-        outline.SetResourceReference(StyleBox.BorderBrushProperty, "Brush.AccentLine");
-        var place = new Grid { Background = Brushes.Transparent, AllowDrop = true, ToolTip = L.F($"{slot.FileTypes}. You can drop a file here."), Children = { row, outline } };
-        place.DragOver += (_, e) =>
+        (row.AllowDrop, row.ToolTip) = (true, L.F($"{slot.FileTypes}. You can drop a file here."));
+        row.Loaded += (_, _) =>
+        {
+            if (VisualTreeHelper.GetChildrenCount(row) > 0 && VisualTreeHelper.GetChild(row, 0) is Panel all)
+                all.Background = Brushes.Transparent;   // Its empty places answer too.
+        };
+        var outline = new DropOutline(row);
+        row.DragOver += (_, e) =>
         {
             bool fits = DroppedFile(e) is { } f && ModCatalog.Accepts(slot, f);
             e.Effects = fits ? DragDropEffects.Copy : DragDropEffects.None;
-            outline.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
+            outline.Show(fits);
             e.Handled = true;
         };
-        place.DragLeave += (_, _) => outline.Visibility = Visibility.Collapsed;
-        place.Drop += (_, e) =>
+        row.DragLeave += (_, _) => outline.Show(false);
+        row.Drop += (_, e) =>
         {
-            outline.Visibility = Visibility.Collapsed;
+            outline.Show(false);
             if (DroppedFile(e) is { } file)
                 Run(() => ModCatalog.Apply(slot, file));
         };
-        return place;
+        return row;
     }
 
     /// <summary>A 44 px tile with what the slot really looks like: the cursor's image, or "Aa" in the chosen font. Otherwise none.</summary>
@@ -416,6 +421,29 @@ public partial class ModsPage : UserControl
 
     private void OnOpenFolder(object sender, RoutedEventArgs e) =>
         Shell.Open(Paths.Modifications, Window.GetWindow(this));
+}
+
+/// <summary>The line around a row while a file it can take is over it. It is drawn over the row, which stays a row for its panel.</summary>
+internal sealed class DropOutline : Adorner
+{
+    public DropOutline(UIElement row) : base(row) => IsHitTestVisible = false;
+
+    public void Show(bool yes)
+    {
+        if (yes == Parent is not null || AdornerLayer.GetAdornerLayer(AdornedElement) is not { } layer)
+            return;
+        if (yes)
+            layer.Add(this);
+        else
+            layer.Remove(this);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double round = ThemeManager.Style == AppStyle.Manual ? 4 : 0;
+        var line = new Pen((Brush)FindResource("Brush.AccentLine"), 2);
+        dc.DrawRoundedRectangle(null, line, new Rect(-8, -7, AdornedElement.RenderSize.Width + 16, AdornedElement.RenderSize.Height + 14), round, round);
+    }
 }
 
 internal static class StyleExtensions

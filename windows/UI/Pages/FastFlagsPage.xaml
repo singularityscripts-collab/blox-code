@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Graphics" Description="Prettier or faster: you choose." />
 
             <!-- One-click quality, built only from allow-listed flags -->
@@ -134,6 +134,6 @@
                     <Button x:Name="EditorButton" Style="{StaticResource Button.Secondary}" Content="Open the editor" Click="OnOpenEditor" />
                 </ui:Section.Actions>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

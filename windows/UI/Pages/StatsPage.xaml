@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Stats" Description="Your time in Roblox. It stays on this PC." />
 
             <!-- Nothing recorded: Bit says how to begin, and there is no row of zeros -->
@@ -44,6 +44,6 @@
             <ui:Section x:Name="TopSection" Title="Most played" Description="Click one to play it.">
                 <ui:RowsPanel x:Name="TopGames" />
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

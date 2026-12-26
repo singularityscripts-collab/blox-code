@@ -25,7 +25,7 @@
                         <Button x:Name="ReportButton" Style="{StaticResource Button.Secondary}" Content="Save a report" Click="OnSaveReport"
                                 ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
                     </ui:Flow>
-                    <ui:Flow Margin="-16,8,0,0" Gap="0">
+                    <ui:Flow Margin="-16,8,-16,0" Gap="0">
                         <Button Style="{StaticResource Button.Ghost}" Content="Open install folder" Click="OnOpenBase" />
                         <Button Style="{StaticResource Button.Ghost}" Content="Open logs" Click="OnOpenLogs" />
                         <Button Style="{StaticResource Button.Ghost}" Content="Bloxstrap on GitHub" Click="OnBloxstrap" />

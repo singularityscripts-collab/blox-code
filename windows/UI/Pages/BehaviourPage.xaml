@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer Style="{StaticResource Page.Scroll}">
-        <StackPanel Margin="0,0,0,32">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Settings" Description="How Roblox opens and what happens while you play." />
 
             <ui:Section Title="Launching">
@@ -148,6 +148,6 @@
                     <Button x:Name="UninstallButton" Style="{StaticResource Button.Danger}" Content="Uninstall" Click="OnUninstall" />
                 </ui:Section.Actions>
             </ui:Section>
-        </StackPanel>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>
