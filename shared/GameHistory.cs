@@ -180,10 +180,10 @@ public static class GameHistory
         return plain.Length > 0 ? plain : name;
     }
 
-    /// <summary>"3h 05m", "42m", "under a minute".</summary>
+    /// <summary>"3h 05m", "3h", "42m", "under a minute".</summary>
     public static string Duration(TimeSpan time) =>
-        time.TotalHours >= 1 ? $"{(int)time.TotalHours}h {time.Minutes:00}m"
-        : time.TotalMinutes >= 1 ? $"{(int)time.TotalMinutes}m"
+        time.TotalHours >= 1 ? time.Minutes == 0 ? L.F($"{(int)time.TotalHours}h") : L.F($"{(int)time.TotalHours}h {time.Minutes:00}m")
+        : time.TotalMinutes >= 1 ? L.F($"{(int)time.TotalMinutes}m")
         : L.T("under a minute");
 
     /// <summary>"just now", "25m ago", "3h ago", "yesterday", "4 days ago".</summary>

@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     {
         _pages = new()
         {
-            ["Home"] = () => new HomePage(this),
+            ["Home"] = () => HomePage.For(this),
             ["Stats"] = () => new StatsPage(this),
             ["FastFlags"] = () => new FastFlagsPage(this),
             ["Optimize"] = () => new OptimizePage(this),

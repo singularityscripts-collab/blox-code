@@ -211,7 +211,7 @@ public partial class AppearancePage : UserControl
             {
                 WindowBackdrop.Mica => L.T("Your wallpaper's colours show through around the page."),
                 WindowBackdrop.Acrylic => L.T("What's behind the window shows through around the page, blurred."),
-                _ => L.T("A solid window."),
+                _ => L.T("It is off. Turned on, what is behind the window shows through around the page."),
             };
 
     private void OnAnimateChanged(object sender, RoutedEventArgs e)
