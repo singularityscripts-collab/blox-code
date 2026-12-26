@@ -154,7 +154,7 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunUpdate", ex);
-            Fail($"Couldn't update Blox Code: {Describe(ex)}");
+            Fail($"Couldn't update Blox Code. {Updater.Explain(ex)}");
             DetailText.Text = "(you can keep going on this version — it'll try again next time)";
             CancelButton.Content = "Continue";
             _continueArgs = forwardArgs;

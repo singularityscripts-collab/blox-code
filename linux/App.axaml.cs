@@ -97,6 +97,19 @@ public partial class App : Application
         }
 
         Updater.CleanupUpdatesFolder();
+        Updater.NoteInstalledVersion();
+        // A newer AppImage opened by hand, next to an older installed copy: take its place, if they agree.
+        if (launch is { Mode: LaunchMode.Menu, NoUpdate: false } && Updater.OlderInstalledCopy() is not null
+            && await MessageDialog.AskAsync(null, "Update the installed Blox Code?",
+                $"This AppImage is v{Updater.Current}, newer than the one installed. Updating keeps your settings and mods.", "Update now", "Not now"))
+        {
+            if (Updater.ApplyUpgrade(launch.ForwardArgs))
+            {
+                Exit();
+                return;
+            }
+            await MessageDialog.ShowAsync(null, "Update didn't finish", $"Blox Code couldn't replace its installed copy.\n\nLog: {Logger.FilePath}");
+        }
         // Sober's updates re-register roblox:// for Sober; an installed Blox Code takes the links back.
         if (launch.Mode != LaunchMode.Uninstall)
             await DesktopIntegration.ReclaimLinksFromSoberAsync();
@@ -252,8 +265,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Every start of the installed copy asks the release feed for something newer, capped at a few
-    /// seconds so a slow network never holds up a game launch.
+    /// Every start of the installed copy asks GitHub for something newer, capped at a few seconds so a slow network never holds up a game launch.
     /// </summary>
     private static async Task<UpdateInfo?> FindUpdateAsync(LaunchSettings launch)
     {
@@ -263,8 +275,7 @@ public partial class App : Application
 
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-            return await Updater.CheckAsync(Http, cts.Token);
+            return await Updater.CheckAsync(Http, TimeSpan.FromSeconds(4), CancellationToken.None);
         }
         catch (Exception ex)
         {

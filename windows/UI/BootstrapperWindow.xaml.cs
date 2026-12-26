@@ -72,7 +72,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         catch (Exception ex)
         {
             Logger.Error("BootstrapperWindow::RunUpdate", ex);
-            Fail(L.F($"Couldn't update Blox Code. {LaunchProblem.From(ex).What}"), L.T("You can keep going on this version; it'll try again next time."));
+            Fail(L.F($"Couldn't update Blox Code. {Updater.Explain(ex)}"), L.T("You can keep going on this version; it'll try again next time."));
             CancelButton.Content = L.T("Continue");
             _continueArgs = forwardArgs;
         }

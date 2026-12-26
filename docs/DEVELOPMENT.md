@@ -28,7 +28,7 @@ Detalhes de cada sistema, da atualização automática e de como publicar uma ve
   [Bloxstrap](https://github.com/bloxstraplabs/bloxstrap) (MIT, licença em
   [shared/ModPresets](../shared/ModPresets)).
 - Abre os links `roblox://` do navegador, instala sem pedir senha/admin e se atualiza sozinho
-  por um feed assinado que funciona em qualquer hospedagem.
+  pelos releases do GitHub.
 - Tema Sistema / Claro / Escuro.
 
 ## Windows
@@ -89,19 +89,25 @@ roteiro de teste em [docs/LINUX_TESTING.md](LINUX_TESTING.md).
 
 ## Atualização automática
 
-Toda vez que a cópia instalada abre (menu ou link do Roblox), ela lê o `latest.json` do feed de
-atualização (no máximo 4 s). Se houver versão nova, baixa o arquivo do seu sistema, confere o
+Toda vez que a cópia instalada abre (menu ou link do Roblox), ela pergunta ao GitHub qual é o último
+release (no máximo 4 s). Se houver versão nova, baixa o arquivo do seu sistema, confere o tamanho e o
 SHA-256, reinicia com `-upgrade`, se substitui e continua o que você tinha pedido (abrir o jogo, o
 menu…). Mesmo fluxo do Bloxstrap. Dá para desligar em Settings.
 
-O feed não depende de nenhum site:
+- O repositório fica em `<UpdateRepository>` no [Directory.Build.props](../Directory.Build.props). Quem
+  faz um fork põe o seu ali.
+- A versão vem do endereço para onde `github.com/<repositório>/releases/latest` leva. Rascunhos e
+  pré-versões não aparecem ali. A API do GitHub, que aceita 60 perguntas por hora de cada endereço de
+  internet, só é usada quando há versão nova, para saber o tamanho e o SHA-256 do arquivo.
+- A tag precisa ser `vX.Y.Z` e o release precisa ter `BloxCode.exe` e `BloxCode-x86_64.AppImage`.
+- **A segurança depende da conta do GitHub:** quem publica um release aqui chega a todas as cópias
+  instaladas. Mantenha a verificação em duas etapas ligada na conta.
+- Abrir um arquivo mais novo que a cópia instalada oferece atualizá-la ali mesmo.
+- Para testar sem publicar, `BLOXCODE_UPDATE_SERVER=http://127.0.0.1:<porta>` troca o GitHub por um
+  servidor neste mesmo PC (outros endereços são ignorados).
 
-- Os endereços ficam em `<UpdateFeeds>` no [Directory.Build.props](../Directory.Build.props), separados
-  por `;`, e são tentados na ordem. Qualquer hospedagem de arquivos estáticos serve.
-- O `latest.json` só vale se a assinatura em `latest.json.sig` (ECDSA P-256) bater com a chave
-  pública em `<UpdatePublicKey>`. O arquivo baixado só roda se o SHA-256 bater com o do manifesto.
-  Quem invadir uma hospedagem não consegue publicar um programa falso.
-- Se um endereço de download falhar, o próximo da lista é tentado.
+Até a 1.15.0 a atualização vinha de um arquivo assinado, `updates/latest.json`. Essas cópias não enxergam
+os releases novos e precisam ser atualizadas à mão uma vez.
 
 | | Windows | Linux |
 | --- | --- | --- |
@@ -145,22 +151,7 @@ Para publicar uma versão:
    dois sistemas) e escreva a seção no [CHANGELOG.md](../CHANGELOG.md).
 2. Faça commit e envie a tag `vX.Y.Z` para o GitHub. O [GitHub Actions](../.github/workflows/build.yml)
    compila o `.exe` e o `.AppImage`, testa o AppImage no Ubuntu, Debian e Arch e publica o release.
-3. Baixe os dois arquivos do release e monte o feed assinado (a chave nunca sai do seu PC):
-
-   ```bash
-   node tools/release.js fetch-github --github singularityscripts-collab/blox-code
-   node tools/release.js feed --github singularityscripts-collab/blox-code --exe dist/release/vX.Y.Z/BloxCode.exe --appimage dist/release/vX.Y.Z/BloxCode-x86_64.AppImage
-   ```
-
-4. Faça commit da pasta `updates/` e envie para o GitHub. É esse push que avisa as cópias instaladas.
-   Confira com `node tools/release.js verify https://raw.githubusercontent.com/singularityscripts-collab/blox-code/main/updates/`.
-
-Sem `--github`, a ferramenta monta uma pasta `dist/feed` para qualquer outra hospedagem estática (com
-os arquivos ao lado do `latest.json`), que pode entrar como endereço extra em `<UpdateFeeds>`.
-
-A chave de assinatura foi criada uma vez com `node tools/release.js keygen` e fica fora do repositório,
-em `~/.bloxcode-release/update-signing-key.pem`. **Guarde uma cópia dela:** sem essa chave, as cópias
-instaladas não aceitam mais nenhuma atualização.
+   Assim que o release aparece, as cópias instaladas se atualizam na próxima vez que abrirem.
 
 ```
 windows/         Blox Code para Windows (WPF, BloxCode.csproj)
@@ -178,8 +169,6 @@ docs/            engenharia reversa do Bloxstrap, plano e roteiro de teste do Li
 tools/
   extract-bundle.js  extrai um .NET single-file bundle (usado no Bloxstrap.exe)
   make-icon.js       gera o ícone do Bit (.ico do Windows e PNGs do Linux)
-  release.js         chave de assinatura, feed de atualização assinado e conferência
-updates/         latest.json + latest.json.sig: o feed que as cópias instaladas leem
 ```
 
 Fora do escopo por enquanto: abrir os links "Edit in Studio" do site pelo Blox Code.

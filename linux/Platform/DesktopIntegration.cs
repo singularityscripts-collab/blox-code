@@ -36,6 +36,8 @@ public static class DesktopIntegration
             if (!CanInstall)
                 throw new InvalidOperationException("Install from the AppImage: this copy of Blox Code isn't a single file that can be copied.");
             Paths.InstallExecutable(Paths.Process, Paths.Application);
+            Store.State.InstalledVersion = Updater.Current.ToString();
+            Store.SaveState();
             Logger.Info(ident, $"Copied {Paths.Process} to {Paths.Application}");
         }
 

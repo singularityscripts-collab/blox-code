@@ -103,6 +103,8 @@ public sealed class State
     public bool ForceReinstall { get; set; }
     /// <summary>Set by the upgrade step so the next menu can say "updated to vX" once.</summary>
     public string? JustUpdatedTo { get; set; }
+    /// <summary>The version of the installed copy, noted by itself (see Updater.OlderInstalledCopy).</summary>
+    public string? InstalledVersion { get; set; }
     /// <summary>Linux: Sober's own fflags were pulled into FastFlags once, so the first sync can't drop them.</summary>
     public bool SoberFlagsImported { get; set; }
     /// <summary>Windows: the "import from Bloxstrap/Fishstrap" banner was used or dismissed, so Home doesn't offer it again.</summary>

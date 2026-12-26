@@ -71,6 +71,19 @@ public partial class App : Application
         }
 
         Updater.CleanupUpdatesFolder();
+        Updater.NoteInstalledVersion();
+        // A newer file opened by hand, next to an older installed copy: take its place, if they agree.
+        if (launch is { Mode: LaunchMode.Menu, NoUpdate: false } && Updater.OlderInstalledCopy() is { } older
+            && MessageDialog.Ask(null, L.T("Update the installed Blox Code?"),
+                L.F($"This file is v{Updater.Current}, and v{older} is installed on this PC. Updating keeps your settings and mods."), L.T("Update now"), L.T("Not now")))
+        {
+            if (Updater.ApplyUpgrade(launch.ForwardArgs))
+            {
+                Shutdown();
+                return;
+            }
+            MessageDialog.Show(null, L.T("Update didn't finish"), L.T("Close every Blox Code and Roblox window and open this file again."));
+        }
         // A game that ended with nobody to tidy up (a crash, a power cut) may have left the power plan switched.
         Optimizer.Recover();
         // Roblox's own updater re-registers roblox:// for itself; an installed Blox Code takes it back, as Bloxstrap does.
@@ -197,8 +210,8 @@ public partial class App : Application
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     /// <summary>
-    /// Every start of the installed copy asks the release feed for something newer. The check is
-    /// capped at a few seconds so a slow network never holds up a game launch.
+    /// Every start of the installed copy asks GitHub for something newer. The check is capped at a
+    /// few seconds so a slow network never holds up a game launch.
     /// </summary>
     private static async Task<UpdateInfo?> FindUpdateAsync(LaunchSettings launch)
     {
@@ -208,8 +221,7 @@ public partial class App : Application
 
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-            return await Updater.CheckAsync(Http, cts.Token);
+            return await Updater.CheckAsync(Http, TimeSpan.FromSeconds(4), CancellationToken.None);
         }
         catch (Exception ex)
         {

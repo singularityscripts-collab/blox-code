@@ -21,6 +21,9 @@ public static class Installer
     {
         get
         {
+            // In a test folder: the registry entries belong to the real installation, not to this copy.
+            if (Paths.IsXdg)
+                return false;
             using var key = Registry.CurrentUser.OpenSubKey(UninstallKey);
             return key is not null && File.Exists(Paths.Application);
         }
@@ -180,6 +183,8 @@ public static class Installer
     /// </summary>
     public static void RefreshAfterUpgrade()
     {
+        if (Paths.IsXdg)
+            return;
         using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey, writable: true))
             key?.SetValue("DisplayVersion", Updater.Current.ToString());
         RefreshIcons();

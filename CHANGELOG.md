@@ -3,6 +3,18 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.15.1 — Atualização automática pelo GitHub
+
+- **A atualização automática voltou a funcionar.** O Blox Code agora procura a versão nova direto na página do
+  projeto no GitHub, baixa o arquivo de lá, confere se chegou igual ao publicado e se troca sozinho. (Windows e
+  Linux.)
+- **Quem tem a 1.15.0 ou mais antiga precisa baixar esta versão uma vez, à mão:** o jeito antigo de se atualizar
+  parou e não enxerga as versões novas. Daqui para a frente é automático.
+- **Abrir um arquivo mais novo oferece atualizar o Blox Code instalado.** Antes, o arquivo baixado abria sozinho e
+  os links do Roblox continuavam na versão antiga. Suas configurações e mods ficam como estão.
+- **Quando a atualização falha, a mensagem diz o motivo:** sem internet, GitHub fora do ar ou arquivo danificado.
+  Um download que cai no meio é tentado de novo.
+
 ## 1.15.0 — Em português, e otimização que você pode medir
 
 ### Em português (Windows)

@@ -494,47 +494,35 @@ public static class SelfTest
                 });
             }
 
-            Check("signed update manifests", () =>
+            Check("updates from GitHub releases", () =>
             {
-                using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
-                string publicKey = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
-                string Sign(byte[] data) => Convert.ToBase64String(key.SignData(data, System.Security.Cryptography.HashAlgorithmName.SHA256));
                 string hash = new string('a', 64);
-                byte[] manifest = System.Text.Encoding.UTF8.GetBytes($$$"""
-                    {"format":1,"product":"BloxCode","version":"9.8.7","title":"Test","assets":{
-                      "linux-x64":{"name":"BloxCode-x86_64.AppImage","size":5,"sha256":"{{{hash}}}","urls":["9.8.7/BloxCode-x86_64.AppImage","http://evil.example/x","https://mirror.example/p/a%2Fb/c"]}} }
-                    """);
-                var feed = new Uri("https://updates.example/feed/latest.json");
-                byte[] signature = System.Text.Encoding.ASCII.GetBytes(Sign(manifest) + "\n");
+                byte[] Release(string digest, string extra = "\"draft\":false,\"prerelease\":false") => System.Text.Encoding.UTF8.GetBytes(
+                    "{\"tag_name\":\"v9.8.7\"," + extra + ",\"assets\":[{\"name\":\"BloxCode-x86_64.AppImage\",\"state\":\"uploaded\",\"size\":5,\"digest\":\"" + digest + "\"}]}");
+                const string from = "https://github.com/a/b/releases/download/";
 
-                var info = Updater.ReadManifest(manifest, signature, publicKey, feed, "linux-x64");
-                Expect(info is { Version.Major: 9, Size: 5 } && info.Sha256 == hash, "a signed manifest reads");
-                Expect(info!.DownloadUrls.SequenceEqual(new[] { "https://updates.example/feed/9.8.7/BloxCode-x86_64.AppImage", "https://mirror.example/p/a%2Fb/c" }),
-                    "relative addresses resolve next to the manifest; plain http is dropped");
-                Expect(Updater.ReadManifest(manifest, signature, publicKey, feed, "windows-x64") is null, "a missing platform is no update");
-
-                byte[] tampered = (byte[])manifest.Clone();
-                tampered[Array.IndexOf(tampered, (byte)'9')] = (byte)'8';
-                Expect(Throws(() => Updater.ReadManifest(tampered, signature, publicKey, feed, "linux-x64")), "a changed manifest is rejected");
-                using var other = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
-                Expect(Throws(() => Updater.ReadManifest(manifest, signature, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), feed, "linux-x64")), "another key is rejected");
-                Expect(Throws(() => Updater.ReadManifest(manifest, "garbage"u8.ToArray(), publicKey, feed, "linux-x64")), "a broken signature is rejected");
-                Expect(Updater.FeedFolder("https://a.example/f") == "https://a.example/f/" && Updater.FeedFolder("https://a.example/f/latest.json") == "https://a.example/f/", "feed addresses");
-                Expect(Updater.PublicKey is not null, "this build trusts a release key");
+                var info = Updater.ReadRelease(Release("sha256:" + hash), "v9.8.7", "BloxCode-x86_64.AppImage", from);
+                Expect(info is { Version.Major: 9, Size: 5 } && info.Sha256 == hash && info.DownloadUrl == from + "v9.8.7/BloxCode-x86_64.AppImage", $"a release reads ({info})");
+                Expect(Updater.ReadRelease(Release("sha256:" + hash), "v9.8.7", "BloxCode.exe", from) is null, "a missing platform is no update");
+                Expect(Updater.ReadRelease(Release("sha256:" + hash, "\"draft\":false,\"prerelease\":true"), "v9.8.7", "BloxCode-x86_64.AppImage", from) is null, "a pre-release is no update");
+                Expect(Throws(() => Updater.ReadRelease(Release(""), "v9.8.7", "BloxCode-x86_64.AppImage", from)), "a file without a checksum is rejected");
+                Expect(Throws(() => Updater.ReadRelease(Release("sha256:" + hash), "v9.9.9", "BloxCode-x86_64.AppImage", from)), "another release's answer is rejected");
+                Expect(Updater.TryParseTag("v1.2.3", out var v) && v == new Version(1, 2, 3) && !Updater.TryParseTag("v1.2.3-beta", out _), "tags");
+                Expect(Updater.IsConfigured, $"this build follows a repository ({Updater.Repository})");
 
                 var notes = ReleaseNotes.Parse("# Log\n\n## 2.0.0 — Big one\n\n### Fixes\n\n- **Bold** fix with `code`\n  wrapped [link](https://x)\n\n## 1.0.0\n- old\n", new Version(2, 0, 0));
                 Expect(notes is { Title: "Big one" } && notes.Value.Body == "FIXES\n\n• Bold fix with code wrapped link", $"changelog section to text ({notes?.Body})");
                 Expect(ReleaseNotes.For(Updater.Current) is not null, $"the built-in changelog has notes for {Updater.Current}");
             });
 
-            // Optional end-to-end check against a real feed: BLOXCODE_UPDATE_FEED=<folder address>.
-            if (Environment.GetEnvironmentVariable("BLOXCODE_UPDATE_FEED") is { Length: > 0 } liveFeed)
+            // Optional live check against GitHub: BLOXCODE_LIVE_UPDATE=1, in a build older than the latest release.
+            if (Environment.GetEnvironmentVariable("BLOXCODE_LIVE_UPDATE") == "1")
             {
-                Check($"update feed {liveFeed}", () =>
+                Check($"update from {Updater.Repository} (live)", () =>
                 {
                     using var http = new HttpClient();
-                    var update = Updater.CheckAsync(http, CancellationToken.None).GetAwaiter().GetResult();
-                    Expect(update is not null, $"the feed offers something newer than {Updater.Current}");
+                    var update = Updater.CheckAsync(http, TimeSpan.FromSeconds(4), CancellationToken.None).GetAwaiter().GetResult();
+                    Expect(update is not null, $"GitHub offers something newer than {Updater.Current}");
                     string file = Updater.DownloadAsync(http, update!, new Progress<(long, long)>(), CancellationToken.None).GetAwaiter().GetResult();
                     Expect(new FileInfo(file).Length == update!.Size, $"downloaded and verified {update.Version} ({file})");
                 });

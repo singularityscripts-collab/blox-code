@@ -1,8 +1,8 @@
 <Project>
   <!-- Shared by BloxCode (Windows), BloxCode.Linux and BloxCode.Core so every build reports the
-       same version and update feed. -->
+       same version and follows the same releases. -->
   <PropertyGroup>
-    <Version>1.15.0</Version>
+    <Version>1.15.1</Version>
     <Product>Blox Code</Product>
     <Company>Blox Code</Company>
     <!-- Shown in the exe's Properties → Details, and checked when the exe is code-signed. -->
@@ -12,13 +12,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <!-- Self-update feeds, tried in order and separated by ';'. Each is the address of a folder made
-         by `node tools/release.js feed` (latest.json, latest.json.sig and the versioned files), on
-         any static host. Empty disables self-updates. -->
-    <UpdateFeeds>https://raw.githubusercontent.com/singularityscripts-collab/blox-code/main/updates/</UpdateFeeds>
-    <!-- The ECDSA P-256 key (base64 SubjectPublicKeyInfo) latest.json must be signed with; written by
-         `node tools/release.js keygen`. The private half never enters the repository. -->
-    <UpdatePublicKey>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnuHqDoEHf21g5XklHpp8aViS8KJIzonh77X4KQ4JOPKoewOY52+MX3Q3T/NaoAnlqVDkPMPaHRjzEc0jSAwZag==</UpdatePublicKey>
+    <!-- The GitHub repository whose latest release the installed copies update to, as "owner/name".
+         Empty disables self-updates. -->
+    <UpdateRepository>singularityscripts-collab/blox-code</UpdateRepository>
     <!-- The Discord application whose name shows as "Playing …" in Rich Presence (discord.com/developers).
          Empty turns Rich Presence off. -->
     <DiscordAppId>1569498372472311818</DiscordAppId>
@@ -27,8 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyMetadata Include="UpdateFeeds" Value="$(UpdateFeeds)" />
-    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
     <AssemblyMetadata Include="HomepageUrl" Value="$(HomepageUrl)" />
     <AssemblyMetadata Include="DiscordAppId" Value="$(DiscordAppId)" />
   </ItemGroup>

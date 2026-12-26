@@ -1,46 +1,42 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 
 namespace BloxCode.Core;
 
-/// <summary>A newer release: where to download this platform's file (tried in order) and what it must hash to.</summary>
-public sealed record UpdateInfo(Version Version, string Tag, IReadOnlyList<string> DownloadUrls, long Size, string Sha256, string? Title);
+/// <summary>A newer release: where this platform's file is and what it must hash to.</summary>
+public sealed record UpdateInfo(Version Version, string Tag, string DownloadUrl, long Size, string Sha256);
 
 /// <summary>
 /// Keeps Blox Code itself current, following the flow recovered from Bloxstrap: find the latest
 /// release, download its exe into Temp\Updates, start it with -upgrade, and let that new process
 /// copy itself over the installed exe once the old one has exited.
 ///
-/// Releases are described by a signed manifest (latest.json + latest.json.sig, written by
-/// tools/release.js) that can sit on any static host, so no single website decides whether
-/// Blox Code can update. Every feed is tried in order; a manifest only counts if it was signed with
-/// the key built into the app, and the file it points to only runs if its SHA-256 matches.
+/// Releases come from the project's GitHub page. Asking which one is the latest costs a redirect,
+/// which GitHub doesn't ration; its API, which allows 60 questions an hour per address (shared by a
+/// whole school or mobile network), is only asked when there is something to download. The file only
+/// runs if its size and SHA-256 are the ones GitHub recorded when the release was published.
 /// </summary>
-public static class Updater
+public static partial class Updater
 {
     private const string MutexName = "BloxCode-AutoUpdater";
-    public const string ManifestName = "latest.json";
-    public const string SignatureName = "latest.json.sig";
-    public const string Product = "BloxCode";
 
     private static string? Metadata(string key) => typeof(Updater).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == key)?.Value is { Length: > 0 } value ? value.Trim() : null;
 
-    /// <summary>Feed folders baked in at build time (UpdateFeeds in Directory.Build.props).</summary>
-    private static IReadOnlyList<string> BuiltInFeeds { get; } = SplitFeeds(Metadata("UpdateFeeds"));
+    /// <summary>The GitHub repository whose releases are followed, "owner/name" (UpdateRepository in Directory.Build.props).</summary>
+    public static string? Repository { get; } = Metadata("UpdateRepository") is { } name && RepositoryName().IsMatch(name) ? name : null;
 
-    /// <summary>The feeds to try; BLOXCODE_UPDATE_FEED (same ';' list) replaces them for testing against a local server.</summary>
-    public static IReadOnlyList<string> Feeds =>
-        Environment.GetEnvironmentVariable("BLOXCODE_UPDATE_FEED") is { Length: > 0 } feeds ? SplitFeeds(feeds) : BuiltInFeeds;
-
-    private static string[] SplitFeeds(string? list) =>
-        (list ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    /// <summary>The release-signing public key (base64 SubjectPublicKeyInfo, ECDSA P-256).</summary>
-    public static string? PublicKey { get; } = Metadata("UpdatePublicKey");
+    /// <summary>
+    /// BLOXCODE_UPDATE_SERVER stands in for GitHub in tests. Only a server on this same PC is
+    /// accepted, so the variable can't be used to feed Blox Code a program from somewhere else.
+    /// </summary>
+    private static string? TestServer =>
+        Uri.TryCreate(Environment.GetEnvironmentVariable("BLOXCODE_UPDATE_SERVER"), UriKind.Absolute, out var server) && server.IsLoopback
+            ? server.GetLeftPart(UriPartial.Authority) : null;
 
     /// <summary>Where the "Source code" buttons go, or null to hide them.</summary>
     public static string? Homepage { get; } = Metadata("HomepageUrl");
@@ -49,15 +45,9 @@ public static class Updater
     public static string? DiscordAppId { get; } =
         Environment.GetEnvironmentVariable("BLOXCODE_DISCORD_APP") is { Length: > 0 } test ? test.Trim() : Metadata("DiscordAppId");
 
-    public static bool IsConfigured => Feeds.Count > 0 && PublicKey is not null;
-
-    /// <summary>The host of the first feed, for "updates come from …" lines.</summary>
-    public static string? FeedHost => Feeds.Count > 0 && Uri.TryCreate(FeedFolder(Feeds[0]), UriKind.Absolute, out var uri) ? uri.Host : null;
+    public static bool IsConfigured => Repository is not null;
 
     public static Version Current { get; } = Trim(typeof(Updater).Assembly.GetName().Version ?? new Version(1, 0, 0));
-
-    /// <summary>The manifest key for the file this platform runs.</summary>
-    public static string PlatformKey => OperatingSystem.IsWindows() ? "windows-x64" : "linux-x64";
 
     // Linux keeps downloads out of /tmp, which some systems mount noexec (the update has to run from there).
     public static string UpdatesFolder => Path.Combine(Paths.Cache, Paths.IsXdg ? "updates" : "Updates");
@@ -71,134 +61,122 @@ public static class Updater
     public static Action? AfterUpgrade { get; set; }
 
     /// <summary>
-    /// Returns the newer release, or null when already current. Feeds are tried in order and the
-    /// first one with a correctly signed manifest decides; if none works, the last error is thrown.
+    /// Returns the newer release, or null when already current (or when it has no file for this
+    /// system). <paramref name="patience"/> is how long the first question may take, as every start
+    /// waits for it; once there is a newer version, its details get longer.
     /// </summary>
-    public static async Task<UpdateInfo?> CheckAsync(HttpClient http, CancellationToken ct)
+    public static async Task<UpdateInfo?> CheckAsync(HttpClient http, TimeSpan patience, CancellationToken ct)
     {
         const string ident = "Updater::Check";
-        if (!IsConfigured)
+        if (Repository is not { } repository)
             return null;
 
-        Exception? last = null;
-        foreach (string feed in Feeds)
+        string? tag = await WithinAsync(patience, token => LatestTagAsync(http, repository, token), ct);
+        if (tag is null || !TryParseTag(tag, out var latest))
         {
-            try
-            {
-                string folder = FeedFolder(feed);
-                byte[] manifest = await GetBytesAsync(http, folder + ManifestName, 1 << 20, ct);
-                byte[] signature = await GetBytesAsync(http, folder + SignatureName, 4096, ct);
-                var info = ReadManifest(manifest, signature, PublicKey!, new Uri(folder + ManifestName), PlatformKey);
-
-                if (info is null)
-                {
-                    Logger.Warn(ident, $"{folder} has no {PlatformKey} build in its release");
-                    return null;
-                }
-                if (info.Version <= Current)
-                {
-                    Logger.Info(ident, $"Up to date ({Current}, latest {info.Version} from {folder})");
-                    return null;
-                }
-                Logger.Info(ident, $"Update available: {Current} -> {info.Version} (from {folder})");
-                return info;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                Logger.Warn(ident, $"Feed {feed} failed: {ex.Message}");
-                last = ex;
-            }
+            Logger.Warn(ident, $"{repository} has no release to compare with ({tag ?? "none"})");
+            return null;
         }
-        throw last ?? new InvalidOperationException("No update feed answered.");
+        if (latest <= Current)
+        {
+            Logger.Info(ident, $"Up to date ({Current}, latest {latest})");
+            return null;
+        }
+
+        byte[] release = await WithinAsync(TimeSpan.FromSeconds(15), token => GetReleaseAsync(http, repository, tag, token), ct);
+        var info = ReadRelease(release, tag, AssetName, $"{TestServer ?? "https://github.com"}/{repository}/releases/download/");
+        if (info is null)
+            Logger.Warn(ident, $"{tag} has no {AssetName}");
+        else
+            Logger.Info(ident, $"Update available: {Current} -> {info.Version}");
+        return info;
     }
 
-    /// <summary>Feed URLs are folders; accept them with or without the trailing slash or the file name.</summary>
-    public static string FeedFolder(string feed)
+    private static async Task<T> WithinAsync<T>(TimeSpan limit, Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
-        feed = feed.Trim();
-        if (feed.EndsWith("/" + ManifestName, StringComparison.OrdinalIgnoreCase))
-            feed = feed[..^ManifestName.Length];
-        return feed.EndsWith('/') ? feed : feed + "/";
+        using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timer.CancelAfter(limit);
+        try { return await work(timer.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("GitHub took too long to answer."); }
     }
 
-    private static async Task<byte[]> GetBytesAsync(HttpClient http, string url, int limit, CancellationToken ct)
+    /// <summary>The tag /releases/latest leads to. Drafts and pre-releases never show up there.</summary>
+    private static async Task<string?> LatestTagAsync(HttpClient http, string repository, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        // Static hosts and CDNs may hold on to the previous manifest; ask for a fresh copy.
-        request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+        using var request = new HttpRequestMessage(HttpMethod.Head, $"{TestServer ?? "https://github.com"}/{repository}/releases/latest");
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > limit)
-            throw new InvalidDataException($"{url} is too large to be an update manifest.");
-        byte[] data = await response.Content.ReadAsByteArrayAsync(ct);
-        if (data.Length > limit)
-            throw new InvalidDataException($"{url} is too large to be an update manifest.");
-        return data;
+        const string marker = "/releases/tag/";
+        string path = response.RequestMessage?.RequestUri?.AbsolutePath ?? "";
+        int at = path.IndexOf(marker, StringComparison.Ordinal);
+        return at < 0 ? null : Uri.UnescapeDataString(path[(at + marker.Length)..]);
+    }
+
+    private static async Task<byte[]> GetReleaseAsync(HttpClient http, string repository, string tag, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            $"{TestServer ?? "https://api.github.com"}/repos/{repository}/releases/tags/{Uri.EscapeDataString(tag)}");
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        if (http.DefaultRequestHeaders.UserAgent.Count == 0)
+            request.Headers.UserAgent.ParseAdd($"BloxCode/{Current}");   // The API refuses requests without one.
+        using var response = await http.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
     /// <summary>
-    /// Verifies a manifest against its signature and reads this platform's file from it; null when
-    /// the release has no file for the platform. Throws when the signature or contents are wrong.
+    /// Reads one release as GitHub's API describes it; null when it isn't a finished release or has
+    /// no such file. Throws when the file is there without a usable size or checksum.
     /// </summary>
-    public static UpdateInfo? ReadManifest(byte[] manifest, byte[] signatureFile, string publicKey, Uri manifestUrl, string platform)
+    public static UpdateInfo? ReadRelease(byte[] json, string tag, string assetName, string downloads)
     {
-        if (!VerifySignature(manifest, signatureFile, publicKey))
-            throw new InvalidDataException("The update manifest isn't signed with Blox Code's release key.");
-
-        using var doc = JsonDocument.Parse(manifest);
+        using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
-        if (root.GetProperty("format").GetInt32() != 1)
-            throw new InvalidDataException("The update manifest uses a newer format; download the latest Blox Code by hand.");
-        if (root.GetProperty("product").GetString() != Product)
-            throw new InvalidDataException("The update manifest is for a different program.");
-
-        string versionText = root.GetProperty("version").GetString() ?? "";
-        if (!Version.TryParse(versionText, out var version))
-            throw new InvalidDataException($"The update manifest has an unreadable version '{versionText}'.");
-        version = Trim(version);
-
-        if (!root.GetProperty("assets").TryGetProperty(platform, out var asset))
+        if (root.GetProperty("tag_name").GetString() != tag || !TryParseTag(tag, out var version))
+            throw new InvalidDataException($"GitHub answered about another release than {tag}.");
+        if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
             return null;
 
-        string sha256 = (asset.GetProperty("sha256").GetString() ?? "").ToLowerInvariant();
-        if (sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("The update manifest has a malformed checksum.");
-
-        var urls = new List<string>();
-        foreach (var url in asset.GetProperty("urls").EnumerateArray())
+        foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
-            // Relative paths point next to the manifest, so one folder works on any host.
-            if (url.GetString() is { Length: > 0 } text && Uri.TryCreate(manifestUrl, text, out var absolute)
-                && (absolute.Scheme == Uri.UriSchemeHttps || absolute.IsLoopback))
-                urls.Add(absolute.AbsoluteUri);
+            if (asset.GetProperty("name").GetString() != assetName || asset.GetProperty("state").GetString() != "uploaded")
+                continue;
+            string digest = asset.TryGetProperty("digest", out var value) ? value.GetString() ?? "" : "";
+            string sha256 = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : "";
+            long size = asset.GetProperty("size").GetInt64();
+            if (size <= 0 || sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException($"GitHub gave no checksum for {assetName} in {tag}.");
+            return new UpdateInfo(version, tag, $"{downloads}{Uri.EscapeDataString(tag)}/{assetName}", size, sha256);
         }
-        if (urls.Count == 0)
-            throw new InvalidDataException("The update manifest lists no download address.");
-
-        return new UpdateInfo(version, "v" + version, urls,
-            asset.TryGetProperty("size", out var size) ? size.GetInt64() : 0,
-            sha256,
-            root.TryGetProperty("title", out var title) ? title.GetString() : null);
+        return null;
     }
 
-    /// <summary>
-    /// Checks latest.json.sig: base64 of an ECDSA P-256 / SHA-256 signature (r‖s) over the exact
-    /// bytes of latest.json.
-    /// </summary>
-    public static bool VerifySignature(byte[] data, byte[] signatureFile, string publicKey)
+    /// <summary>"v1.15.0" or "1.15.0"; anything else isn't a version of Blox Code.</summary>
+    public static bool TryParseTag(string tag, out Version version)
     {
-        try
-        {
-            byte[] signature = Convert.FromBase64String(System.Text.Encoding.ASCII.GetString(signatureFile).Trim());
-            using var key = ECDsa.Create();
-            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
-            return key.VerifyData(data, signature, HashAlgorithmName.SHA256);
-        }
-        catch (Exception ex) when (ex is FormatException or CryptographicException)
-        {
+        version = new Version(0, 0, 0);
+        if (!VersionTag().IsMatch(tag) || !Version.TryParse(tag.TrimStart('v'), out var parsed))
             return false;
-        }
+        version = Trim(parsed);
+        return true;
     }
+
+    /// <summary>What went wrong with a check or a download, in words for the person at the screen.</summary>
+    public static string Explain(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests }
+            => L.T("GitHub asked for a pause. Try again in a while."),
+        HttpRequestException { StatusCode: { } status } => L.F($"GitHub answered with an error ({(int)status})."),
+        HttpRequestException or TimeoutException or OperationCanceledException => L.T("GitHub didn't answer. Check your internet connection."),
+        InvalidDataException or JsonException => L.T("What arrived doesn't match the release on GitHub, so it was thrown away."),
+        _ => ex.Message,
+    };
+
+    [GeneratedRegex(@"^v?\d{1,5}(\.\d{1,5}){1,2}$")]
+    private static partial Regex VersionTag();
+
+    [GeneratedRegex(@"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")]
+    private static partial Regex RepositoryName();
 
     public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo info, IProgress<(long Done, long Total)> progress, CancellationToken ct)
     {
@@ -207,24 +185,24 @@ public static class Updater
         // tripping over the other's half-written (or already running) file. Leftovers go on a later start.
         string path = Path.Combine(UpdatesFolder, $"BloxCode-{info.Version}-{Guid.NewGuid().ToString("N")[..8]}{AssetExtension}");
 
-        Exception? last = null;
-        foreach (string url in info.DownloadUrls)
+        for (int attempt = 1; ; attempt++)
         {
             try
             {
-                await DownloadFileAsync(http, url, path, info, progress, ct);
+                await DownloadFileAsync(http, info.DownloadUrl, path, info, progress, ct);
                 Paths.MakeExecutable(path);
-                Logger.Info("Updater::Download", $"Downloaded {info.Tag} from {url} to {path}");
+                Logger.Info("Updater::Download", $"Downloaded {info.Tag} from {info.DownloadUrl} to {path}");
                 return path;
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            catch (Exception ex)
             {
-                Logger.Warn("Updater::Download", $"{url} failed: {ex.Message}");
-                last = ex;
                 try { File.Delete(path); } catch { }
+                if (ct.IsCancellationRequested || attempt == 3)
+                    throw;
+                Logger.Warn("Updater::Download", $"Attempt {attempt} failed: {ex.Message}");
+                await Task.Delay(TimeSpan.FromSeconds(attempt), ct);
             }
         }
-        throw last!;
     }
 
     private static async Task DownloadFileAsync(HttpClient http, string url, string path, UpdateInfo info, IProgress<(long Done, long Total)> progress, CancellationToken ct)
@@ -238,7 +216,7 @@ public static class Updater
         using (var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token))
         {
             response.EnsureSuccessStatusCode();
-            long total = info.Size > 0 ? info.Size : response.Content.Headers.ContentLength ?? 0;
+
             await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
             await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
 
@@ -249,20 +227,20 @@ public static class Updater
             {
                 stall.CancelAfter(TimeSpan.FromSeconds(30));
                 read += n;
-                if (info.Size > 0 && read > info.Size)
+                if (read > info.Size)
                     throw new InvalidDataException("The update download is larger than the release says.");
                 hash.AppendData(buffer, 0, n);
                 await file.WriteAsync(buffer.AsMemory(0, n), ct);
                 if (read - reported >= 1 << 18)
                 {
-                    progress.Report((read, total));
+                    progress.Report((read, info.Size));
                     reported = read;
                 }
             }
-            progress.Report((read, total));
+            progress.Report((read, info.Size));
         }
 
-        if (info.Size > 0 && read != info.Size)
+        if (read != info.Size)
             throw new InvalidDataException("The update download was cut short.");
 
         string actual = Convert.ToHexStringLower(hash.GetHashAndReset());
@@ -332,6 +310,7 @@ public static class Updater
             catch (Exception ex) { Logger.Error(ident, ex); }
 
             Store.State.JustUpdatedTo = Current.ToString();
+            Store.State.InstalledVersion = Current.ToString();
             Store.SaveState();
             Logger.Info(ident, $"Upgraded installed copy to {Current}");
         }
@@ -348,6 +327,32 @@ public static class Updater
 
         RunInstalled(forwardArgs);
         return true;
+    }
+
+    /// <summary>
+    /// The version of the installed copy when this one, opened from somewhere else (a file just
+    /// downloaded), is newer; null otherwise. Without offering to replace it, opening the new file
+    /// would change nothing: links and shortcuts would go on starting the old one.
+    /// </summary>
+    public static Version? OlderInstalledCopy()
+    {
+        // Only a file that is the whole program can take its place: a build folder's can't.
+        bool wholeProgram = OperatingSystem.IsWindows() ? typeof(Updater).Assembly.Location.Length == 0 : Paths.IsAppImage;
+        if (!wholeProgram || Paths.IsRunningInstalled || !File.Exists(Paths.Application))
+            return null;
+        // An AppImage doesn't carry its version where it can be read: the installed one notes it down.
+        // One from before that (up to 1.15.0) left no note, and is older for sure.
+        string? text = OperatingSystem.IsWindows() ? FileVersionInfo.GetVersionInfo(Paths.Application).FileVersion : Store.State.InstalledVersion ?? "1.0.0";
+        return Version.TryParse(text, out var installed) && Trim(installed) < Current ? Trim(installed) : null;
+    }
+
+    /// <summary>Notes which version is installed, for <see cref="OlderInstalledCopy"/>; called when the installed copy starts.</summary>
+    public static void NoteInstalledVersion()
+    {
+        if (!Paths.IsRunningInstalled || Store.State.InstalledVersion == Current.ToString())
+            return;
+        Store.State.InstalledVersion = Current.ToString();
+        Store.SaveState();
     }
 
     /// <summary>Starts the installed copy with the original arguments, skipping its update check.</summary>

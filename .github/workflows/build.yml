@@ -167,7 +167,7 @@ jobs:
             echo "| **Windows** 10/11 | [BloxCode.exe]($base/BloxCode.exe) |"
             echo "| **Linux** (Arch, CachyOS, Ubuntu, Mint, Debian…) | [BloxCode-x86_64.AppImage]($base/BloxCode-x86_64.AppImage) |"
             echo
-            echo "Quem já tem o Blox Code instalado recebe esta versão sozinho, com o arquivo do próprio sistema."
+            echo "Quem tem a versão 1.15.1 ou mais nova instalada recebe esta sozinho. Se a sua é mais antiga, baixe o arquivo acima e abra: ele oferece atualizar o Blox Code instalado."
             echo
             # Signed releases must credit SignPath (a condition of the free certificate).
             if [ -n "$SIGNPATH_ORGANIZATION_ID" ]; then

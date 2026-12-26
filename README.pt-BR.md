@@ -65,7 +65,7 @@ fonte. **Restaurar** traz os originais de volta.
 | | Windows | Linux |
 | --- | :---: | :---: |
 | Abre os links `roblox://` do navegador | ✓ | ✓ |
-| Se atualiza sozinho por um feed assinado | ✓ | ✓ |
+| Se atualiza sozinho pelos releases deste repositório | ✓ | ✓ |
 | Jogos recentes e tempo jogado | ✓ | jogos recentes |
 | Mostra onde fica o servidor quando você entra | ✓ | ✓ |
 | Status no Discord (Rich Presence) | ✓ | pelo Sober |
@@ -127,8 +127,8 @@ Se gostou do Blox Code, uma estrela ajuda outras pessoas a encontrarem.
 
 O `BloxCode.exe` ainda não tem certificado de assinatura de código, por isso o aviso do SmartScreen na primeira vez.
 
-- **As atualizações são assinadas mesmo assim.** O app só aceita um `latest.json` assinado com a chave do Blox Code
-  (ECDSA P-256) e confere o SHA-256 de cada arquivo antes de instalar.
+- **As atualizações** vêm por HTTPS do último release daqui e só são instaladas se o tamanho e o SHA-256 baterem com
+  os que o GitHub registrou quando o release foi publicado.
 - **De onde vêm os arquivos:** só dos releases
   [deste repositório](https://github.com/singularityscripts-collab/blox-code/releases), compilados pelo
   [GitHub Actions](.github/workflows/build.yml) a partir deste código.

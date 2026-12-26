@@ -60,8 +60,7 @@ public partial class BehaviourPage : UserControl
         UpdateText.Text = "Checking…";
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var update = await Updater.CheckAsync(App.Http, cts.Token);
+            var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
             if (update is null)
             {
                 UpdateText.Text = $"You're on the latest version (v{Updater.Current}).";
@@ -80,7 +79,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("BehaviourPage::CheckNow", ex.Message);
-            UpdateText.Text = $"Couldn't check: {ex.Message}";
+            UpdateText.Text = $"Couldn't check. {Updater.Explain(ex)}";
         }
         CheckNowButton.IsEnabled = true;
     }

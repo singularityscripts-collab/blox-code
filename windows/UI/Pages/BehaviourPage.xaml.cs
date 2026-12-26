@@ -331,10 +331,10 @@ public partial class BehaviourPage : UserControl
         AutoUpdate.IsEnabled = Updater.IsConfigured;
         CheckUpdatesButton.IsEnabled = usable;
         UpdateText.Text = message ?? (!Updater.IsConfigured
-            ? L.F($"v{Updater.Current} · this build has no update source (set UpdateFeeds and UpdatePublicKey in Directory.Build.props).")
+            ? L.F($"v{Updater.Current} · this build has no update source (set UpdateRepository in Directory.Build.props).")
             : !Paths.IsRunningInstalled
                 ? L.F($"v{Updater.Current} · install Blox Code from Home to get updates.")
-                : L.F($"v{Updater.Current} · signed releases come from {Updater.FeedHost}{(Updater.Feeds.Count > 1 ? L.F($" (+{Updater.Feeds.Count - 1} backup{(Updater.Feeds.Count > 2 ? "s" : "")})") : "")}."));
+                : L.F($"v{Updater.Current} · new versions come from the project's page on GitHub."));
     }
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
@@ -343,8 +343,7 @@ public partial class BehaviourPage : UserControl
         RefreshUpdateStatus(L.T("Checking…"));
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var update = await Updater.CheckAsync(App.Http, cts.Token);
+            var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
             if (update is null)
             {
                 RefreshUpdateStatus(L.F($"v{Updater.Current} · you're on the latest version."));
@@ -365,7 +364,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("BehaviourPage::OnCheckUpdates", ex.Message);
-            RefreshUpdateStatus(L.F($"Couldn't check for updates: {ex.Message}"));
+            RefreshUpdateStatus(L.F($"Couldn't check for updates. {Updater.Explain(ex)}"));
         }
         finally
         {

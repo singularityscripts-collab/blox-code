@@ -230,10 +230,101 @@ Check("B12", "o ticket de login do link (gameinfo:) não vai para o log", () =>
 });
 
 // ---------- extras: things that held up ----------
-Check("X1", "manifesto de atualização sem assinatura válida é recusado", () =>
+Check("X1", "atualização pelo GitHub: versão nova chega inteira, e o que não bate é recusado", () =>
 {
-    bool okSig = Updater.VerifySignature("{}"u8.ToArray(), "AAAA"u8.ToArray(), Updater.PublicKey ?? "");
-    Expect(!okSig, "aceitou");
+    byte[] program = new byte[300_000];
+    new Random(7).NextBytes(program);
+    string sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(program));
+    string repo = Updater.Repository ?? throw new Exception("a compilação não segue nenhum repositório");
+    // A stand-in for GitHub: /releases/latest redirects to the tag, the API describes it, /download/ has the file.
+    string tag = "v99.0.0", digest = "sha256:" + sha, extra = "\"draft\":false,\"prerelease\":false";
+    int latestStatus = 302, apiCalls = 0, downloads = 0, brokenDownloads = 0, wait = 0;
+    var listener = new System.Net.HttpListener();
+    int port;
+    using (var probe = new System.Net.Sockets.TcpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)))
+        port = ((System.Net.IPEndPoint)probe.Client.LocalEndPoint!).Port;
+    listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+    listener.Start();
+    _ = Task.Run(async () =>
+    {
+        while (listener.IsListening)
+        {
+            System.Net.HttpListenerContext c;
+            try { c = await listener.GetContextAsync(); } catch { return; }
+            try
+            {
+                string path = c.Request.Url!.AbsolutePath;
+                byte[] body = Array.Empty<byte>();
+                if (path == $"/{repo}/releases/latest")
+                {
+                    await Task.Delay(wait);
+                    c.Response.StatusCode = latestStatus;
+                    if (latestStatus == 302) c.Response.RedirectLocation = tag == "" ? $"/{repo}/releases" : $"/{repo}/releases/tag/{tag}";
+                }
+                else if (path == $"/repos/{repo}/releases/tags/{tag}")
+                {
+                    apiCalls++;
+                    body = System.Text.Encoding.UTF8.GetBytes($$$"""
+                        {"tag_name":"{{{tag}}}",{{{extra}}},"assets":[
+                          {"name":"BloxCode-x86_64.AppImage","state":"uploaded","size":1,"digest":"{{{digest}}}"},
+                          {"name":"BloxCode.exe","state":"uploaded","size":{{{program.Length}}},"digest":"{{{digest}}}","browser_download_url":"http://evil.example/x"}]}
+                        """);
+                }
+                else if (path == $"/{repo}/releases/download/{tag}/BloxCode.exe")
+                {
+                    downloads++;
+                    body = brokenDownloads-- > 0 ? program[..1000] : program;
+                }
+                else if (!path.StartsWith($"/{repo}/releases")) c.Response.StatusCode = 404;
+                c.Response.ContentLength64 = body.Length;
+                if (c.Request.HttpMethod != "HEAD") await c.Response.OutputStream.WriteAsync(body);
+                c.Response.Close();
+            }
+            catch { }
+        }
+    });
+    using var http = new System.Net.Http.HttpClient();
+    UpdateInfo? Look(int ms = 3000) => Updater.CheckAsync(http, TimeSpan.FromMilliseconds(ms), CancellationToken.None).GetAwaiter().GetResult();
+    string Get(UpdateInfo u) => Updater.DownloadAsync(http, u, new Progress<(long, long)>(), CancellationToken.None).GetAwaiter().GetResult();
+    string Error(Action a) { try { a(); return ""; } catch (Exception ex) { return Updater.Explain(ex); } }
+    try
+    {
+        // Only a server on this PC may stand in for GitHub (nothing here reaches the network: the name can't exist).
+        Environment.SetEnvironmentVariable("BLOXCODE_UPDATE_SERVER", $"http://127.0.0.1:{port}");
+        var update = Look() ?? throw new Exception("não viu a versão nova");
+        Expect(update.Version == new Version(99, 0, 0) && update.Sha256 == sha, "leu errado: " + update);
+        Expect(update.DownloadUrl == $"http://127.0.0.1:{port}/{repo}/releases/download/v99.0.0/BloxCode.exe", "endereço: " + update.DownloadUrl);
+        brokenDownloads = 1;   // The first try is cut short; the second goes through.
+        Expect(File.ReadAllBytes(Get(update)).SequenceEqual(program) && downloads == 2, $"o arquivo não chegou inteiro ({downloads} tentativas)");
+
+        int left = Directory.GetFiles(Updater.UpdatesFolder).Length;
+        Expect(Error(() => Get(update with { Sha256 = new string('0', 64) })).Length > 0, "aceitou um arquivo diferente do publicado");
+        Expect(Directory.GetFiles(Updater.UpdatesFolder).Length == left, "o arquivo recusado ficou no disco");
+
+        apiCalls = 0;
+        tag = "v" + Updater.Current; Expect(Look() is null, "ofereceu a mesma versão");
+        tag = "v1.0.0"; Expect(Look() is null, "ofereceu uma versão antiga");
+        tag = "beta"; Expect(Look() is null, "aceitou uma tag que não é versão");
+        tag = ""; Expect(Look() is null, "repositório sem release");
+        Expect(apiCalls == 0, $"perguntou à API {apiCalls} vez(es) sem versão nova");
+
+        tag = "v99.0.0";
+        extra = "\"draft\":false,\"prerelease\":true"; Expect(Look() is null, "ofereceu uma pré-versão");
+        extra = "\"draft\":false,\"prerelease\":false";
+        digest = ""; Expect(Error(() => Look()).Length > 0, "aceitou um release sem SHA-256");
+        digest = "sha256:" + sha;
+        latestStatus = 429; Expect(Error(() => Look()).Length > 0, "não avisou do limite do GitHub");
+        latestStatus = 302; wait = 1500;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Expect(Error(() => Look(300)).Length > 0 && clock.ElapsedMilliseconds < 1200, $"internet lenta segurou a abertura por {clock.ElapsedMilliseconds} ms");
+    }
+    finally
+    {
+        Environment.SetEnvironmentVariable("BLOXCODE_UPDATE_SERVER", null);
+        listener.Close();
+    }
+    foreach (string bad in new[] { "v1", "1.2.3.4", "v1.2.3-beta", "../v1.2.3", "v1.2.3/x", "vv1.2.3", "" })
+        Expect(!Updater.TryParseTag(bad, out _) , $"aceitou a tag \"{bad}\"");
 });
 Check("X2", "argumentos estranhos não quebram o LaunchSettings", () =>
 {
@@ -718,7 +809,7 @@ Check("L4", "dois links abertos juntos baixam a mesma atualização sem um deles
     });
     try
     {
-        var info = new UpdateInfo(new Version(9, 9, 9), "v9.9.9", new[] { $"http://127.0.0.1:{port}/BloxCode.exe" }, payload.Length, sha, null);
+        var info = new UpdateInfo(new Version(9, 9, 9), "v9.9.9", $"http://127.0.0.1:{port}/BloxCode.exe", payload.Length, sha);
         using var http = new System.Net.Http.HttpClient();
         var none = new Progress<(long, long)>();
         var first = Updater.DownloadAsync(http, info, none, CancellationToken.None);

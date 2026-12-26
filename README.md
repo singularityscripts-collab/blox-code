@@ -62,7 +62,7 @@ Old cursors, old character sounds and emoji styles in one click, or your own cur
 | | Windows | Linux |
 | --- | :---: | :---: |
 | Opens `roblox://` links from the browser | ✓ | ✓ |
-| Updates itself from a signed feed | ✓ | ✓ |
+| Updates itself from this repository's releases | ✓ | ✓ |
 | Recent games and time played | ✓ | recent games |
 | Shows where the server is after you join | ✓ | ✓ |
 | Discord Rich Presence | ✓ | through Sober |
@@ -123,8 +123,8 @@ If you like Blox Code, a star helps other people find it.
 
 `BloxCode.exe` doesn't have a code signing certificate yet, which is why SmartScreen shows a warning the first time.
 
-- **Updates are signed anyway.** The app only accepts a `latest.json` signed with Blox Code's own key
-  (ECDSA P-256), and checks the SHA-256 of every file before installing it.
+- **Updates** come over HTTPS from the latest release here, and only install if their size and SHA-256
+  match the ones GitHub recorded when the release was published.
 - **Where the files come from:** only the releases in
   [this repository](https://github.com/singularityscripts-collab/blox-code/releases), built by
   [GitHub Actions](.github/workflows/build.yml) from this code.
@@ -138,8 +138,8 @@ If you like Blox Code, a star helps other people find it.
 Blox Code has no accounts, ads, analytics or telemetry, and sends no personal data anywhere. It only
 connects to these services, to do what you ask it to:
 
-- **The update feed** (the addresses in `<UpdateFeeds>`): to check for and download Blox Code
-  updates. You can turn this off in Settings.
+- **GitHub** (`github.com`, `api.github.com` and GitHub's download servers): to check for and download
+  Blox Code updates. You can turn this off in Settings.
 - **Roblox**, on Windows: `clientsettingscdn.roblox.com` / `clientsettings.roblox.com` to find the
   current Roblox version, and Roblox's download mirrors (`setup.rbxcdn.com`, `setup-aws.rbxcdn.com`,
   `setup-ak.rbxcdn.com`, `s3.amazonaws.com/setup.roblox.com`) to
