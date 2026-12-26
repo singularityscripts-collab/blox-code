@@ -14,22 +14,21 @@
             <!-- Title, game, sorting -->
             <StackPanel DockPanel.Dock="Top">
                 <TextBlock Text="Choose a server" Style="{StaticResource Text.DialogTitle}" />
-                <TextBlock x:Name="GameText" Style="{StaticResource Text.Muted}" Margin="0,2,0,12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                <DockPanel Margin="0,0,0,6">
-                    <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <ui:Flow>
-                        <RadioButton x:Name="SortFull" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Most players" IsChecked="True" Checked="OnSortChanged" />
-                        <RadioButton x:Name="SortEmpty" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Fewest players" Checked="OnSortChanged" />
-                        <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Lowest ping" Checked="OnSortChanged" />
-                    </ui:Flow>
+                <DockPanel Margin="0,2,0,12">
+                    <TextBlock x:Name="CountText" DockPanel.Dock="Right" Style="{StaticResource Text.Muted}" Margin="12,0,0,0" />
+                    <TextBlock x:Name="GameText" Style="{StaticResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
+                <ui:Flow Margin="0,0,0,6">
+                    <RadioButton x:Name="SortFull" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Most players" IsChecked="True" Checked="OnSortChanged" />
+                    <RadioButton x:Name="SortEmpty" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Fewest players" Checked="OnSortChanged" />
+                    <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Lowest ping" Checked="OnSortChanged" />
+                </ui:Flow>
             </StackPanel>
 
             <!-- Footer: more servers, and what the numbers mean -->
             <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Load more" Click="OnMore" Visibility="Collapsed" />
-                <TextBlock Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,12,0"
-                           Text="Ping is the server's own, an average for its players. Where a server is shows once you join." />
+                <TextBlock x:Name="NoteText" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,12,0" />
             </DockPanel>
 
             <Grid>

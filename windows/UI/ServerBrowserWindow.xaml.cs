@@ -15,6 +15,7 @@ public partial class ServerBrowserWindow : Window
     private readonly long _placeId;
     private readonly List<ServerInfo> _servers = new();
     private string? _cursor;
+    private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. Where a server is shows once you join.");
     private CancellationTokenSource _cts = new();
     private bool _loading;
 
@@ -53,6 +54,7 @@ public partial class ServerBrowserWindow : Window
         MoreButton.IsEnabled = false;
         RetryButton.Visibility = Visibility.Collapsed;
         StatusText.Text = _servers.Count == 0 ? L.T("Asking Roblox for servers…") : "";
+        NoteText.Text = L.T(PingNote);
         try
         {
             var page = await ServerBrowser.GetAsync(App.Http, _placeId, ApiSort, _cursor, ct);
@@ -68,11 +70,13 @@ public partial class ServerBrowserWindow : Window
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException)
         {
             Logger.Warn("ServerBrowserWindow::Load", ex.Message);
-            StatusText.Text = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
+            string problem = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
                 ? L.T("Roblox asked us to slow down. Try again in a minute.")
                 : ex is OperationCanceledException ? L.T("Roblox took too long to answer. Try again.")
                 : L.F($"Couldn't get the servers: {ex.Message}");
-            RetryButton.Visibility = Visibility.Visible;
+            // With servers already listed the message goes below them, and "Load more" is the way to try again.
+            (_servers.Count == 0 ? StatusText : NoteText).Text = problem;
+            RetryButton.Visibility = _servers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
         {
