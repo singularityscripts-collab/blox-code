@@ -2,32 +2,47 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <DockPanel>
-                <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                    <ui:Flow>
+    <ScrollViewer Style="{StaticResource Page.Scroll}">
+        <StackPanel Margin="0,0,0,32">
+            <ui:PageBand Title="Stats" Description="Your time in Roblox. It stays on this PC." />
+
+            <!-- Nothing recorded: Bit says how to begin, and there is no row of zeros -->
+            <ui:Section x:Name="EmptySection" Visibility="Collapsed">
+                <DockPanel MaxWidth="560" HorizontalAlignment="Left" Margin="0,12,0,0">
+                    <ui:BitStand DockPanel.Dock="Left" Unit="4" VerticalAlignment="Top" Margin="0,0,28,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="EmptyTitle" Style="{StaticResource Text.Group}" Margin="0,0,0,2" TextWrapping="Wrap" />
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource Text.Muted}" Margin="0,0,0,14" />
+                        <Button x:Name="EmptyButton" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Click="OnEmptyButton" />
+                    </StackPanel>
+                </DockPanel>
+            </ui:Section>
+
+            <ui:Section x:Name="PeriodSection">
+                <StackPanel>
+                    <ui:Flow Margin="0,6,0,0">
                         <RadioButton x:Name="PeriodWeek" Style="{StaticResource Segment}" GroupName="StatsPeriod" Content="Week" IsChecked="True" Checked="OnPeriod" />
                         <RadioButton x:Name="PeriodMonth" Style="{StaticResource Segment}" GroupName="StatsPeriod" Content="Month" Checked="OnPeriod" />
                         <RadioButton x:Name="PeriodAll" Style="{StaticResource Segment}" GroupName="StatsPeriod" Content="All time" Checked="OnPeriod" />
                     </ui:Flow>
-                </Border>
-                <TextBlock Text="Stats" Style="{StaticResource Text.H1}" />
-            </DockPanel>
-            <TextBlock x:Name="Intro" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
+                    <ui:Flow x:Name="Numbers" Gap="44" Margin="0,18,0,0" />
+                    <TextBlock x:Name="NothingText" Style="{StaticResource Text.Body}" Margin="0,16,0,0" Text="Nothing in this period yet." Visibility="Collapsed" />
+                </StackPanel>
+            </ui:Section>
 
-            <!-- The four numbers -->
-            <UniformGrid x:Name="Numbers" Columns="4" Margin="0,28,0,0" />
+            <ui:Section x:Name="DaysSection" Title="Every day">
+                <StackPanel>
+                    <Grid x:Name="DayChart" Height="146" Margin="0,4,0,0" />
+                    <DockPanel Margin="0,8,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="today" Style="{StaticResource Text.H2}" />
+                        <TextBlock x:Name="ChartStart" Style="{StaticResource Text.Muted}" />
+                    </DockPanel>
+                </StackPanel>
+            </ui:Section>
 
-            <TextBlock x:Name="DaysTitle" Text="every day" Style="{StaticResource Text.Group}" />
-            <Grid x:Name="DayChart" Height="120" Margin="0,12,0,0" />
-            <DockPanel Margin="0,6,0,0">
-                <TextBlock x:Name="ChartEnd" DockPanel.Dock="Right" Style="{StaticResource Text.Mono}" FontSize="11" />
-                <TextBlock x:Name="ChartStart" Style="{StaticResource Text.Mono}" FontSize="11" />
-            </DockPanel>
-
-            <TextBlock Text="most played" Style="{StaticResource Text.Group}" />
-            <StackPanel x:Name="TopGames" Margin="0,6,0,0" />
+            <ui:Section x:Name="TopSection" Title="Most played" Description="Click one to play it.">
+                <ui:RowsPanel x:Name="TopGames" />
+            </ui:Section>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

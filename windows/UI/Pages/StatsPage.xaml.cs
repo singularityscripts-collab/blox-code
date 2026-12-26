@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using BloxCode.Core;
 
@@ -11,6 +12,8 @@ namespace BloxCode.UI.Pages;
 /// </summary>
 public partial class StatsPage : UserControl
 {
+    private const double BarHeight = 120;
+
     private readonly MainWindow _window;
     private readonly List<PlayedGame> _history;
 
@@ -33,15 +36,28 @@ public partial class StatsPage : UserControl
 
     private void Render()
     {
-        var report = PlayStatsReport.Build(_history, Days, DateTime.UtcNow);
-        Intro.Text = !Store.Settings.RememberGames
-            ? L.T("Turn on \"Remember the games I play\" in Settings to see your play time here.")
-            : _history.Count == 0
+        bool empty = _history.Count == 0;
+        EmptySection.Visibility = Show(empty);
+        PeriodSection.Visibility = Show(!empty);
+        if (empty)
+        {
+            DaysSection.Visibility = TopSection.Visibility = Visibility.Collapsed;
+            bool on = Store.Settings.RememberGames;
+            EmptyTitle.Text = on ? L.T("Nothing here yet") : L.T("Your games aren't being remembered");
+            EmptyText.Text = on
                 ? L.T("Play a game through Blox Code and your time shows up here. It stays on this PC.")
-                : L.T("Kept only on this PC, from the games you open through Blox Code.");
+                : L.T("Turn on \"Remember the games I play\" in Settings to see your play time here.");
+            EmptyButton.Content = on ? L.T("Go to Home") : L.T("Open Settings");
+            return;
+        }
+
+        var report = PlayStatsReport.Build(_history, Days, DateTime.UtcNow);
+        bool played = report.Sessions > 0;
+        Numbers.Visibility = DaysSection.Visibility = TopSection.Visibility = Show(played);
+        NothingText.Visibility = Show(!played);
 
         Numbers.Children.Clear();
-        Numbers.Children.Add(Number(GameHistory.Duration(report.Total).Replace(L.T("under a minute"), "0m"), L.T("played")));
+        Numbers.Children.Add(Number(report.Total < TimeSpan.FromMinutes(1) ? L.T("0m") : GameHistory.Duration(report.Total), L.T("played")));
         Numbers.Children.Add(Number(report.Sessions.ToString(), report.Sessions == 1 ? L.T("session") : L.T("sessions")));
         Numbers.Children.Add(Number(report.Games.ToString(), report.Games == 1 ? L.T("game") : L.T("games")));
         Numbers.Children.Add(Number(report.StreakDays.ToString(), report.StreakDays == 1 ? L.T("day in a row") : L.T("days in a row")));
@@ -50,106 +66,100 @@ public partial class StatsPage : UserControl
 
         TopGames.Children.Clear();
         var top = report.TopGames.Take(8).ToList();
-        double most = top.Count > 0 ? top[0].Time.TotalSeconds : 1;
         foreach (var game in top)
-            TopGames.Children.Add(GameRow(game, most));
-        if (top.Count == 0)
-            TopGames.Children.Add(Muted(L.T("Nothing in this period yet.")));
+            TopGames.Children.Add(GameRow(game, top[0].Time.TotalSeconds));
     }
+
+    private static Visibility Show(bool yes) => yes ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnEmptyButton(object sender, RoutedEventArgs e) => _window.Navigate(Store.Settings.RememberGames ? "Home" : "Behaviour");
 
     private static UIElement Number(string value, string label)
     {
         var panel = new StackPanel();
-        var big = new TextBlock { Text = value, FontSize = 26, FontWeight = FontWeights.Medium };
-        big.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
-        panel.Children.Add(big);
-        var small = new TextBlock { Text = label, Margin = new Thickness(0, 2, 0, 0) };
-        small.SetResourceReference(StyleProperty, "Text.Mono");
-        panel.Children.Add(small);
+        panel.Children.Add(new TextBlock { Text = value }.Styled("Text.Number"));
+        panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 2, 0, 0) }.Styled("Text.Muted"));
         return panel;
     }
 
-    /// <summary>One bar per day (the last 30 for "All time"), its height the time played that day.</summary>
+    /// <summary>One bar per day (the last 30 for "All time"), its height the time played that day; the tallest says how much that was.</summary>
     private void DrawDays(PlayReport report)
     {
         var days = report.Days.TakeLast(30).ToList();
         DayChart.Children.Clear();
         DayChart.ColumnDefinitions.Clear();
         double most = Math.Max(days.Count == 0 ? 0 : days.Max(d => d.Time.TotalMinutes), 1);
+        int best = days.FindIndex(d => d.Time > TimeSpan.Zero && d.Time.TotalMinutes >= most);
+        double gap = days.Count > 14 ? 2 : 6;
         for (int i = 0; i < days.Count; i++)
         {
             DayChart.ColumnDefinitions.Add(new ColumnDefinition());
             var (day, time) = days[i];
-            var bar = new Border
-            {
-                Height = time > TimeSpan.Zero ? Math.Max(4, 120 * time.TotalMinutes / most) : 2,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(days.Count > 14 ? 2 : 5, 0, days.Count > 14 ? 2 : 5, 0),
-                CornerRadius = new CornerRadius(3),
-                ToolTip = $"{day:ddd d MMM}: {(time > TimeSpan.Zero ? GameHistory.Duration(time) : L.T("no play"))}",
-            };
-            bar.SetResourceReference(Border.BackgroundProperty, time > TimeSpan.Zero ? "Brush.AccentFill" : "Brush.Border");
-            Grid.SetColumn(bar, i);
-            DayChart.Children.Add(bar);
+            bool played = time > TimeSpan.Zero;
+            var bar = new Border { Height = played ? Math.Max(4, Math.Round(BarHeight * time.TotalMinutes / most)) : 2, VerticalAlignment = VerticalAlignment.Bottom };
+            bar.SetResourceReference(Border.BackgroundProperty, played ? "Brush.AccentFill" : "Brush.Border");
+            if (played)
+                bar.SetResourceReference(Border.CornerRadiusProperty, "Progress.Corner");
+            // The whole column answers the pointer: a day of ten minutes is a very low bar.
+            var column = new Border { Child = bar, Background = Brushes.Transparent, Padding = new Thickness(i == 0 ? 0 : gap, 0, i == days.Count - 1 ? 0 : gap, 0),
+                ToolTip = $"{day:ddd d MMM}: {(played ? GameHistory.Duration(time) : L.T("no play"))}" };
+            Grid.SetColumn(column, i);
+            DayChart.Children.Add(column);
+            if (i != best)
+                continue;
+            // Wider than its bar when there are thirty of them, and still inside the chart at both ends.
+            var side = days.Count <= 14 ? HorizontalAlignment.Center : i < 3 ? HorizontalAlignment.Left : i > days.Count - 4 ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+            var label = new TextBlock { Text = GameHistory.Duration(time), TextWrapping = TextWrapping.NoWrap, HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(side == HorizontalAlignment.Left ? 0 : -60, 0, side == HorizontalAlignment.Right ? 0 : -60, bar.Height + 4), IsHitTestVisible = false }.Styled("Text.H2");
+            Grid.SetColumn(label, i);
+            Panel.SetZIndex(label, 1);
+            DayChart.Children.Add(label);
         }
-        DaysTitle.Text = Days is null ? L.T("the last 30 days") : L.T("every day");
+        DaysSection.Title = Days is null ? L.T("The last 30 days") : L.T("Every day");
         ChartStart.Text = days.Count > 0 ? days[0].Day.ToString("d MMM") : "";
-        ChartEnd.Text = L.T("today");
     }
 
+    /// <summary>A game: its picture, name, time and how that compares with the first one. A click plays it.</summary>
     private UIElement GameRow(GameTime game, double most)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
-        var icon = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 14, 0) };
-        icon.SetResourceReference(Border.BackgroundProperty, "Brush.SurfaceAlt");
-        if (game.IconUrl is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            try
-            {
-                var image = new System.Windows.Media.Imaging.BitmapImage();
-                image.BeginInit();
-                image.UriSource = uri;
-                image.DecodePixelWidth = 80;
-                image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                image.EndInit();
-                icon.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
-            }
-            catch (Exception ex) { Logger.Warn("StatsPage::Icon", ex.Message); }
-        }
-        DockPanel.SetDock(icon, Dock.Left);
-        row.Children.Add(icon);
+        string plain = HomeGame.ShortName(game.Name);
+        var known = new HomeGame(new PlayedGame { PlaceId = game.PlaceId, Name = game.Name, IconUrl = game.IconUrl }, Pinned: false);
 
-        var time = new TextBlock { Text = GameHistory.Duration(game.Time), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        time.SetResourceReference(StyleProperty, "Text.Mono");
+        var letter = new TextBlock { Text = known.Letter, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }.Styled("Text.Group");
+        letter.Margin = new Thickness();
+        var back = new StyleBox { Child = letter };
+        back.SetResourceReference(StyleBox.BackgroundProperty, "Brush.SurfaceAlt");
+        var mark = new StyleBox { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        mark.SetResourceReference(StyleBox.BackgroundProperty, "Brush.AccentFill");
+        var arrow = new System.Windows.Shapes.Polygon { Points = new PointCollection { new(0, 0), new(11, 7), new(0, 14) }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+        arrow.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Brush.OnAccent");
+        mark.Child = arrow;
+        var picture = new Grid { Width = 40, Height = 40, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        picture.Children.Add(back);
+        if (known.Picture() is { } image)
+            picture.Children.Add(new StyleBox { Background = image });
+        picture.Children.Add(mark);
+        DockPanel.SetDock(picture, Dock.Left);
+
+        var time = new TextBlock { Text = GameHistory.Duration(game.Time), Margin = new Thickness(12, 0, 0, 0) }.Styled("Text.Muted");
+        time.SetResourceReference(ForegroundProperty, "Brush.TextSecondary");
         DockPanel.SetDock(time, Dock.Right);
-        row.Children.Add(time);
-
+        var line = new DockPanel();
+        line.Children.Add(time);
+        line.Children.Add(new TextBlock { Text = plain, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap }.Styled("Text.H2"));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = GameHistory.PlainName(game.Name), TextTrimming = TextTrimming.CharacterEllipsis };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
-        text.Children.Add(name);
-        var track = new Grid { Height = 3, Margin = new Thickness(0, 7, 0, 0) };
-        var back = new Border { CornerRadius = new CornerRadius(1.5) };
-        back.SetResourceReference(Border.BackgroundProperty, "Brush.Border");
-        track.Children.Add(back);
-        var fill = new Border { CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left };
-        fill.SetResourceReference(Border.BackgroundProperty, "Brush.AccentFill");
-        track.Children.Add(fill);
-        track.SizeChanged += (_, e) => fill.Width = e.NewSize.Width * Math.Clamp(game.Time.TotalSeconds / most, 0, 1);
-        text.Children.Add(track);
-        row.Children.Add(text);
+        text.Children.Add(line);
+        text.Children.Add(new ProgressBar { Maximum = Math.Max(1, most), Value = game.Time.TotalSeconds, Height = 4, Margin = new Thickness(0, 6, 0, 0), Focusable = false }.Styled("Progress"));
 
-        var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0), ToolTip = L.F($"Play {game.Name} · {game.Sessions} sessions") };
-        button.SetResourceReference(StyleProperty, "Button.Base");
-        button.Background = Brushes.Transparent;
+        var button = new Button
+        {
+            Content = new DockPanel { Children = { picture, text } }, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(-8, -6, -8, -6), Padding = new Thickness(8, 6, 8, 6),
+            ToolTip = game.Sessions == 1 ? L.F($"Play {game.Name} (1 session)") : L.F($"Play {game.Name} ({game.Sessions} sessions)"),
+        }.Styled("Button.Ghost");
+        System.Windows.Automation.AutomationProperties.SetName(button, L.F($"Play {plain}"));
+        mark.SetBinding(VisibilityProperty, new Binding(nameof(IsMouseOver)) { Source = button, Converter = new BooleanToVisibilityConverter() });
         button.Click += (_, _) => _window.LaunchRoblox(GameShortcuts.LaunchLink(game.PlaceId));
         return button;
-    }
-
-    private static TextBlock Muted(string text)
-    {
-        var block = new TextBlock { Text = text, Margin = new Thickness(0, 8, 0, 0) };
-        block.SetResourceReference(StyleProperty, "Text.Muted");
-        return block;
     }
 }

@@ -10,7 +10,7 @@ public static class LaunchMenu
     public static string Summary()
     {
         var preset = FastFlagPresets.CurrentGraphicsPreset;
-        var parts = new List<string> { L.T("Graphics: ") + (preset is { } known ? GraphicsPresetText.Name(known) : L.T("custom")) };
+        var parts = new List<string> { L.T("Quality: ") + (preset is { } known ? GraphicsPresetText.Name(known) : L.T("custom")) };
 
         int mods = CountMods();
         if (mods > 0)
@@ -20,7 +20,7 @@ public static class LaunchMenu
         if (flags > 0)
             parts.Add(flags == 1 ? L.T("1 Fast Flag") : L.F($"{flags} Fast Flags"));
 
-        return string.Join(" · ", parts);
+        return string.Join(", ", parts);
     }
 
     private static int CountMods()
