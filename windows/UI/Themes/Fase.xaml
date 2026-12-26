@@ -19,6 +19,8 @@
     <CornerRadius x:Key="Radius.Pill">0</CornerRadius>
     <!-- The side margin of a page's content -->
     <Thickness x:Key="Page.Margin">40,0</Thickness>
+    <!-- Around a page's PagePanel: nothing here, the last layer of ground goes on to the bottom -->
+    <Thickness x:Key="Page.End">0</Thickness>
 
     <Style x:Key="Window.Claude" TargetType="Window" BasedOn="{StaticResource Base.Window}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />
@@ -221,8 +223,11 @@
     </Style>
 
     <!-- ===== Pieces of a page ===== -->
-    <!-- FaseShell shows a page's title and introduction in its strip of sky; here goes only what acts on the page -->
+    <!-- FaseShell shows a page's title and introduction in its strip of sky; here goes only what acts on the page:
+         on the first line of the section under it (in a Canvas, so that it takes no height and isn't cut), or on a
+         line of its own where it isn't sections that follow -->
     <Style TargetType="ui:PageBand">
+        <Setter Property="Panel.ZIndex" Value="1" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ui:PageBand">
@@ -232,6 +237,19 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Scrolls" Value="True">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ui:PageBand">
+                            <Canvas Height="0" MaxWidth="1200">
+                                <ContentPresenter ContentSource="Actions" Canvas.Right="40" Canvas.Top="22" />
+                            </Canvas>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="ui:Section">
         <Setter Property="Background" Value="{DynamicResource Brush.Depth3}" />
