@@ -87,6 +87,14 @@
     <Style x:Key="Text.Number" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
         <Setter Property="FontSize" Value="48" />
     </Style>
+    <!-- "Blox Code" along the top of a small window -->
+    <Style x:Key="Text.Brand" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnFrame}" />
+    </Style>
     <!-- The level has no numbered steps: only here so that every key is in both files -->
     <Style x:Key="Text.Step" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
         <Setter Property="Visibility" Value="Collapsed" />
@@ -266,8 +274,7 @@
                     <DockPanel Background="{DynamicResource Scene.Sky1}">
                         <Rectangle DockPanel.Dock="Bottom" Height="8" Fill="{DynamicResource Scene.Grass1}" />
                         <Button x:Name="PART_Close" DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" />
-                        <TextBlock Text="Blox Code" FontFamily="{StaticResource Font.Display}" FontSize="24" FontWeight="Normal"
-                                   Margin="24,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.OnFrame}" />
+                        <TextBlock Text="Blox Code" Style="{StaticResource Text.Brand}" Margin="24,0,0,0" />
                     </DockPanel>
                 </ControlTemplate>
             </Setter.Value>

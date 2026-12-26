@@ -45,7 +45,7 @@ public sealed class DownloadRate
         if (PerSecond is not { } speed)
             return "";
         string rate = speed >= 1 << 20 ? $"{speed / (1 << 20):0.0} MB/s" : $"{speed / 1024:0} KB/s";
-        return remaining <= 0 ? rate : $"{rate} · {TimeLeft(TimeSpan.FromSeconds(remaining / speed))}";
+        return remaining <= 0 ? rate : $"{rate}, {TimeLeft(TimeSpan.FromSeconds(remaining / speed))}";
     }
 
     private static string TimeLeft(TimeSpan time) =>

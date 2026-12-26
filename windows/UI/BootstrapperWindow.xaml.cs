@@ -12,13 +12,11 @@ public partial class BootstrapperWindow : Window
 {
     private readonly LaunchSettings? _launch;
     private readonly CancellationTokenSource _cts = new();
-    private readonly Stopwatch _elapsed = Stopwatch.StartNew();
     private readonly DispatcherTimer _ticker = new() { Interval = TimeSpan.FromMilliseconds(130) };
+    private readonly OpeningView _view = OpeningView.For(Store.Settings.LaunchTheme);
 
-    private double? _fraction;      // null = indeterminate, Bit paces back and forth
-    private double _paceX;
-    private int _paceDir = 1;
-    private string _sizeText = "";
+    private OpeningState _state = new(L.T("Connecting to Roblox"));
+    private readonly Stopwatch _still = Stopwatch.StartNew();   // Since what is shown last changed.
     private bool _finished;
     private bool _closed;
 
@@ -41,7 +39,7 @@ public partial class BootstrapperWindow : Window
     public static BootstrapperWindow ForUpdate(UpdateInfo update, string[] forwardArgs)
     {
         var window = new BootstrapperWindow();
-        window.VersionText.Text = $"blox code {Updater.Current} → {update.Version}";
+        window.SetVersion($"Blox Code {Updater.Current} → {update.Version}");
         window.Loaded += async (_, _) => await window.RunUpdateAsync(update, forwardArgs);
         return window;
     }
@@ -50,16 +48,15 @@ public partial class BootstrapperWindow : Window
     {
         try
         {
-            var progress = new Progress<(long Done, long Total)>(p =>
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Updating Blox Code to v{update.Version}"),
-                    p.Total > 0 ? (double)p.Done / p.Total : null, $"{p.Done / 1048576.0:0.0} MB / {p.Total / 1048576.0:0.0} MB")));
+            var progress = new Progress<(long Done, long Total)>(p => Downloaded(p.Total > 0 ? (double)p.Done / p.Total : null, Size(p.Done, p.Total)));
+            void Downloaded(double? fraction, string detail) => Present(new OpeningState(L.T("Updating Blox Code"), detail, Fraction: fraction));
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Updating Blox Code to v{update.Version}")));
+            Downloaded(null, "");
             string exe = await Updater.DownloadAsync(App.Http, update, progress, _cts.Token);
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Reinstalling Blox Code"), 1));
+            Present(new OpeningState(L.T("Updating Blox Code"), Mood: MascotMood.Work));
             Updater.LaunchUpgrade(exe, forwardArgs);
-            Succeed(L.F($"Updated to v{update.Version} — restarting"));
+            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again..."));
             await Task.Delay(900);
             Application.Current.Shutdown();
         }
@@ -71,8 +68,8 @@ public partial class BootstrapperWindow : Window
         {
             Logger.Error("BootstrapperWindow::RunUpdate", ex);
             Fail(L.F($"Couldn't update Blox Code. {Updater.Explain(ex)}"), L.T("You can keep going on this version; it'll try again next time."));
-            CancelButton.Content = L.T("Continue");
             _continueArgs = forwardArgs;
+            ShowFailure(L.T("Continue"), (_, _) => OnCancel(this, new RoutedEventArgs()));
         }
     }
 
@@ -83,42 +80,18 @@ public partial class BootstrapperWindow : Window
         InitializeComponent();
         Localizer.Apply(this);
         ThemeManager.ApplyChrome(this);
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
-        ApplyLaunchTheme(Store.Settings.LaunchTheme);
-        VersionText.Text = $"{Store.Settings.Channel} · blox code {App.Version}";
+        ViewHost.Content = _view;
+        Height = _view.Tall;
+        _view.Cancel.Click += OnCancel;
+        SetVersion($"Blox Code {App.Version}", Store.Settings.Channel);
+        Present(_state);
 
         _ticker.Tick += (_, _) => Tick();
         _ticker.Start();
         Closed += (_, _) => { _closed = true; _ticker.Stop(); _cts.Cancel(); };
     }
 
-    private LaunchTheme _theme;
-
-    /// <summary>Look → Launch screen: Bit on the bar (as designed first), a quiet title and thin bar, or a text bar.</summary>
-    private void ApplyLaunchTheme(LaunchTheme theme)
-    {
-        _theme = theme;
-        if (theme == LaunchTheme.Bit)
-            return;
-        Stage.Visibility = Visibility.Collapsed;
-        Height = 250;
-        if (theme == LaunchTheme.Minimal)
-        {
-            Progress.Height = 3;
-            Progress.Margin = new Thickness(0, 14, 0, 0);
-            StatusText.FontSize = 20;
-            Spinner.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            Progress.Visibility = Visibility.Collapsed;
-            AsciiBar.Visibility = Visibility.Visible;
-            AsciiBar.Text = Bar(null);
-            StatusText.FontFamily = (System.Windows.Media.FontFamily)FindResource("Font.Mono");
-            StatusText.FontWeight = FontWeights.Normal;
-            StatusText.FontSize = 14;
-        }
-    }
+    private void SetVersion(string text, string? details = null) => _view.SetVersion(text, details);
 
     /// <summary>[██████░░░░…] for the Terminal theme; dots when the size isn't known yet.</summary>
     public static string Bar(double? fraction, int width = 32) => fraction is { } f
@@ -137,7 +110,7 @@ public partial class BootstrapperWindow : Window
         // takes, or until Cancel) and then finds Roblox up to date.
         using var gate = new LaunchGate(LaunchGate.Launch, _cts.Token);
         if (await Task.WhenAny(gate.Entered, Task.Delay(200)) != gate.Entered)
-            OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, L.T("Waiting for another Blox Code launch to finish")));
+            Present(new OpeningState(L.T("Waiting for another Blox Code launch to finish"), Mood: MascotMood.Idle));
 
         try
         {
@@ -155,7 +128,7 @@ public partial class BootstrapperWindow : Window
                 gate.Dispose();
             }
 
-            VersionText.Text = $"{Store.State.Channel} · {bootstrapper.VersionGuid}";
+            SetVersion($"Blox Code {App.Version}", $"{Store.State.Channel}, {bootstrapper.VersionGuid}");
             string app = _launch!.Mode == LaunchMode.Studio ? "Roblox Studio" : "Roblox";
             Succeed(_launch.NoLaunch ? L.F($"{app} is up to date") : L.F($"{app} is running"));
             if (bootstrapper.LaunchedAt is { } launchedAt && ActivityWatcher.IsWanted)
@@ -175,8 +148,7 @@ public partial class BootstrapperWindow : Window
             Logger.Error("BootstrapperWindow::Run", ex);
             var problem = LaunchProblem.From(ex, FreeSpace());
             Fail(problem.What, problem.Fix);
-            RetryButton.Visibility = ReportButton.Visibility = Visibility.Visible;
-            VersionText.Visibility = Visibility.Collapsed;   // The buttons need its room; the report has the version.
+            ShowFailure(L.T("Try again"), OnRetry);
             // A network or Roblox failure may be Roblox's own outage: ask its status page and say so.
             if (ex is not IOException and not PinnedVersionGoneException)
                 _ = AddRobloxStatusAsync();
@@ -189,7 +161,7 @@ public partial class BootstrapperWindow : Window
         if (note is null)
             return;
         Logger.Info("BootstrapperWindow::Fail", note);
-        DetailText.Text += "\n\n" + note;
+        Present(_state with { Detail = _state.Detail + "\n\n" + note });
         FitHeight();
     }
 
@@ -223,46 +195,44 @@ public partial class BootstrapperWindow : Window
             foreach (var (status, fraction) in steps)
             {
                 OnProgress(new BootstrapProgress(BootstrapPhase.Checking, status, fraction));
-                await Task.Delay(1200, _cts.Token);
+                await Task.Delay(2400, _cts.Token);
             }
             for (int i = 0; i <= 100; i++)
             {
                 string package = i < 55 ? "RobloxApp.zip" : i < 80 ? "content-textures2.zip" : "extracontent-luapackages.zip";
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Downloading {package}"), i / 100.0, $"{i * 1.24:0.0} MB / {124.0:0.0} MB"));
+                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.F($"Downloading {package}"), i / 100.0, Size((long)(i * 1.24 * 1048576), 124L * 1048576) + L.F($", {5.2:0.0} MB/s")));
                 await Task.Delay(45, _cts.Token);
             }
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Applying your tweaks"), 1));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Applying your tweaks")));
             await Task.Delay(900, _cts.Token);
-            Succeed(L.T("Preview finished — nothing was launched"));
+            Succeed(L.T("That is how it looks"), L.T("Nothing was downloaded or opened."));
         }
         catch (OperationCanceledException)
         {
         }
     }
 
+    /// <summary>"44.6 MB of 124 MB".</summary>
+    private static string Size(long done, long total) => L.F($"{done / 1048576.0:0.0} MB of {total / 1048576.0:0} MB");
+
     private void OnProgress(BootstrapProgress p)
     {
         if (_finished)
             return;
-
-        StatusText.Text = p.Status + "…";
-        _sizeText = p.Detail ?? "";
-        _fraction = p.Fraction;
-
-        Progress.IsIndeterminate = false;
-        Progress.Value = p.Fraction ?? 0;
-        Progress.Opacity = p.Fraction is null ? 0.5 : 1;
-        PercentText.Text = p.Fraction is { } f ? $"{(int)Math.Round(f * 100)}%" : "";
-        if (_theme == LaunchTheme.Terminal)
-            AsciiBar.Text = Bar(p.Fraction);
-
-        Mascot.Mood = p.Phase switch
-        {
-            BootstrapPhase.Downloading => MascotMood.Walk,
-            BootstrapPhase.Installing => MascotMood.Work,
-            BootstrapPhase.Launching => MascotMood.Happy,
-            _ => MascotMood.Walk,
-        };
+        bool downloading = p.Phase == BootstrapPhase.Downloading;
+        string app = _launch?.Mode == LaunchMode.Studio ? "Roblox Studio" : "Roblox";
+        Present(new OpeningState(
+            // Which of its packages is coming down matters to nobody but who looks for it.
+            downloading ? L.F($"Downloading {app}") : p.Phase == BootstrapPhase.Checking ? L.T("Checking for updates") : p.Status,
+            p.Detail ?? "", downloading || p.Phase == BootstrapPhase.Checking ? p.Status : null,
+            // From here on it is quick, and 100% would say that it is over.
+            p.Phase is BootstrapPhase.Launching or BootstrapPhase.Done ? null : p.Fraction,
+            p.Phase switch
+            {
+                BootstrapPhase.Installing => MascotMood.Work,
+                BootstrapPhase.Launching or BootstrapPhase.Done => MascotMood.Happy,
+                _ => MascotMood.Walk,
+            }));
 
         TaskbarItemInfo ??= new System.Windows.Shell.TaskbarItemInfo();
         TaskbarItemInfo.ProgressState = p.Fraction is null
@@ -271,58 +241,28 @@ public partial class BootstrapperWindow : Window
         TaskbarItemInfo.ProgressValue = p.Fraction ?? 0;
     }
 
+    private void Present(OpeningState state)
+    {
+        if (state != _state)
+            _still.Restart();
+        _state = state;
+        _view.Show(state);
+    }
+
     private void Tick()
     {
-        if (!_finished)
-        {
-            string size = _sizeText.Length > 0 ? $" · {_sizeText}" : "";
-            DetailText.Text = L.F($"({(int)_elapsed.Elapsed.TotalSeconds}s{size} · esc to cancel)");
-        }
-        PlaceMascot();
+        if (Store.Settings.AnimateMascot)
+            _view.Step();
+        // A minute without anything new to show: say that it is still at it.
+        if (!_finished && _still.Elapsed > TimeSpan.FromMinutes(1))
+            _view.Show(_state with { Detail = L.T("It is taking longer than usual. You can leave it open.") });
     }
 
-    private void PlaceMascot()
-    {
-        double track = Math.Max(0, Stage.ActualWidth - Mascot.ActualWidth);
-        double x;
-
-        if (_fraction is double f && !_finished)
-        {
-            x = f * track;
-            _paceX = x;
-        }
-        else if (!_finished && Mascot.IsAnimated)
-        {
-            // Indeterminate: pace back and forth, one "pixel" per tick.
-            _paceX += _paceDir * Mascot.Unit;
-            if (_paceX >= track) { _paceX = track; _paceDir = -1; }
-            if (_paceX <= 0) { _paceX = 0; _paceDir = 1; }
-            x = _paceX;
-        }
-        else
-        {
-            x = _paceX;
-        }
-
-        Canvas.SetLeft(Mascot, x);
-    }
-
-    private void OnStageSizeChanged(object sender, SizeChangedEventArgs e) => PlaceMascot();
-
-    private void Succeed(string message)
+    private void Succeed(string message, string detail = "")
     {
         _finished = true;
-        _fraction = 1;
-        Progress.Value = 1;
-        Progress.Opacity = 1;
-        PercentText.Text = "100%";
-        if (_theme == LaunchTheme.Terminal)
-            AsciiBar.Text = Bar(1);
-        StatusText.Text = message;
-        DetailText.Text = L.F($"({(int)_elapsed.Elapsed.TotalSeconds}s · done)");
-        ShowGlyph("✓", "Brush.Success");
-        CancelButton.Content = L.T("Close");
-        Mascot.Celebrate();
+        Present(new OpeningState(message, detail, Fraction: 1, Mood: MascotMood.Happy, Stage: OpeningStage.Done));
+        _view.Cancel.Content = L.T("Close");
         if (TaskbarItemInfo is not null)
             TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
     }
@@ -332,36 +272,31 @@ public partial class BootstrapperWindow : Window
     private void Fail(string message, string fix)
     {
         _finished = true;
-        StatusText.Text = message;
-        StatusText.TextWrapping = TextWrapping.Wrap;
-        StatusText.TextTrimming = TextTrimming.None;
-        DetailText.Style = (Style)FindResource("Text.Muted");
-        DetailText.Text = fix;
-        PercentText.Text = "";
-        ShowGlyph("✗", "Brush.Danger");
-        Progress.SetResourceReference(ForegroundProperty, "Brush.Danger");
-        Mascot.Mood = MascotMood.Sad;
-        CancelButton.Content = L.T("Close");
-        LogButton.Visibility = Visibility.Visible;
-        FitHeight();
+        Present(new OpeningState(message, fix, Fraction: _state.Fraction, Mood: MascotMood.Sad, Stage: OpeningStage.Failed));
         if (TaskbarItemInfo is not null)
             TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.Error;
     }
 
-    /// <summary>What went wrong and what to do may wrap onto more lines than the window has room for.</summary>
-    private void FitHeight()
+    /// <summary>The buttons under what went wrong, the first choice on Enter. "Close" and the report are for a launch that failed.</summary>
+    private void ShowFailure(string first, RoutedEventHandler action)
     {
-        const double titleAndFooter = 100, air = 56;
-        UpdateLayout();
-        Height = Math.Max(300, titleAndFooter + Block.ActualHeight + air);
+        RetryButton.Content = first;
+        RetryButton.Click += action;
+        RetryButton.IsDefault = true;
+        CloseButton.Visibility = ReportButton.Visibility = _launch is null ? Visibility.Collapsed : Visibility.Visible;
+        Failure.Visibility = Visibility.Visible;
+        FitHeight();
+        RetryButton.Focus();
     }
 
-    private void ShowGlyph(string glyph, string brushKey)
+    /// <summary>What went wrong and what to do may need more lines than the window has room for; past 520 they scroll.</summary>
+    private void FitHeight()
     {
-        Spinner.Visibility = Visibility.Collapsed;
-        ResultGlyph.Text = glyph;
-        ResultGlyph.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
-        ResultGlyph.Visibility = Visibility.Visible;
+        Root.Measure(new Size(Width, double.PositiveInfinity));
+        double middle = Top + Height / 2;
+        Height = Math.Clamp(Math.Ceiling(Root.DesiredSize.Height), _view.Tall, 520);
+        Top = Math.Max(0, middle - Height / 2);
+        Root.InvalidateMeasure();
     }
 
     /// <summary>The same launch from the start, in a window of its own.</summary>

@@ -1,0 +1,28 @@
+<ui:OpeningView x:Class="BloxCode.UI.OpeningPlain"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:BloxCode.UI">
+    <!-- Just the words and a bar, drawn or in text -->
+    <DockPanel Background="{DynamicResource Brush.Depth1}">
+        <Border x:Name="Header" DockPanel.Dock="Top" Height="40" Background="{DynamicResource Brush.Frame}">
+            <TextBlock Text="Blox Code" Style="{StaticResource Text.Brand}" Margin="18,0,0,0" />
+        </Border>
+        <DockPanel Margin="28,16,28,20">
+            <DockPanel x:Name="Foot" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Cancel" MinHeight="38" Padding="20,0" />
+                <TextBlock x:Name="Detail" Style="{StaticResource Text.Muted}" FontSize="15" LineHeight="20" VerticalAlignment="Center" />
+            </DockPanel>
+            <DockPanel>
+                <TextBlock x:Name="Title" DockPanel.Dock="Top" Style="{StaticResource Text.H1}" FontSize="24" Margin="0,0,0,12" TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Polite" />
+                <ProgressBar x:Name="Bar" DockPanel.Dock="Top" Style="{StaticResource Progress}" Maximum="1" />
+                <Border x:Name="TextBar" DockPanel.Dock="Top" Background="{DynamicResource Brush.SurfaceAlt}" Padding="12,8" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <TextBlock x:Name="BarText" FontFamily="{StaticResource Font.Mono}" FontSize="15" FontWeight="Normal" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <ScrollViewer x:Name="FixScroll" Style="{StaticResource Page.Scroll}" Margin="0,0,-14,0" Visibility="Collapsed">
+                    <TextBlock x:Name="Fix" Style="{StaticResource Text.Body}" Margin="0,0,14,0" />
+                </ScrollViewer>
+            </DockPanel>
+        </DockPanel>
+    </DockPanel>
+</ui:OpeningView>
