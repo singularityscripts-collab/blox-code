@@ -104,8 +104,10 @@
             </StackPanel>
 
             <DockPanel Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,0,16,0">
-                <Button DockPanel.Dock="Right" Style="{StaticResource FrameButton}" Content="Reinstall Roblox" VerticalAlignment="Center" Click="OnReinstall" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource FrameButton}" Content="Open Studio" VerticalAlignment="Center" Click="OnStudio" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource FrameButton}" Content="Open Studio" Click="OnStudio" />
+                    <Button Style="{StaticResource FrameButton}" Content="Reinstall Roblox" Click="OnReinstall" />
+                </StackPanel>
                 <TextBlock x:Name="Status" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.OnFrame}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
             </DockPanel>

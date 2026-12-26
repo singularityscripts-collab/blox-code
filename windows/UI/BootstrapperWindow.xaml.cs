@@ -251,7 +251,7 @@ public partial class BootstrapperWindow : Window
 
     private void Tick()
     {
-        if (Store.Settings.AnimateMascot)
+        if (Store.Settings.AnimateMascot && WindowState != WindowState.Minimized)
             _view.Step();
         // A minute without anything new to show: say that it is still at it.
         if (!_finished && _still.Elapsed > TimeSpan.FromMinutes(1))

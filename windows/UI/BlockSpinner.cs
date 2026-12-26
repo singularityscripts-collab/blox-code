@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 
 namespace BloxCode.UI;
 
@@ -8,38 +7,23 @@ namespace BloxCode.UI;
 public sealed class BlockSpinner : TextBlock
 {
     private static readonly string[] Frames = { "▖", "▌", "▘", "▀", "▝", "▐", "▗", "▄" };
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(110) };
+    private readonly Beat _beat;
     private int _frame;
 
     public BlockSpinner()
     {
         Text = "■";
         SetResourceReference(FontFamilyProperty, "Font.Mono");
-        _timer.Tick += (_, _) => Text = Frames[++_frame % Frames.Length];
-        Loaded += (_, _) => Sync();
-        Unloaded += (_, _) => _timer.Stop();
+        _beat = new Beat(this, 110, () => Text = Frames[++_frame % Frames.Length], () => Text = "■") { Wanted = true };
     }
 
     public static readonly DependencyProperty IsSpinningProperty = DependencyProperty.Register(
         nameof(IsSpinning), typeof(bool), typeof(BlockSpinner),
-        new PropertyMetadata(true, (d, _) => ((BlockSpinner)d).Sync()));
+        new PropertyMetadata(true, (d, e) => ((BlockSpinner)d)._beat.Wanted = (bool)e.NewValue));
 
     public bool IsSpinning
     {
         get => (bool)GetValue(IsSpinningProperty);
         set => SetValue(IsSpinningProperty, value);
-    }
-
-    private void Sync()
-    {
-        if (IsSpinning && IsLoaded)
-        {
-            _timer.Start();
-        }
-        else
-        {
-            _timer.Stop();
-            Text = "■";
-        }
     }
 }

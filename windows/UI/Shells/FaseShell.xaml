@@ -113,8 +113,10 @@
         <!-- Whatever layer the page is at, this one is further down -->
         <Rectangle x:Name="FootSoil" Grid.Row="3" Fill="{DynamicResource Brush.Sidebar}" />
         <DockPanel x:Name="Foot" Grid.Row="3" Margin="40,0,32,0">
-            <Button DockPanel.Dock="Right" Style="{StaticResource GroundButton}" Content="Reinstall Roblox" VerticalAlignment="Center" Click="OnReinstall" />
-            <Button DockPanel.Dock="Right" Style="{StaticResource GroundButton}" Content="Open Studio" VerticalAlignment="Center" Click="OnStudio" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource GroundButton}" Content="Open Studio" Click="OnStudio" />
+                <Button Style="{StaticResource GroundButton}" Content="Reinstall Roblox" Click="OnReinstall" />
+            </StackPanel>
             <TextBlock x:Name="Status" FontSize="13.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
     </Grid>

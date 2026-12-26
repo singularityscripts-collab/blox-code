@@ -228,7 +228,7 @@ public partial class HomeManual : HomePage
 
         int count = Games.Items.Count;
         double room = height - Above - Below;
-        foreach (var (side, least, pitch) in new[] { (220.0, 20.0, 282.0), (158, 16, 220), (116, 16, 178), (86, 12, 130) })
+        foreach (var (side, least, pitch) in new[] { (220.0, 20.0, 264.0), (158, 16, 202), (116, 16, 160), (86, 12, 130) })
         {
             double gap = least;
             int across = Math.Max(1, (int)((first + gap + .5) / (side + gap)));
@@ -264,20 +264,16 @@ public sealed class GameTile : ListBoxItem
     public static readonly DependencyProperty SideProperty = Register("Side", 116.0);
     public static readonly DependencyProperty MarkProperty = Register("Mark", 36.0);
     public static readonly DependencyProperty IsSmallProperty = Register("IsSmall", false);
-    public static readonly DependencyProperty IsPinnedProperty = Register("IsPinned", false);
     public static readonly DependencyProperty ArtProperty = Register<Brush?>("Art", null);
     public static readonly DependencyProperty LetterProperty = Register("Letter", "");
     public static readonly DependencyProperty GameNameProperty = Register("GameName", "");
-    public static readonly DependencyProperty WhenProperty = Register("When", "");
 
     public double Side => (double)GetValue(SideProperty);
     public double Mark => (double)GetValue(MarkProperty);
     public bool IsSmall => (bool)GetValue(IsSmallProperty);
-    public bool IsPinned => (bool)GetValue(IsPinnedProperty);
     public Brush? Art => (Brush?)GetValue(ArtProperty);
     public string Letter => (string)GetValue(LetterProperty);
     public string GameName => (string)GetValue(GameNameProperty);
-    public string When => (string)GetValue(WhenProperty);
 
     public HomeGame Game { get; }
     public event EventHandler? Play;
@@ -287,10 +283,8 @@ public sealed class GameTile : ListBoxItem
         Game = game;
         SetValue(LetterProperty, game.Letter);
         SetValue(GameNameProperty, game.Name);
-        SetValue(WhenProperty, game.When);
-        SetValue(IsPinnedProperty, game.Pinned);
         SetValue(ArtProperty, game.Picture());
-        ToolTip = game.Details;
+        ToolTip = $"{game.Details}\n{game.When}";
         AutomationProperties.SetName(this, $"{game.Name}, {game.When}");
     }
 

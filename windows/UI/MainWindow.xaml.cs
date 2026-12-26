@@ -34,6 +34,10 @@ public partial class MainWindow : Window
         Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
         Root.Child = Shell;
         ThemeManager.ApplyChrome(this);
+        // With large scaling a small screen has less room than the window wants.
+        var screen = SystemParameters.WorkArea;
+        (MinWidth, MinHeight) = (Math.Min(MinWidth, screen.Width), Math.Min(MinHeight, screen.Height));
+        (Width, Height) = (Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
 
         // The first page is just there; the ones opened from now on come in with the entrance.
         _page = page;

@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace BloxCode.UI;
 
@@ -32,7 +31,7 @@ public sealed class BitMascot : FrameworkElement
     // Code lines the screen scrolls through while working: (x, width).
     private static readonly (int X, int W)[] CodeLines = { (4, 5), (6, 3), (5, 6), (4, 4), (6, 2) };
 
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(130) };
+    private readonly Beat _beat;
     private int _frame;
     private Brush _top = Brushes.Transparent, _shade = Brushes.Transparent;
 
@@ -41,9 +40,7 @@ public sealed class BitMascot : FrameworkElement
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         SnapsToDevicePixels = true;
         DeriveShades();
-        _timer.Tick += (_, _) => { _frame++; InvalidateVisual(); };
-        Loaded += (_, _) => UpdateTimer();
-        Unloaded += (_, _) => _timer.Stop();
+        _beat = new Beat(this, 130, () => { _frame++; InvalidateVisual(); }, () => { _frame = 0; InvalidateVisual(); }) { Wanted = true };
     }
 
     public static readonly DependencyProperty UnitProperty = DependencyProperty.Register(
@@ -70,7 +67,7 @@ public sealed class BitMascot : FrameworkElement
 
     public static readonly DependencyProperty IsAnimatedProperty = DependencyProperty.Register(
         nameof(IsAnimated), typeof(bool), typeof(BitMascot),
-        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((BitMascot)d).UpdateTimer()));
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender, (d, e) => ((BitMascot)d)._beat.Wanted = (bool)e.NewValue));
 
     public bool IsAnimated
     {
@@ -106,15 +103,6 @@ public sealed class BitMascot : FrameworkElement
     {
         Mood = MascotMood.Happy;
         _frame = 0;
-        InvalidateVisual();
-    }
-
-    private void UpdateTimer()
-    {
-        if (IsAnimated && IsLoaded)
-            _timer.Start();
-        else
-            _timer.Stop();
         InvalidateVisual();
     }
 

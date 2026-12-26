@@ -29,7 +29,10 @@ public partial class MessageDialog : Window
         }
 
         if (secondary is null)
+        {
             SecondaryButton.Visibility = Visibility.Collapsed;
+            PrimaryButton.IsCancel = true;   // Esc closes it too.
+        }
         else
             SecondaryButton.Content = secondary;
     }

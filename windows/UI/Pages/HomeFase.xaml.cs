@@ -49,10 +49,17 @@ public partial class HomeFase : HomePage
 
     // ===== Underground =====
 
-    protected override void ShowLink() => LinkButton.IsEnabled = Link == LinkState.Valid;
+    protected override void ShowLink() => LinkButton.IsEnabled = Link != LinkState.Wrong;
 
     protected override void OnLinkEnter() => PlayLink();
-    private void OnOpenLink(object sender, RoutedEventArgs e) => PlayLink();
+    private void OnOpenLink(object sender, RoutedEventArgs e)
+    {
+        // With nothing pasted yet it shows where the link goes.
+        if (Link == LinkState.Valid)
+            PlayLink();
+        else
+            LinkBox.Focus();
+    }
 
     protected override void ShowBanner(HomeBanner? banner)
     {
