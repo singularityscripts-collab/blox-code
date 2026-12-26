@@ -7,10 +7,12 @@
             <ui:PageBand Title="Graphics" Description="Prettier or faster: you choose." />
 
             <!-- One-click quality, built only from allow-listed flags -->
-            <ui:Section Title="Quality">
+            <ui:Section x:Name="QualitySection" Title="Quality">
+                <ui:Section.Actions>
+                    <ui:Flow x:Name="GraphicsSegments" />
+                </ui:Section.Actions>
                 <StackPanel>
-                    <ui:Flow x:Name="GraphicsSegments" Margin="0,6,0,0" />
-                    <TextBlock x:Name="GraphicsHint" Style="{StaticResource Text.Muted}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                    <TextBlock x:Name="GraphicsHint" Style="{StaticResource Text.Muted}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0" />
                     <!-- Suggestion from the graphics card -->
                     <ui:Callout x:Name="RecommendRow" Margin="0,14,0,0" Visibility="Collapsed">
                         <ui:Callout.Actions>
@@ -23,7 +25,8 @@
             <!-- Roblox's own settings menu (GlobalBasicSettings_13.xml), changed before a game starts -->
             <ui:Section Title="Inside Roblox">
                 <StackPanel>
-                    <TextBlock x:Name="GameSettingsNote" Style="{StaticResource Text.Muted}" Margin="0,2,0,6" />
+                    <!-- Only while they can't be changed, and why -->
+                    <ui:Callout x:Name="GameSettingsNote" Margin="0,8,0,4" Visibility="Collapsed" />
                     <ui:RowsPanel x:Name="GameSettingsCard">
                         <ui:SettingRow x:Name="FrameCapRow" ui:RowsPanel.Wide="True" Title="FPS limit"
                                        Description="A steady 30 beats a jumpy 45 on a weak PC. More than your screen's Hz isn't visible.">
@@ -126,14 +129,10 @@
                 </StackPanel>
             </ui:Section>
 
-            <ui:Section Title="Fast Flag Editor">
-                <ui:RowsPanel>
-                    <ui:SettingRow x:Name="EditorRow" ui:RowsPanel.Wide="True">
-                        <ui:SettingRow.Actions>
-                            <Button x:Name="EditorButton" Style="{StaticResource Button.Secondary}" Content="Open the editor" Click="OnOpenEditor" />
-                        </ui:SettingRow.Actions>
-                    </ui:SettingRow>
-                </ui:RowsPanel>
+            <ui:Section x:Name="EditorSection" Title="Fast Flag Editor">
+                <ui:Section.Actions>
+                    <Button x:Name="EditorButton" Style="{StaticResource Button.Secondary}" Content="Open the editor" Click="OnOpenEditor" />
+                </ui:Section.Actions>
             </ui:Section>
         </StackPanel>
     </ScrollViewer>
