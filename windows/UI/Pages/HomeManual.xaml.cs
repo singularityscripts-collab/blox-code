@@ -11,6 +11,7 @@ namespace BloxCode.UI.Pages;
 public partial class HomeManual : HomePage
 {
     private HomeGame? _chosen;   // What step 2 plays when there is no link.
+    private string _week = "";
 
     public HomeManual(MainWindow window) : base(window)
     {
@@ -28,7 +29,7 @@ public partial class HomeManual : HomePage
 
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
-        Week.Text = week;
+        _week = week;
         Games.Items.Clear();
         foreach (var game in games)
         {
@@ -220,12 +221,20 @@ public partial class HomeManual : HomePage
         }
         double first = width - 64 - 60 - second;
         ChooseTitle.FontSize = first < 330 ? 24 : 30;
+        Week.Text = _week;
+        Week.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        if (Week.DesiredSize.Width > first - 62)
+            Week.Text = WeekShort;
 
         int count = Games.Items.Count;
         double room = height - Above - Below;
-        foreach (var (side, gap, pitch) in new[] { (158.0, 16.0, 220.0), (116, 16, 178), (86, 12, 130) })
+        foreach (var (side, least, pitch) in new[] { (220.0, 20.0, 282.0), (158, 16, 220), (116, 16, 178), (86, 12, 130) })
         {
+            double gap = least;
             int across = Math.Max(1, (int)((first + gap + .5) / (side + gap)));
+            // The smallest ones leave no room for names: up to 6 games, three to a line, give them more.
+            if (side == 86 && count <= 6 && across > 3)
+                (across, gap) = (3, Math.Floor((first + gap) / 3) - side);
             double tall = Math.Ceiling(count / (double)across) * pitch;
             if (tall > room + 1 && side > 86)
                 continue;
@@ -233,7 +242,7 @@ public partial class HomeManual : HomePage
                 tile.Lay(side, gap, pitch);
             // The ring of a chosen tile needs 8 around the picture, the gap may give less.
             Games.Margin = new Thickness(-8, 0, -8, 0);
-            Games.Padding = new Thickness(8 - gap / 2, 0, 8 - gap / 2, 0);
+            Games.Padding = new Thickness(2, 0, 14 - least, 0);
             Games.Height = Math.Min(tall, Math.Max(room, pitch));
             break;
         }
@@ -285,13 +294,14 @@ public sealed class GameTile : ListBoxItem
         AutomationProperties.SetName(this, $"{game.Name}, {game.When}");
     }
 
-    /// <summary>Picture's side, distance to the next one, and height of a row.</summary>
+    /// <summary>Picture's side, distance to the next one (the name goes over it, but for the last 10), and height of a row.</summary>
     public void Lay(double side, double gap, double pitch)
     {
         SetValue(SideProperty, side);
         SetValue(MarkProperty, side > 150 ? 44.0 : side > 100 ? 36.0 : 32.0);
         SetValue(IsSmallProperty, side < 100);
-        Padding = new Thickness(gap / 2, 8, gap / 2, 0);
+        // 6 before the picture, which its ring goes into, and the rest after it.
+        Padding = new Thickness(6, 8, 4, 0);
         (Width, Height) = (side + gap, pitch);
     }
 

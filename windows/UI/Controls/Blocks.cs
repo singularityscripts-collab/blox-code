@@ -156,9 +156,10 @@ public sealed class SettingRow : Block
 /// <summary>Arranges a <see cref="SettingRow"/>'s pieces: picture, texts, action and content, in this order.</summary>
 public sealed class RowLayout : Panel
 {
-    private const double Beside = 480, PictureGap = 14, ActionGap = 16, Below = 10;
+    private const double LeastText = 180, PictureGap = 14, ActionGap = 16, Below = 10;
 
     private Rect _picture, _text, _action, _more;
+    private bool _beside;
 
     private SettingRow? Row => TemplatedParent as SettingRow;
 
@@ -182,9 +183,14 @@ public sealed class RowLayout : Panel
             picture.Measure(free);
         double left = picture.DesiredSize.Width > 0 ? picture.DesiredSize.Width + PictureGap : 0;
         bool isSwitch = Row?.Actions is CheckBox, hasAction = Row?.Actions is not null;
-        bool beside = isSwitch || width >= Beside;
         if (measure)
-            action.Measure(beside ? free : new Size(Math.Max(0, width - left), double.PositiveInfinity));
+        {
+            action.Measure(free);
+            _beside = isSwitch || width - left - action.DesiredSize.Width - ActionGap >= LeastText;
+            if (!_beside)
+                action.Measure(new Size(Math.Max(0, width - left), double.PositiveInfinity));
+        }
+        bool beside = _beside;
         var act = action.DesiredSize;
         double textWidth = Math.Max(0, width - left - (beside && act.Width > 0 ? act.Width + ActionGap : 0));
         if (measure)
@@ -194,7 +200,9 @@ public sealed class RowLayout : Panel
         if (beside)
             top = Math.Max(top, act.Height);
         _picture = new Rect(0, 0, picture.DesiredSize.Width, picture.DesiredSize.Height);
-        _text = new Rect(left, beside && !isSwitch ? Math.Max(0, (top - textHeight) / 2) : 0, textWidth, textHeight);
+        // A switch stays at the top; a title with nothing under it stands level with it.
+        double textTop = !beside ? 0 : Math.Max(0, ((isSwitch ? act.Height : top) - textHeight) / 2);
+        _text = new Rect(left, textTop, textWidth, textHeight);
         if (beside)
             _action = new Rect(Math.Max(0, width - act.Width), isSwitch ? 0 : (top - act.Height) / 2, act.Width, act.Height);
         else
@@ -213,8 +221,9 @@ public sealed class RowLayout : Panel
 }
 
 /// <summary>
-/// Rows in as many columns as fit (three at most), read left to right and then down. The rows of a line
-/// share the tallest one's height. The manual rules a line under each line of rows but the last.
+/// Rows in one, two or three columns, read left to right and then down, so that no line is left with a hole:
+/// a row alone on its line takes all of it. The rows of a line share the tallest one's height. The manual
+/// rules a line under each line of rows but the last.
 /// </summary>
 public sealed class RowsPanel : Panel
 {
@@ -226,6 +235,13 @@ public sealed class RowsPanel : Panel
     /// <summary>The row takes the whole width: a list, a text field, four or more choices.</summary>
     public static bool GetWide(DependencyObject o) => (bool)o.GetValue(WideProperty);
     public static void SetWide(DependencyObject o, bool value) => o.SetValue(WideProperty, value);
+
+    public static readonly DependencyProperty BreakProperty = DependencyProperty.RegisterAttached(
+        "Break", typeof(bool), typeof(RowsPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+
+    /// <summary>The row starts a new line, and the columns are chosen again from it on.</summary>
+    public static bool GetBreak(DependencyObject o) => (bool)o.GetValue(BreakProperty);
+    public static void SetBreak(DependencyObject o, bool value) => o.SetValue(BreakProperty, value);
 
     private static readonly DependencyProperty LineBrushProperty = DependencyProperty.Register(
         "LineBrush", typeof(Brush), typeof(RowsPanel), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -240,27 +256,32 @@ public sealed class RowsPanel : Panel
         bool manual = ThemeManager.Style == AppStyle.Manual;
         double gap = manual ? 32 : 36, above = manual ? 12 : 10, below = manual ? 13 : 10;
         double width = double.IsInfinity(available.Width) ? Narrowest * 2 + gap : available.Width;
-        int columns = Math.Clamp((int)Math.Floor((width + gap) / (Narrowest + gap)), 1, 3);
-        double column = Math.Floor((width - gap * (columns - 1)) / columns);
+        int most = Math.Clamp((int)Math.Floor((width + gap) / (Narrowest + gap)), 1, 3);
 
         _cells.Clear();
         _lines.Clear();
         double y = 0;
-        var line = new List<UIElement>();
+        var run = new List<UIElement>();   // Rows that share their columns.
         void Finish()
         {
-            if (line.Count == 0)
-                return;
-            double height = line.Max(r => r.DesiredSize.Height);
-            double cell = line.Count == 1 && GetWide(line[0]) ? width : column;
-            for (int i = 0; i < line.Count; i++)
+            int columns = run.Count % 3 == 0 && run.All(r => r is not SettingRow { Actions: not (null or CheckBox or TextBlock) }) ? most : Math.Min(most, 2);
+            for (int first = 0; first < run.Count; first += columns)
             {
-                _cells.Add((line[i], new Rect(i * (column + gap), y + above, cell, height)));
-                if (manual)
-                    _lines.Add(new Rect(i * (column + gap), y + above + height + below - 1, cell, 1));
+                var line = run.GetRange(first, Math.Min(columns, run.Count - first));
+                int across = line.Count == 1 ? 1 : columns;
+                double column = Math.Floor((width - gap * (across - 1)) / across);
+                foreach (var row in line)
+                    row.Measure(new Size(column, double.PositiveInfinity));
+                double height = line.Max(r => r.DesiredSize.Height);
+                for (int i = 0; i < line.Count; i++)
+                {
+                    _cells.Add((line[i], new Rect(i * (column + gap), y + above, column, height)));
+                    if (manual)
+                        _lines.Add(new Rect(i * (column + gap), y + above + height + below - 1, column, 1));
+                }
+                y += above + height + below;
             }
-            y += above + height + below;
-            line.Clear();
+            run.Clear();
         }
 
         foreach (UIElement row in InternalChildren)
@@ -268,17 +289,15 @@ public sealed class RowsPanel : Panel
             if (row.Visibility == Visibility.Collapsed)
                 continue;
             bool wide = GetWide(row);
-            if (wide || line.Count == columns)
+            if (wide || GetBreak(row))
                 Finish();
-            row.Measure(new Size(wide ? width : column, double.PositiveInfinity));
-            line.Add(row);
+            run.Add(row);
             if (wide)
                 Finish();
         }
-        double last = y;
         Finish();
         // Nothing follows the last line of rows, so no rule under it.
-        double lastTop = _cells.Count == 0 ? last : _cells[^1].Cell.Y;
+        double lastTop = _cells.Count == 0 ? 0 : _cells[^1].Cell.Y;
         _lines.RemoveAll(l => l.Y > lastTop);
         InvalidateVisual();
         return new Size(width, manual && _cells.Count > 0 ? y - below : y);   // The next section leaves its own room.

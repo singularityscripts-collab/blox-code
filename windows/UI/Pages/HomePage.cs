@@ -56,6 +56,9 @@ public abstract class HomePage : UserControl
     protected abstract UIElement FirstFocus { get; }
 
     protected abstract void ShowGames(IReadOnlyList<HomeGame> games, string week);
+
+    /// <summary>This week's play time without the game's name, for when all of it doesn't fit.</summary>
+    protected string WeekShort { get; private set; } = "";
     protected abstract void ShowBanner(HomeBanner? banner);
     /// <summary>The link changed: see <see cref="Link"/>.</summary>
     protected abstract void ShowLink();
@@ -171,10 +174,11 @@ public abstract class HomePage : UserControl
             _games = pinned.Concat(recent).Take(MostGames).ToList();
 
             var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
-            string time = week.Total < TimeSpan.FromMinutes(1) ? ""
+            WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : L.F($"{GameHistory.Duration(week.Total)} this week");
+            string time = WeekShort.Length == 0 ? ""
                 : week.TopGame is { } top && _games.Count > 1
                     ? L.F($"{GameHistory.Duration(week.Total)} this week, mostly {Trim(HomeGame.ShortName(top), 22)}")
-                    : L.F($"{GameHistory.Duration(week.Total)} this week");
+                    : WeekShort;
             ShowGames(_games, time);
         }
         catch (Exception ex)

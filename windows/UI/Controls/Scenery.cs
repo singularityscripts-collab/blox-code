@@ -184,6 +184,10 @@ public sealed class SceneView : ThemedElement
         nameof(Ground), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(0.0, Render));
     public static readonly DependencyProperty SunProperty = DependencyProperty.Register(
         nameof(Sun), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(704.0, Render));
+    public static readonly DependencyProperty FreeProperty = DependencyProperty.Register(
+        nameof(Free), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(double.NaN, Render));
+    public static readonly DependencyProperty FreeEndProperty = DependencyProperty.Register(
+        nameof(FreeEnd), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(0.0, Render));
     public static readonly DependencyProperty GrownProperty = DependencyProperty.Register(
         nameof(Grown), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(double.PositiveInfinity, Render));
 
@@ -198,8 +202,22 @@ public sealed class SceneView : ThemedElement
     public double Ground { get => (double)GetValue(GroundProperty); set => SetValue(GroundProperty, value); }
     /// <summary>Middle of the sun, across.</summary>
     public double Sun { get => (double)GetValue(SunProperty); set => SetValue(SunProperty, value); }
+    /// <summary>From where to where, down, the soil has nothing over it and may show stones. NaN for no stones at all.</summary>
+    public double Free { get => (double)GetValue(FreeProperty); set => SetValue(FreeProperty, value); }
+    public double FreeEnd { get => (double)GetValue(FreeEndProperty); set => SetValue(FreeEndProperty, value); }
     /// <summary>How far, from the left, there is grass already.</summary>
     public double Grown { get => (double)GetValue(GrownProperty); set => SetValue(GrownProperty, value); }
+
+    /// <summary>Stones where nothing is written: the page's outer edges, and all across from <see cref="Free"/> on.</summary>
+    private void Stones(Scenery s, double w, double h, double edge, double across)
+    {
+        if (double.IsNaN(Free))
+            return;
+        var stone = Paint("Scene.Speck");
+        s.Specks(4, Ground + 24, edge - 4, h - Ground - 32, 3, 5, stone);
+        s.Specks(w - edge, Ground + 24, edge - 4, h - Ground - 32, 3, 8, stone);
+        s.Specks(edge, Free, w - 2 * edge, FreeEnd - Free, (int)across, 9, stone);
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -228,7 +246,7 @@ public sealed class SceneView : ThemedElement
                     s.Flower(x, g, x % 424 != 304);
                 s.Fill(0, g, w, h - g, "Scene.Soil");
                 s.Grass(0, g, w);
-                s.Specks(8, g + 24, w - 16, h - g - 32, (int)(w / 60), 5, Paint("Scene.Speck"));
+                Stones(s, w, h, 32, w / 60);
                 break;
 
             case SceneKind.Band:
@@ -239,7 +257,8 @@ public sealed class SceneView : ThemedElement
                     s.Cloud(w - 380, h - 84);
                 s.Hills(w, h, 40, 2, 110, "Scene.Hill1");
                 s.Hills(w, h, 16, 3.4, 80, "Scene.Hill2");
-                s.Ipe(w - 68, h, .5);
+                if (h >= 140)   // Lower than that its crown would be behind the window's buttons.
+                    s.Ipe(w - 68, h, .5);
                 break;
 
             case SceneKind.Opening:
@@ -260,7 +279,7 @@ public sealed class SceneView : ThemedElement
                 s.Fill(0, g, w, h - g, "Scene.Soil");
                 s.Fill(0, g, w, 8, "Scene.SoilTop");
                 s.Grass(0, g, grown);
-                s.Specks(8, g + 20, w - 16, h - g - 28, 9, 9, Paint("Scene.Speck"));
+                Stones(s, w, h, 16, 5);
                 break;
 
             case SceneKind.Tufts:

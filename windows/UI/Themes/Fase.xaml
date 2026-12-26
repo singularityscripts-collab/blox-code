@@ -285,7 +285,17 @@
             <Trigger Property="Index" Value="0">
                 <Setter Property="Background" Value="{DynamicResource Brush.Depth1}" />
             </Trigger>
+            <!-- From the third on the two deepest layers take turns, or the end of a long page is one flat brown -->
             <Trigger Property="Index" Value="1">
+                <Setter Property="Background" Value="{DynamicResource Brush.Depth2}" />
+            </Trigger>
+            <Trigger Property="Index" Value="3">
+                <Setter Property="Background" Value="{DynamicResource Brush.Depth2}" />
+            </Trigger>
+            <Trigger Property="Index" Value="5">
+                <Setter Property="Background" Value="{DynamicResource Brush.Depth2}" />
+            </Trigger>
+            <Trigger Property="Index" Value="7">
                 <Setter Property="Background" Value="{DynamicResource Brush.Depth2}" />
             </Trigger>
         </Style.Triggers>
