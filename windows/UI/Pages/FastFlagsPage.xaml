@@ -56,7 +56,7 @@
                             <Slider x:Name="Volume" AutomationProperties.Name="Volume" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Margin="0,6,0,0"
                                     IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="OnGameSettingChanged" />
                         </StackPanel>
-                        <ui:SettingRow Title="Start in fullscreen" Description="The game fills the whole screen.">
+                        <ui:SettingRow ui:RowsPanel.Break="True" Title="Start in fullscreen" Description="The game fills the whole screen.">
                             <ui:SettingRow.Actions>
                                 <CheckBox x:Name="GameFullscreen" Style="{StaticResource Toggle}" Checked="OnGameSettingChanged" Unchecked="OnGameSettingChanged" />
                             </ui:SettingRow.Actions>
