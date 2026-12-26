@@ -384,19 +384,8 @@ public partial class OptimizePage : UserControl
             open.Click += (_, _) => Shell.Open(link, _window);
             row.Actions = open;
         }
-        // The word goes before the title, in the colour of a warning; the order alone doesn't say it to everybody.
-        if (finding.Level == FindingLevel.Important)
-            row.Loaded += (_, _) =>
-            {
-                if (row.Template?.FindName("Heading", row) is not TextBlock heading)
-                    return;
-                var mark = new System.Windows.Documents.Run(L.T("Important: "));
-                mark.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Brush.Warning");
-                heading.Inlines.Clear();
-                heading.Inlines.Add(mark);
-                heading.Inlines.Add(new System.Windows.Documents.Run(finding.Title));
-            };
-        return row;
+        // In the colour of a warning; the order alone doesn't say it to everybody.
+        return finding.Level == FindingLevel.Important ? row.Mark(L.T("Important: "), "Brush.Warning") : row;
     }
 
     private static string PictureOf(string finding) => finding switch

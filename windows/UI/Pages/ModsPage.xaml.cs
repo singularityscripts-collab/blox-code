@@ -13,19 +13,29 @@ namespace BloxCode.UI.Pages;
 /// </summary>
 public partial class ModsPage : UserControl
 {
-    private static readonly string AllTab = L.K("All"), PresetsTab = L.K("Presets"), AdvancedTab = L.K("Your files");
+    private static readonly string AllTab = L.K("All"), PresetsTab = L.K("Ready-made"), AdvancedTab = L.K("Your files");
 
     private readonly MainWindow _window;
     private readonly MediaPlayer _player = new();
     private string _tab = AllTab;
     private bool _previewFailed;
+    private readonly List<(string Group, Section Section, RowsPanel Rows)> _groups = new();
 
     public ModsPage(MainWindow window)
     {
         _window = window;
         InitializeComponent();
         Localizer.Apply(this);
-        FolderPath.Text = Paths.Modifications;
+        RowTexts.ShowPath(FolderPath, Paths.Modifications);
+
+        // The groups stand with the page's other sections, so each one gets its place among them.
+        foreach (var group in ModCatalog.Groups)
+        {
+            var rows = new RowsPanel();
+            var section = new Section { Title = L.T(group.Key), Content = rows };
+            Body.Children.Insert(Body.Children.IndexOf(AdvancedCard), section);
+            _groups.Add((group.Key, section, rows));
+        }
 
         foreach (string tab in ModCatalog.Groups.Select(g => g.Key).Prepend(PresetsTab).Prepend(AllTab).Append(AdvancedTab))
         {
@@ -75,7 +85,6 @@ public partial class ModsPage : UserControl
         BuildPresets();
         BuildSlots();
         PresetsHost.Visibility = _tab == AllTab || _tab == PresetsTab ? Visibility.Visible : Visibility.Collapsed;
-        Groups.Visibility = _tab == AdvancedTab || _tab == PresetsTab ? Visibility.Collapsed : Visibility.Visible;
         AdvancedCard.Visibility = _tab == AllTab || _tab == AdvancedTab ? Visibility.Visible : Visibility.Collapsed;
         ResetAllButton.Visibility = ModPresets.CurrentChanges().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -98,7 +107,7 @@ public partial class ModsPage : UserControl
         }
 
         ModList.ItemsSource = mods;
-        CountText.Text = mods.Count == 1 ? L.T("1 file") : L.F($"{mods.Count} files");
+        AdvancedCard.Title = mods.Count == 0 ? L.T(AdvancedTab) : L.F($"Your files ({mods.Count})");
         EmptyState.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ModList.Visibility = mods.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -109,69 +118,40 @@ public partial class ModsPage : UserControl
 
     private void BuildPresets()
     {
-        PresetsHost.Children.Clear();
-        PresetsHost.Children.Add(new TextBlock { Text = L.T("presets · from bloxstrap") }.Styled("Text.Group"));
-        var rows = new StackPanel();
+        PresetRows.Children.Clear();
 
         var cursor = ModPresets.CurrentCursor();
-        rows.Children.Add(PresetRow("", L.T("Mouse cursor"), L.T("Roblox's arrow from 2006 or 2013."),
-            Segments(ModPresets.CursorOptions.Select(o => (o.Label, o.Style == cursor, (Action)(() => Run(() => ModPresets.SetCursor(o.Style))))))));
+        AddPreset(L.T("Mouse cursor"), L.T("Roblox's arrow from 2006 or 2013."), wide: true,
+            Choices(ModPresets.CursorOptions.Select(o => (o.Label, o.Style == cursor, (Action)(() => Run(() => ModPresets.SetCursor(o.Style)))))));
 
         foreach (var preset in ModPresets.Toggles)
         {
-            rows.Children.Add(new Border().Styled("Divider"));
-            var toggle = new CheckBox { IsChecked = ModPresets.IsOn(preset), VerticalAlignment = VerticalAlignment.Center }.Styled("Toggle");
-            System.Windows.Automation.AutomationProperties.SetName(toggle, preset.Title);
+            var toggle = new CheckBox { IsChecked = ModPresets.IsOn(preset) }.Styled("Toggle");
             toggle.Checked += (_, _) => Run(() => ModPresets.Set(preset, true));
             toggle.Unchecked += (_, _) => Run(() => ModPresets.Set(preset, false));
-            rows.Children.Add(PresetRow(preset == ModPresets.OldCharacterSounds ? "" : "", preset.Title, preset.Description, toggle));
+            AddPreset(preset.Title, preset.Description, wide: false, toggle);
         }
 
-        rows.Children.Add(new Border().Styled("Divider"));
         var emoji = ModPresets.CurrentEmoji();
         string emojiText = _emojiBusy ? L.T("Downloading the font…")
-            : emoji is null ? L.T("You have your own emoji font in the Modifications folder; picking one here replaces it.")
+            : emoji is null ? L.T("You have your own emoji font in the Mods folder; picking one here replaces it.")
             : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
-        var emojiSegments = Segments(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => PickEmoji(o.Style)))));
-        emojiSegments.IsEnabled = !_emojiBusy;
-        rows.Children.Add(PresetRow("", L.T("Emoji style"), emojiText, emojiSegments, stacked: true));
-
-        PresetsHost.Children.Add(new Border { Child = rows }.Styled("Card"));
+        var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => PickEmoji(o.Style)))));
+        emojiChoices.IsEnabled = !_emojiBusy;
+        var row = new SettingRow { Title = L.T("Emoji style"), Description = emojiText, Content = emojiChoices };
+        RowsPanel.SetWide(row, true);
+        PresetRows.Children.Add(row);
     }
 
-    /// <summary>A preset row: icon tile, title and description, and its control on the right (or below).</summary>
-    private static FrameworkElement PresetRow(string glyph, string title, string description, FrameworkElement control, bool stacked = false)
+    private void AddPreset(string title, string description, bool wide, FrameworkElement control)
     {
-        var tile = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Top };
-        tile.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
-        var icon = new TextBlock { Text = glyph, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center }.Styled("Text.Icon");
-        icon.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
-        tile.Child = icon;
-        DockPanel.SetDock(tile, Dock.Left);
-
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        text.Children.Add(new TextBlock { Text = title }.Styled("Text.H2"));
-        text.Children.Add(new TextBlock { Text = description, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap }.Styled("Text.Muted"));
-
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-        row.Children.Add(tile);
-        if (stacked)
-        {
-            control.HorizontalAlignment = HorizontalAlignment.Left;
-            control.Margin = new Thickness(0, 10, 0, 0);
-            text.Children.Add(control);
-            row.Children.Add(text);
-            return row;
-        }
-        control.VerticalAlignment = VerticalAlignment.Center;
-        DockPanel.SetDock(control, Dock.Right);
-        row.Children.Add(control);
-        row.Children.Add(text);
-        return row;
+        var row = new SettingRow { Title = title, Description = description, Actions = control };
+        RowsPanel.SetWide(row, wide);
+        PresetRows.Children.Add(row);
     }
 
     /// <summary>A choice; each option runs its action when picked.</summary>
-    private FrameworkElement Segments(IEnumerable<(string Label, bool Selected, Action Pick)> options)
+    private static Flow Choices(IEnumerable<(string Label, bool Selected, Action Pick)> options)
     {
         var panel = new Flow();
         string group = "preset" + Guid.NewGuid().ToString("N");
@@ -182,7 +162,7 @@ public partial class ModsPage : UserControl
             segment.Checked += (_, _) => { if (!selected) pick(); };
             panel.Children.Add(segment);
         }
-        return new Border { Child = panel }.Styled("Segmented");
+        return panel;
     }
 
     private async void PickEmoji(EmojiStyle style)
@@ -210,21 +190,13 @@ public partial class ModsPage : UserControl
 
     private void BuildSlots()
     {
-        Groups.Children.Clear();
-        foreach (var group in ModCatalog.Groups.Where(g => _tab == AllTab || g.Key == _tab))
+        foreach (var (group, section, rows) in _groups)
         {
-            Groups.Children.Add(new TextBlock { Text = L.T(group.Key).ToLowerInvariant() }.Styled("Text.Group"));
-            var rows = new StackPanel();
-
-            bool first = true;
-            foreach (var slot in group)
-            {
-                if (!first)
-                    rows.Children.Add(new Border().Styled("Divider"));
-                rows.Children.Add(SlotRow(slot));
-                first = false;
-            }
-            Groups.Children.Add(new Border { Child = rows }.Styled("Card"));
+            section.Visibility = _tab == AllTab || _tab == group ? Visibility.Visible : Visibility.Collapsed;
+            rows.Children.Clear();
+            if (section.Visibility == Visibility.Visible)
+                foreach (var slot in ModCatalog.Groups.Single(g => g.Key == group))
+                    rows.Children.Add(SlotRow(slot));
         }
     }
 
@@ -232,90 +204,76 @@ public partial class ModsPage : UserControl
     {
         string? current = ModCatalog.CurrentFile(slot);
 
-        var choose = new Button { Content = current is null ? L.T("Choose file…") : L.T("Change…"), Margin = new Thickness(6, 0, 0, 0) }.Styled("Button.Secondary");
-        choose.Click += (_, _) => Pick(slot);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var buttons = new Flow();
         if (slot.Kind == ModKind.Sound)
         {
-            var play = new Button { Content = "", FontSize = 12, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 4, 0),
+            var play = new Button { Content = "\uE768", FontSize = 12, Width = 36, Height = 36, Padding = new Thickness(), Margin = new Thickness(-12, 0, 0, 0),
                 ToolTip = current is null ? L.T("Play Roblox's sound") : L.T("Play your sound") }.Styled("Button.Ghost");
+            System.Windows.Automation.AutomationProperties.SetName(play, L.F($"{play.ToolTip}: {slot.Title}"));
             play.SetResourceReference(Control.FontFamilyProperty, "Font.Icons");
             play.Click += (_, _) => PlaySound(slot, current);
             buttons.Children.Add(play);
         }
+        var choose = new Button { Content = current is null ? L.T("Choose file…") : L.T("Change…") }.Styled("Button.Secondary");
+        System.Windows.Automation.AutomationProperties.SetName(choose, L.F($"Choose a file for {slot.Title}"));
+        choose.Click += (_, _) => Pick(slot);
+        buttons.Children.Add(choose);
         if (current is not null)
         {
             var reset = new Button { Content = L.T("Reset") }.Styled("Button.Ghost");
+            System.Windows.Automation.AutomationProperties.SetName(reset, L.F($"Reset {slot.Title}"));
             reset.Click += (_, _) => Run(() => ModCatalog.Reset(slot));
             buttons.Children.Add(reset);
         }
-        buttons.Children.Add(choose);
-        DockPanel.SetDock(buttons, Dock.Right);
 
-        var status = new TextBlock { Margin = new Thickness(0, 3, 0, 0), FontSize = 12 };
+        var row = new SettingRow { Title = slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = buttons };
         if (current is null)
-        {
-            status.Text = L.T("Roblox default");
-            status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextMuted");
-        }
+            row.Status(L.T("Roblox default"), "Brush.TextMuted");
         else
         {
             var info = new FileInfo(current);
-            status.Text = ModPresets.OwnerOf(slot.Targets[0]) is { } preset
-                ? L.F($"From the {preset.Title} preset")
-                : L.F($"Custom · {Size(info.Length)} · changed {info.LastWriteTime:d MMM}");
-            status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
+            row.Status(ModPresets.OwnerOf(slot.Targets[0]) is { } preset
+                ? L.F($"In use: {preset.Title}")
+                : L.F($"Yours, {Size(info.Length)}, changed {info.LastWriteTime:d MMM}"), "Brush.Accent");
         }
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        text.Children.Add(new TextBlock { Text = slot.Title, FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = slot.Description }.Styled("Text.Muted"));
-        text.Children.Add(status);
-
-        var preview = Preview(slot, current);
-        DockPanel.SetDock(preview, Dock.Left);
-
-        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4), Background = Brushes.Transparent, AllowDrop = true, ToolTip = L.F($"{slot.FileTypes} · drop a file here") };
-        row.Children.Add(buttons);
-        row.Children.Add(preview);
-        row.Children.Add(text);
-
-        // Drag a file from Explorer straight onto the row.
-        row.DragOver += (_, e) =>
+        // A file from Explorer can be dropped anywhere on the row, which says so while it is over it.
+        var outline = new StyleBox { Margin = new Thickness(-8), BorderThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        outline.SetResourceReference(StyleBox.BorderBrushProperty, "Brush.AccentLine");
+        var place = new Grid { Background = Brushes.Transparent, AllowDrop = true, ToolTip = L.F($"{slot.FileTypes}. You can drop a file here."), Children = { row, outline } };
+        place.DragOver += (_, e) =>
         {
-            e.Effects = DroppedFile(e) is { } f && ModCatalog.Accepts(slot, f) ? DragDropEffects.Copy : DragDropEffects.None;
+            bool fits = DroppedFile(e) is { } f && ModCatalog.Accepts(slot, f);
+            e.Effects = fits ? DragDropEffects.Copy : DragDropEffects.None;
+            outline.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
             e.Handled = true;
         };
-        row.Drop += (_, e) =>
+        place.DragLeave += (_, _) => outline.Visibility = Visibility.Collapsed;
+        place.Drop += (_, e) =>
         {
+            outline.Visibility = Visibility.Collapsed;
             if (DroppedFile(e) is { } file)
                 Run(() => ModCatalog.Apply(slot, file));
         };
-        return row;
+        return place;
     }
 
-    /// <summary>A 44 px tile: the cursor image itself, "Aa" in the chosen font, or a note for sounds.</summary>
-    private static FrameworkElement Preview(ModSlot slot, string? current)
+    /// <summary>A 44 px tile with what the slot really looks like: the cursor's image, or "Aa" in the chosen font. Otherwise none.</summary>
+    private static FrameworkElement? Preview(ModSlot slot, string? current)
     {
-        var tile = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-        tile.SetResourceReference(Border.BackgroundProperty, current is null ? "Brush.SurfaceAlt" : "Brush.AccentSoft");
-
-        UIElement content = slot.Kind switch
+        FrameworkElement? content = slot.Kind switch
         {
             ModKind.Image when LoadImage(current ?? RobloxOriginal(slot)) is { } image =>
                 new Image { Source = image, Width = 32, Height = 32, Stretch = Stretch.Uniform },
-            ModKind.Font => FontSample(current),
-            ModKind.Sound => new TextBlock { Text = "", FontSize = 18 }.Styled("Text.Icon"),
-            _ => new TextBlock { Text = "", FontSize = 18 }.Styled("Text.Icon"),
+            ModKind.Font when current is not null => FontSample(current),
+            _ => null,
         };
-        if (content is FrameworkElement element)
-        {
-            element.HorizontalAlignment = HorizontalAlignment.Center;
-            element.VerticalAlignment = VerticalAlignment.Center;
-        }
-        if (content is TextBlock glyph)
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, current is null ? "Brush.TextMuted" : "Brush.Accent");
-        tile.Child = content;
+        if (content is null)
+            return null;
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        content.VerticalAlignment = VerticalAlignment.Center;
+        var tile = new StyleBox { Width = 44, Height = 44, VerticalAlignment = VerticalAlignment.Top, Child = content };
+        tile.SetResourceReference(StyleBox.BackgroundProperty, "Brush.SurfaceAlt");
         return tile;
     }
 
@@ -349,17 +307,16 @@ public partial class ModsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or FileFormatException or ArgumentException or UnauthorizedAccessException)
         {
-            // Not an image after all (one put in the folder by hand): the row shows the plain icon.
+            // Not an image after all (one put in the folder by hand): the row shows no picture.
             Logger.Warn("ModsPage::LoadImage", $"{Path.GetFileName(path)}: {ex.Message}");
             return null;
         }
     }
 
-    private static TextBlock FontSample(string? font)
+    private static TextBlock FontSample(string font)
     {
-        var sample = new TextBlock { Text = "Aa", FontSize = 18, FontWeight = FontWeights.SemiBold };
-        if (font is null)
-            return sample;
+        var sample = new TextBlock { Text = "Aa", FontSize = 20 };
+        sample.SetResourceReference(TextBlock.ForegroundProperty, "Brush.OnSurface");
         try
         {
             // WPF keeps font files open, so it reads a throwaway copy rather than the mod itself.
@@ -408,7 +365,7 @@ public partial class ModsPage : UserControl
     {
         var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
         if (count == 0 || !MessageDialog.Ask(_window, count == 1 ? L.T("Reset 1 mod?") : L.F($"Reset {count} mods?"),
-                L.T("Roblox's own cursor, sounds, font and emoji come back on the next launch. Files in the Advanced folder stay."), L.T("Reset all"), L.T("Cancel")))
+                L.T("Roblox's own cursor, sounds, font and emoji come back on the next launch. Other files in the Mods folder stay."), L.T("Reset all"), L.T("Cancel")))
             return;
         Run(() =>
         {
