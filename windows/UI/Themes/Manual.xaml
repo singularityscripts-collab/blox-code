@@ -172,6 +172,8 @@
     </Style>
 
     <!-- ===== Slider, progress, scrollbar ===== -->
+    <!-- The corners a tick box misses -->
+    <sys:Double x:Key="Check.Notch">0</sys:Double>
     <sys:Double x:Key="Slider.Track">6</sys:Double>
     <CornerRadius x:Key="Slider.Corner">2</CornerRadius>
     <CornerRadius x:Key="Progress.Corner">2</CornerRadius>

@@ -22,7 +22,7 @@ public abstract class OpeningView : UserControl
 {
     protected OpeningView() => Focusable = false;
 
-    public static OpeningView For(LaunchTheme theme) => theme != LaunchTheme.Bit ? new OpeningPlain(theme) : new OpeningManual();
+    public static OpeningView For(LaunchTheme theme) => theme != LaunchTheme.Bit ? new OpeningPlain(theme) : ThemeManager.Style == AppStyle.Fase ? new OpeningFase() : new OpeningManual();
 
     /// <summary>The window's height while nothing went wrong.</summary>
     public virtual double Tall => 300;

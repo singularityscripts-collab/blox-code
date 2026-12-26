@@ -9,7 +9,7 @@ namespace BloxCode.UI.Pages;
 
 /// <summary>
 /// What Home does: the games, the pasted link and the notices. Each style draws it its own way
-/// (<see cref="HomeManual"/>).
+/// (<see cref="HomeManual"/>, <see cref="HomeFase"/>).
 /// </summary>
 public abstract class HomePage : UserControl
 {
@@ -25,7 +25,10 @@ public abstract class HomePage : UserControl
     }
 
     /// <summary>The page for the style on screen.</summary>
-    public static HomePage For(MainWindow window) => new HomeManual(window);
+    public static HomePage For(MainWindow window) => ThemeManager.Style == AppStyle.Fase ? new HomeFase(window) : new HomeManual(window);
+
+    /// <summary>The whole window's, for a page that lays itself out from the bottom of it.</summary>
+    protected double WindowHeight => (_window.Content as FrameworkElement)?.ActualHeight ?? 0;
 
     /// <summary>Called by the style's page once its XAML is loaded.</summary>
     protected void Start()

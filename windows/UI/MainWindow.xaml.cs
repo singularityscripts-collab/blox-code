@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         // The first page is just there; the ones opened from now on come in with the entrance.
         _page = page;
         Navigate(page);
-        Shell.PageHost.Content = _pages[page]();
+        Shell.Show(_pages[page]());
         _ready = true;
 
         RefreshMascots();
@@ -90,8 +90,7 @@ public partial class MainWindow : Window
     public void ShowPage(UserControl page)
     {
         Store.SaveSettings();
-        Shell.ShowBand(null);   // The page brings its own when it has one.
-        Shell.PageHost.Content = page;
+        Shell.Show(page);
         Motion.EnterPage(page);
     }
 

@@ -39,24 +39,55 @@ public partial class FaseShell : ShellFrame
         MoreText.Text = open?.Content as string ?? L.T("Setup");
         More.Style = (Style)Resources[open is null ? "MoreButton" : "MoreButton.Open"];
 
+        // Too low for the row at the bottom: what it does goes into the menu.
+        bool foot = ActualHeight is 0 or >= 580;
+        FootRow.Height = new GridLength(foot ? 40 : 0);
+        Foot.Visibility = foot ? Visibility.Visible : Visibility.Collapsed;
+        if (!foot)
+            More.Visibility = Visibility.Visible;
+
         Band.Height = low ? 64 : 92;
         BandMascot.Unit = low ? 4 : 5;
+        // In line with the page under it, and Bit beside the ipê.
+        Band.Margin = new Thickness(Math.Max(40, Math.Floor((ActualWidth - 1120) / 2)), 0, 160, 0);
         BandIntro.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnMore(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = More, Placement = PlacementMode.Bottom, VerticalOffset = 6 };
-        foreach (var tab in _more)
+        if (NavAbout.Visibility != Visibility.Visible)
+            foreach (var tab in _more)
+            {
+                var item = new MenuItem { Header = tab.Content, IsCheckable = true, IsChecked = tab.IsChecked == true };
+                item.Click += (_, _) => tab.IsChecked = true;
+                menu.Items.Add(item);
+            }
+        if (Foot.Visibility != Visibility.Visible)
         {
-            var item = new MenuItem { Header = tab.Content, IsCheckable = true, IsChecked = tab.IsChecked == true };
-            item.Click += (_, _) => tab.IsChecked = true;
-            menu.Items.Add(item);
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new Separator());
+            foreach (var (text, action) in new (string, RoutedEventHandler)[] { (L.T("Open Studio"), OnStudio), (L.T("Reinstall Roblox"), OnReinstall) })
+            {
+                var item = new MenuItem { Header = text };
+                item.Click += action;
+                menu.Items.Add(item);
+            }
         }
         menu.IsOpen = true;
     }
 
     public override ContentControl PageHost => Host;
+
+    /// <summary>Home is a whole scene, with the ground further down; every other page starts right under the grass.</summary>
+    public override void Show(UserControl page)
+    {
+        base.Show(page);
+        bool home = page is Pages.HomeFase;
+        GrassRow.Height = new GridLength(home ? 0 : 8);
+        Tufts.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
+        FootSoil.Visibility = Tufts.Visibility;
+    }
     protected override BitMascot Mascot => BandMascot;
 
     public override void SetStatus(string text, string? details)
@@ -67,7 +98,13 @@ public partial class FaseShell : ShellFrame
 
     public override void ShowBand(PageBand? band)
     {
-        Band.Visibility = band is null ? Visibility.Collapsed : Visibility.Visible;
+        Band.Visibility = Sky.Visibility = band is null ? Visibility.Collapsed : Visibility.Visible;
+        BandMascot.Mood = Tabs.FirstOrDefault(t => t.IsChecked == true)?.Tag switch
+        {
+            "Optimize" => MascotMood.Work,
+            "Stats" when GameHistory.Load().Count > 0 => MascotMood.Happy,
+            _ => MascotMood.Idle,
+        };
         BandTitle.Text = band?.Title ?? "";
         BandIntro.Text = band?.Description ?? "";
     }

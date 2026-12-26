@@ -1,0 +1,114 @@
+<pages:HomePage x:Class="BloxCode.UI.Pages.HomeFase"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:BloxCode.UI"
+                xmlns:pages="clr-namespace:BloxCode.UI.Pages" SizeChanged="OnSizeChanged">
+    <!-- The start of a level: a sign to play, the games on islands in the air, and the rest underground -->
+    <pages:HomePage.Resources>
+        <Style x:Key="Sign" TargetType="Button" BasedOn="{StaticResource Button.Play}">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.RingOnFrame}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ui:StyleBox x:Name="Box" Notch="8" Lip="{TemplateBinding ui:Look.Lip}" LipBrush="{TemplateBinding ui:Look.LipBrush}" Background="{TemplateBinding Background}"
+                                     IsPressed="{TemplateBinding IsPressed}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </ui:StyleBox>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Brush.AccentHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="pages:GameIsle">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.RingOnFrame}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="pages:GameIsle">
+                        <Grid Background="Transparent">
+                            <pages:IsleArt x:Name="PART_Art" />
+                            <TextBlock x:Name="PART_Letter" FontFamily="{StaticResource Font.Display}" FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                       Foreground="{DynamicResource Brush.Text}" TextOptions.TextRenderingMode="Grayscale" />
+                            <Rectangle x:Name="PART_Picture" HorizontalAlignment="Center" VerticalAlignment="Top" />
+                            <TextBlock x:Name="PART_Name" FontFamily="{StaticResource Font.Label}" FontWeight="Normal" VerticalAlignment="Top" TextAlignment="Center"
+                                       Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" TextOptions.TextRenderingMode="Grayscale" />
+                            <Button x:Name="PART_More" Style="{StaticResource Button.Secondary}" Width="32" Height="32" MinHeight="0" Padding="0" HorizontalAlignment="Center"
+                                    VerticalAlignment="Top" Focusable="False" Visibility="Hidden">
+                                <Path Data="M0,0 H4 V4 H0 Z M8,0 H12 V4 H8 Z M16,0 H20 V4 H16 Z" Fill="{DynamicResource Brush.OnButton2}" />
+                            </Button>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PART_More" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="PART_Art" Property="IsLit" Value="True" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="PART_More" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </pages:HomePage.Resources>
+
+    <Grid ClipToBounds="True">
+        <ui:SceneView x:Name="Scene" Kind="Home" />
+        <Canvas x:Name="Level">
+            <TextBlock x:Name="Week" Canvas.Left="40" Canvas.Top="16" FontSize="15" LineHeight="20" FontWeight="Medium" Foreground="{DynamicResource Brush.OnFrame}" />
+            <!-- The sign's posts -->
+            <Rectangle x:Name="Post1" Width="16" Height="56" Fill="{DynamicResource Scene.Trunk}" />
+            <Rectangle x:Name="Post1Shade" Width="4" Height="56" Fill="{DynamicResource Scene.TrunkShade}" />
+            <Rectangle x:Name="Post2" Width="16" Height="56" Fill="{DynamicResource Scene.Trunk}" />
+            <Rectangle x:Name="Post2Shade" Width="4" Height="56" Fill="{DynamicResource Scene.TrunkShade}" />
+            <ui:BitMascot x:Name="Bit" Mood="Happy" IsAnimated="False" Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" IsHitTestVisible="False" />
+            <Button x:Name="PlayButton" Style="{StaticResource Sign}" Click="OnPlay" MouseEnter="OnSignEnter" MouseLeave="OnSignLeave" AutomationProperties.Name="Play, opens Roblox">
+                <StackPanel>
+                    <TextBlock x:Name="PlayText" Text="Play" HorizontalAlignment="Center" LineStackingStrategy="BlockLineHeight" />
+                    <TextBlock Text="opens Roblox" FontFamily="{StaticResource Font.Sans}" FontSize="15" LineHeight="20" FontWeight="Medium" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Canvas>
+        <Canvas x:Name="Isles" />
+
+        <!-- Underground -->
+        <Grid x:Name="Under" VerticalAlignment="Top" Margin="40,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LinkColumn" Width="*" />
+                <ColumnDefinition x:Name="GapColumn" Width="80" />
+                <ColumnDefinition x:Name="NoticeColumn" Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Label Content="Have the link of a game?" Target="{Binding ElementName=LinkInput}" Padding="0" Margin="0,0,0,10" FontFamily="{StaticResource Font.Label}" FontSize="24"
+                       FontWeight="Normal" Foreground="{DynamicResource Brush.Text}" TextOptions.TextRenderingMode="Grayscale" />
+                <DockPanel>
+                    <Button x:Name="LinkButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Open" Height="44" Margin="8,0,0,0" Click="OnOpenLink" />
+                    <TextBox x:Name="LinkInput" Style="{StaticResource Input}" Height="44" Tag="Paste it here" AutomationProperties.Name="Game link" />
+                </DockPanel>
+                <Grid Height="26">
+                    <TextBlock x:Name="LinkText" Style="{StaticResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Visibility="Collapsed"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Name="PinButton" Style="{StaticResource Button.Ghost}" Content="Pin to Home" MinHeight="24" Height="24" Padding="6,0" Margin="-6,0,0,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed" />
+                </Grid>
+            </StackPanel>
+            <DockPanel x:Name="Notice" Grid.Column="2" VerticalAlignment="Top">
+                <TextBlock x:Name="NoticeTitle" DockPanel.Dock="Top" Style="{StaticResource Text.Group}" FontSize="24" LineHeight="28" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
+                <StackPanel x:Name="NoticeButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="NoticeAction" Style="{StaticResource Button.Secondary}" Height="44" Click="OnNoticeAction" />
+                    <Button x:Name="NoticeLater" Style="{StaticResource Button.Ghost}" Content="Not now" Height="44" Padding="12,0" Margin="8,0,0,0" Click="OnNoticeLater" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock x:Name="NoticeText" TextWrapping="Wrap" LineHeight="20" MaxHeight="40" TextTrimming="CharacterEllipsis" />
+                    <CheckBox x:Name="IconCheck" Style="{StaticResource Check}" Content="Create a desktop icon" IsChecked="True" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</pages:HomePage>
