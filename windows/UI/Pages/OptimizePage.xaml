@@ -107,16 +107,14 @@
                 </ui:RowsPanel>
             </ui:Section>
 
-            <ui:Section Title="Did it get faster?">
+            <ui:Section x:Name="MeasureSection" Title="Did it get faster?"
+                        Description="With a game open, counts its frames for 10 seconds. Measure before and after a change, standing in the same place.">
+                <ui:Section.Actions>
+                    <Button x:Name="MeasureButton" Style="{StaticResource Button.Secondary}" Content="Measure FPS" Click="OnMeasure" />
+                </ui:Section.Actions>
                 <StackPanel>
+                    <StackPanel x:Name="Readings" Margin="0,8,0,0" />
                     <ui:RowsPanel>
-                        <ui:SettingRow x:Name="MeasureRow" ui:RowsPanel.Wide="True"
-                                       Description="With a game open, counts its frames for 10 seconds. Measure before and after a change, standing in the same place.">
-                            <ui:SettingRow.Actions>
-                                <Button x:Name="MeasureButton" Style="{StaticResource Button.Secondary}" Content="Measure FPS" Click="OnMeasure" />
-                            </ui:SettingRow.Actions>
-                            <StackPanel x:Name="Readings" />
-                        </ui:SettingRow>
                         <ui:SettingRow x:Name="LastGame" ui:RowsPanel.Wide="True" Title="Your last game" Visibility="Collapsed" />
                     </ui:RowsPanel>
                     <ui:RowsPanel x:Name="LastGameFindings" />
