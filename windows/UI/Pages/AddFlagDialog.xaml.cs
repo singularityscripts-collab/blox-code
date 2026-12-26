@@ -26,7 +26,7 @@ public partial class AddFlagDialog : Window
 
         foreach (string prefix in QuickPrefixes)
         {
-            var chip = new Button { Content = prefix, FontFamily = (System.Windows.Media.FontFamily)FindResource("Font.Mono"), FontSize = 12, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 0) };
+            var chip = new Button { Content = prefix, FontFamily = (System.Windows.Media.FontFamily)FindResource("Font.Mono"), FontSize = 13 };
             chip.SetResourceReference(StyleProperty, "Button.Chip");
             chip.Click += (_, _) =>
             {
@@ -87,7 +87,7 @@ public partial class AddFlagDialog : Window
         if (nameError is null && _existing.Contains(name))
             nameError = L.T("An entry for this flag name already exists.");
 
-        SetHint(NameHint, nameError, name.Length == 0
+        SetHint(NameHint, NameBox, nameError, name.Length == 0
             ? L.T("Pick a prefix above or type the full name.")
             : L.F($"{FastFlagValidator.Describe(kind)} flag{(filtered ? L.T(" with a place filter") : "")}."));
 
@@ -95,7 +95,7 @@ public partial class AddFlagDialog : Window
         string? valueError = name.Length == 0 || nameError is not null || (value.Length == 0 && !boolValue)
             ? null
             : FastFlagValidator.ValidateValue(name, value);
-        SetHint(ValueHint, valueError, "");
+        SetHint(ValueHint, ValueBox, valueError, "");
 
         ConfirmButton.Content = L.T("Add flag");
         ConfirmButton.IsEnabled = name.Length > 0 && nameError is null && valueError is null && (boolValue || value.Length > 0);
@@ -113,7 +113,7 @@ public partial class AddFlagDialog : Window
 
         if (text.Length == 0)
         {
-            SetHint(JsonHint, null, L.T("A ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines."));
+            SetHint(JsonHint, JsonBox, null, L.T("A ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines."));
         }
         else
         {
@@ -125,11 +125,11 @@ public partial class AddFlagDialog : Window
                 var parts = new List<string> { _parsed.Count == 1 ? L.T("1 flag found") : L.F($"{_parsed.Count} flags found") };
                 if (conflicts > 0) parts.Add(L.F($"{conflicts} already set"));
                 if (bad > 0) parts.Add(L.F($"{bad} with an invalid name will be skipped"));
-                SetHint(JsonHint, null, string.Join(" · ", parts) + ".");
+                SetHint(JsonHint, JsonBox, null, string.Join(", ", parts) + ".");
             }
             catch (JsonException ex)
             {
-                SetHint(JsonHint, L.F($"That isn't valid JSON yet — {ex.Message.Split('.')[0].ToLowerInvariant()}."), "");
+                SetHint(JsonHint, JsonBox, L.F($"That isn't valid JSON yet: {ex.Message.Split('.')[0].ToLowerInvariant()}."), "");
             }
         }
 
@@ -148,22 +148,23 @@ public partial class AddFlagDialog : Window
             // A real flag config is a few KB; refuse something huge that would freeze the editor.
             if (new FileInfo(picker.FileName).Length > 2 * 1024 * 1024)
             {
-                SetHint(JsonHint, L.T("That file is too big to be a Fast Flags config (over 2 MB)."), "");
+                SetHint(JsonHint, JsonBox, L.T("That file is too big to be a Fast Flags config (over 2 MB)."), "");
                 return;
             }
             JsonBox.Text = File.ReadAllText(picker.FileName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetHint(JsonHint, L.F($"Couldn't read that file: {ex.Message}"), "");
+            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {ex.Message}"), "");
         }
     }
 
     // ===== Shared =====
 
-    private static void SetHint(TextBlock hint, string? error, string normal)
+    private static void SetHint(TextBlock hint, TextBox box, string? error, string normal)
     {
         hint.Text = error ?? normal;
+        Look.SetError(box, error is not null);
         hint.SetResourceReference(TextBlock.ForegroundProperty, error is null ? "Brush.TextMuted" : "Brush.Danger");
         hint.Visibility = hint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

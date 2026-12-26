@@ -14,31 +14,27 @@
 
         <StackPanel Margin="24,18,24,24">
             <TextBlock Text="Add Fast Flag" Style="{StaticResource Text.DialogTitle}" Margin="0,0,0,14" />
-            <Border Style="{StaticResource Segmented}" Margin="0,0,0,16">
-                <ui:Flow>
-                    <RadioButton x:Name="SingleTab" Style="{StaticResource Segment}" GroupName="AddMode" Content="Add single" IsChecked="True" Checked="OnTabChanged" />
-                    <RadioButton x:Name="ImportTab" Style="{StaticResource Segment}" GroupName="AddMode" Content="Import JSON" Checked="OnTabChanged" />
-                </ui:Flow>
-            </Border>
+            <ui:Flow Margin="0,0,0,16">
+                <RadioButton x:Name="SingleTab" Style="{StaticResource Segment}" GroupName="AddMode" Content="Add single" IsChecked="True" Checked="OnTabChanged" />
+                <RadioButton x:Name="ImportTab" Style="{StaticResource Segment}" GroupName="AddMode" Content="Import JSON" Checked="OnTabChanged" />
+            </ui:Flow>
 
             <!-- ===== Add single ===== -->
             <StackPanel x:Name="SinglePanel">
-                <TextBlock Text="Name" Style="{StaticResource Text.H2}" FontSize="13" Margin="0,0,0,6" />
+                <TextBlock Text="Name" Style="{StaticResource Text.H2}" Margin="0,0,0,6" />
                 <TextBox x:Name="NameBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="e.g. FFlagDebugGraphicsPreferVulkan"
                          TextChanged="OnSingleChanged" />
 
                 <!-- Quick prefixes: one click starts the name with the right type -->
-                <WrapPanel x:Name="PrefixChips" Margin="0,8,0,0" />
+                <ui:Flow x:Name="PrefixChips" Margin="0,8,0,0" />
 
                 <TextBlock x:Name="NameHint" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
 
-                <TextBlock Text="Value" Style="{StaticResource Text.H2}" FontSize="13" Margin="0,16,0,6" />
-                <Border x:Name="BoolValueHost" Style="{StaticResource Segmented}" Visibility="Collapsed">
-                    <ui:Flow>
-                        <RadioButton x:Name="ValueTrue" Style="{StaticResource Segment}" GroupName="BoolValue" Content="True" IsChecked="True" Checked="OnSingleChanged" />
-                        <RadioButton x:Name="ValueFalse" Style="{StaticResource Segment}" GroupName="BoolValue" Content="False" Checked="OnSingleChanged" />
-                    </ui:Flow>
-                </Border>
+                <TextBlock Text="Value" Style="{StaticResource Text.H2}" Margin="0,16,0,6" />
+                <ui:Flow x:Name="BoolValueHost" Visibility="Collapsed">
+                    <RadioButton x:Name="ValueTrue" Style="{StaticResource Segment}" GroupName="BoolValue" Content="True" IsChecked="True" Checked="OnSingleChanged" />
+                    <RadioButton x:Name="ValueFalse" Style="{StaticResource Segment}" GroupName="BoolValue" Content="False" Checked="OnSingleChanged" />
+                </ui:Flow>
                 <TextBox x:Name="ValueBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="value" TextChanged="OnSingleChanged" />
                 <TextBlock x:Name="ValueHint" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
             </StackPanel>
@@ -46,15 +42,10 @@
             <!-- ===== Import JSON ===== -->
             <StackPanel x:Name="ImportPanel" Visibility="Collapsed">
                 <DockPanel Margin="0,0,0,6">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Padding="8,4" Click="OnLoadFile">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8E5;" Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,7,0" />
-                            <TextBlock Text="Open .json file…" />
-                        </StackPanel>
-                    </Button>
-                    <TextBlock Text="Paste your flags" Style="{StaticResource Text.H2}" FontSize="13" VerticalAlignment="Center" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Margin="0,0,-16,0" Content="Open .json file…" Click="OnLoadFile" />
+                    <TextBlock Text="Paste your flags" Style="{StaticResource Text.H2}" VerticalAlignment="Center" />
                 </DockPanel>
-                <TextBox x:Name="JsonBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" Height="220"
+                <TextBox x:Name="JsonBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="13" Height="220"
                          AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          Tag="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;FIntDebugForceMSAASamples&quot;: 2 }"

@@ -66,8 +66,10 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
 
     public string? NameError { get; set; }
     public string? ValueError { get; set; }
-    public string? Error => NameError is not null ? L.F($"Not saved — {NameError}") : ValueError;
+    public string? Error => NameError is not null ? L.F($"Not saved: {NameError}") : ValueError;
     public bool HasError => Error is not null;
+    public bool HasNameError => NameError is not null;
+    public bool HasValueError => !HasNameError && ValueError is not null;
     /// <summary>Valid but pointless: Roblox drops local flags that aren't on its allow-list.</summary>
     public bool IsIgnored => !HasError && !FastFlagPresets.IsAllowlisted(Name);
 
@@ -99,7 +101,6 @@ public partial class FastFlagEditorPage : UserControl
         _view.Filter = Matches;
         FlagList.ItemsSource = _view;
 
-        EmptyMascot.IsAnimated = Store.Settings.AnimateMascot;
         _toastTimer.Tick += (_, _) => { Toast.Text = ""; _toastTimer.Stop(); };
 
         Revalidate();
@@ -169,19 +170,19 @@ public partial class FastFlagEditorPage : UserControl
         int problems = _entries.Count(e => e.HasError);
 
         DeleteButton.IsEnabled = selected > 0;
-        DeleteText.Text = selected > 0 ? L.F($"Delete {selected}") : L.T("Delete selected");
+        DeleteButton.Content = selected > 0 ? L.F($"Delete {selected}") : L.T("Delete");
         SelectAll.IsChecked = visible.Count > 0 && selected == visible.Count ? true : selected == 0 ? false : null;
 
         bool searching = SearchBox.Text.Trim().Length > 0;
         EmptyState.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = searching ? L.T("Nothing matches your search") : L.T("No custom flags yet");
+        Header.Visibility = SearchBox.Visibility = visible.Count == 0 && !searching ? Visibility.Hidden : Visibility.Visible;
+        EmptyTitle.Text = searching ? L.T("Nothing matches your search") : L.T("No flags of your own yet");
         EmptyText.Text = searching ? L.T("Try part of the name or the value.") : L.T("Add one by name, or paste a whole JSON config.");
-        EmptyButton.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
 
         var parts = new List<string> { _entries.Count == 1 ? L.T("1 flag") : L.F($"{_entries.Count} flags") };
-        if (hiddenPresets > 0) parts.Add(L.F($"{hiddenPresets} preset hidden"));
+        if (hiddenPresets > 0) parts.Add(hiddenPresets == 1 ? L.T("1 from the Graphics page hidden") : L.F($"{hiddenPresets} from the Graphics page hidden"));
         if (problems > 0) parts.Add(problems == 1 ? L.T("1 needs attention") : L.F($"{problems} need attention"));
-        Summary.Text = string.Join(" · ", parts);
+        Summary.Text = string.Join(", ", parts);
     }
 
     private void ShowToast(string text)
@@ -189,6 +190,13 @@ public partial class FastFlagEditorPage : UserControl
         Toast.Text = text;
         _toastTimer.Stop();
         _toastTimer.Start();
+    }
+
+    /// <summary>The columns' names stay over their columns when the list gets a scrollbar.</summary>
+    private void OnListScroll(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is ScrollViewer { TemplatedParent: ItemsControl })   // and not a text box in a row
+            Header.Padding = new Thickness(0, 0, Math.Max(0, FlagList.ActualWidth - e.ViewportWidth), 0);
     }
 
     private void OnAddNew(object sender, RoutedEventArgs e)
@@ -273,7 +281,7 @@ public partial class FastFlagEditorPage : UserControl
     private void OnExport(object sender, RoutedEventArgs e)
     {
         string json = JsonSerializer.Serialize(Store.Settings.FastFlags, new JsonSerializerOptions { WriteIndented = true });
-        ShowToast(Shell.TryCopy(json) ? L.T("Copied to clipboard.") : L.T("The clipboard is busy — try again."));
+        ShowToast(Shell.TryCopy(json) ? L.T("Copied to clipboard.") : L.T("The clipboard is busy. Try again."));
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
