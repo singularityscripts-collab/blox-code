@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using BloxCode.Core;
 
 namespace BloxCode.UI.Pages;
@@ -12,17 +10,11 @@ public partial class AboutPage : UserControl
     {
         InitializeComponent();
         Localizer.Apply(this);
-        VersionText.Text = $"v{App.Version} · .NET {Environment.Version}";
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
+        VersionText.Text = L.F($"Version {App.Version}, .NET {Environment.Version}");
         SourceButton.Visibility = Updater.Homepage is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private async void OnPoke(object sender, MouseButtonEventArgs e)
-    {
-        Mascot.Celebrate();
-        await Task.Delay(1050);
-        Mascot.Mood = MascotMood.Idle;
-    }
+    private void OnPoke(object sender, RoutedEventArgs e) => Mascot.Hop();
 
     private void Open(string target) => Shell.Open(target, Window.GetWindow(this));
 
