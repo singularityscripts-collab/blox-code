@@ -2,113 +2,135 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.UI">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Look" Style="{StaticResource Text.H1}" />
-            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,0,0,20" Text="Theme, colour, motion and language." />
+    <UserControl.Resources>
+        <!-- A style to pick: its picture over its name -->
+        <Style x:Key="StyleChoice" TargetType="RadioButton" BasedOn="{StaticResource Segment}">
+            <Setter Property="Width" Value="232" />
+            <Setter Property="Height" Value="150" />
+            <Setter Property="GroupName" Value="Style" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <ui:StyleBox x:Name="Ring" Background="{DynamicResource Brush.AccentLine}" Visibility="Hidden" />
+                            <ui:StyleBox x:Name="Box" Margin="3" Background="{DynamicResource Brush.SurfaceAlt}">
+                                <StackPanel VerticalAlignment="Center">
+                                    <ContentPresenter HorizontalAlignment="Center" />
+                                    <TextBlock Text="{TemplateBinding AutomationProperties.Name}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                                </StackPanel>
+                            </ui:StyleBox>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Brush.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
 
-            <TextBlock Text="language" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <DockPanel Margin="0,4">
-                    <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
+    <ScrollViewer Style="{StaticResource Page.Scroll}">
+        <StackPanel Margin="0,0,0,32">
+            <ui:PageBand Title="Look" Description="Style, colours, motion and language." />
+
+            <ui:Section Title="Style">
+                <ui:RowsPanel>
+                    <ui:Flow ui:RowsPanel.Wide="True" Gap="12">
+                        <RadioButton x:Name="StyleManual" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" Checked="OnStyleChanged" />
+                        <RadioButton x:Name="StyleFase" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" Checked="OnStyleChanged" />
+                    </ui:Flow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Theme" Description="System follows Windows' app mode.">
+                        <ui:SettingRow.Actions>
+                            <Border Style="{StaticResource Segmented}">
+                                <ui:Flow>
+                                    <RadioButton x:Name="ThemeSystem" Style="{StaticResource Segment}" GroupName="Theme" Content="System" Checked="OnThemeChanged" />
+                                    <RadioButton x:Name="ThemeLight" Style="{StaticResource Segment}" GroupName="Theme" Content="Light" Checked="OnThemeChanged" />
+                                    <RadioButton x:Name="ThemeDark" Style="{StaticResource Segment}" GroupName="Theme" Content="Dark" Checked="OnThemeChanged" />
+                                </ui:Flow>
+                            </Border>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Button colour" Description="Buttons, switches and progress bars. The first one is the style's own.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow x:Name="AccentSwatches" Gap="4" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="BackdropRow" ui:RowsPanel.Wide="True" Title="Transparency">
+                        <ui:SettingRow.Actions>
+                            <Border x:Name="BackdropChoice" Style="{StaticResource Segmented}">
+                                <ui:Flow>
+                                    <RadioButton x:Name="BackdropOff" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Off" Checked="OnBackdropChanged" />
+                                    <RadioButton x:Name="BackdropMica" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Mica" Checked="OnBackdropChanged" />
+                                    <RadioButton x:Name="BackdropAcrylic" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Acrylic" Checked="OnBackdropChanged" />
+                                </ui:Flow>
+                            </Border>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Language" Description="System follows the language of Windows.">
+                <ui:Section.Actions>
+                    <Border Style="{StaticResource Segmented}">
+                        <ui:Flow>
                             <RadioButton x:Name="LanguageSystem" Style="{StaticResource Segment}" GroupName="Language" Content="System" Checked="OnLanguageChanged" />
                             <RadioButton x:Name="LanguageEnglish" Style="{StaticResource Segment}" GroupName="Language" Content="English" Checked="OnLanguageChanged" />
                             <RadioButton x:Name="LanguagePortuguese" Style="{StaticResource Segment}" GroupName="Language" Content="Português" Checked="OnLanguageChanged" />
-                        </StackPanel>
+                        </ui:Flow>
                     </Border>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Language" />
-                        <TextBlock Style="{StaticResource Text.Muted}" Text="System follows the language of Windows." TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
+                </ui:Section.Actions>
+            </ui:Section>
 
-            <TextBlock Text="theme" Style="{StaticResource Text.Group}" />
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,4">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ThemeSystem" Style="{StaticResource Segment}" GroupName="Theme" Content="System" Checked="OnThemeChanged" />
-                                <RadioButton x:Name="ThemeLight" Style="{StaticResource Segment}" GroupName="Theme" Content="Light" Checked="OnThemeChanged" />
-                                <RadioButton x:Name="ThemeDark" Style="{StaticResource Segment}" GroupName="Theme" Content="Dark" Checked="OnThemeChanged" />
-                            </StackPanel>
-                        </Border>
-                        <StackPanel>
-                            <TextBlock Text="Theme" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="System follows Windows' app mode." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="BackdropOff" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Off" Checked="OnBackdropChanged" />
-                                <RadioButton x:Name="BackdropMica" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Mica" Checked="OnBackdropChanged" />
-                                <RadioButton x:Name="BackdropAcrylic" Style="{StaticResource Segment}" GroupName="Backdrop" Content="Acrylic" Checked="OnBackdropChanged" />
-                            </StackPanel>
-                        </Border>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Transparency" />
-                            <TextBlock x:Name="BackdropText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <StackPanel x:Name="AccentSwatches" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" />
-                        <StackPanel>
-                            <TextBlock Text="Accent colour" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Buttons, toggles and the launch window's progress bar." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="ResetIconButton" Style="{StaticResource Button.Ghost}" Content="Use Bit" Margin="0,0,6,0" Click="OnResetIcon" />
-                            <Button Style="{StaticResource Button.Secondary}" Content="Choose .ico…" Click="OnChooseIcon" />
-                        </StackPanel>
-                        <Image x:Name="IconPreview" DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,14,0" VerticalAlignment="Center" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Shortcut icon" />
-                            <TextBlock x:Name="IconText" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Animate" AutomationProperties.Name="Animate Bit" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimateChanged" Unchecked="OnAnimateChanged" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Animate Bit" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Walking, blinking and the little victory hop. Turn off for a calmer screen." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Divider}" />
-                    <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Animations" AutomationProperties.Name="Interface animations" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimationsChanged" Unchecked="OnAnimationsChanged" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Interface animations" />
-                            <TextBlock Style="{StaticResource Text.Muted}" Text="Pages slide in and cards follow one after another. Also off when Windows' animation effects are off." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Bit and motion">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Animate Bit" Description="Walking, blinking and the little victory hop. Turn off for a calmer screen.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Animate" Style="{StaticResource Toggle}" Checked="OnAnimateChanged" Unchecked="OnAnimateChanged" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Interface animations" Description="Pages slide in. Also off when Windows' animation effects are off.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Animations" Style="{StaticResource Toggle}" Checked="OnAnimationsChanged" Unchecked="OnAnimationsChanged" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Preview launch screen" VerticalAlignment="Center" Click="OnPreview" />
-                        <ui:BitMascot x:Name="Mascot" DockPanel.Dock="Left" Unit="3" Mood="Walk" Margin="0,0,20,0" VerticalAlignment="Center"
-                                        Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Launch screen" Style="{StaticResource Text.H2}" />
-                            <TextBlock x:Name="LaunchThemeText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Style="{StaticResource Segmented}" Margin="0,14,0,0">
-                        <StackPanel x:Name="LaunchThemeSegments" Orientation="Horizontal" />
+            <ui:Section Title="Launch window">
+                <ui:Section.Actions>
+                    <Border Style="{StaticResource Segmented}">
+                        <ui:Flow x:Name="LaunchThemeSegments" />
                     </Border>
-                </StackPanel>
-            </Border>
+                </ui:Section.Actions>
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="LaunchThemeRow" ui:RowsPanel.Wide="True">
+                        <ui:SettingRow.Actions>
+                            <Button Style="{StaticResource Button.Secondary}" Content="See how it looks" Click="OnPreview" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Shortcut icon">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="IconRow" ui:RowsPanel.Wide="True">
+                        <ui:SettingRow.Picture>
+                            <Image x:Name="IconPreview" Width="32" Height="32" />
+                        </ui:SettingRow.Picture>
+                        <ui:SettingRow.Actions>
+                            <ui:Flow Gap="8">
+                                <Button x:Name="ResetIconButton" Style="{StaticResource Button.Ghost}" Content="Use Bit" Click="OnResetIcon" />
+                                <Button Style="{StaticResource Button.Secondary}" Content="Choose .ico…" Click="OnChooseIcon" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

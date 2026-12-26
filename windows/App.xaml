@@ -4,10 +4,11 @@
              ShutdownMode="OnLastWindowClose">
     <Application.Resources>
         <ResourceDictionary>
+            <!-- ThemeManager replaces [0] and [2] with those of the chosen style and theme, by position -->
             <ResourceDictionary.MergedDictionaries>
-                <!-- [0] palette, swapped at runtime by ThemeManager -->
-                <ResourceDictionary Source="UI/Themes/Light.xaml" />
+                <ResourceDictionary Source="UI/Themes/Manual.Light.xaml" />
                 <ResourceDictionary Source="UI/Themes/Styles.xaml" />
+                <ResourceDictionary Source="UI/Themes/Manual.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

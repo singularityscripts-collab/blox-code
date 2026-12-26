@@ -7,16 +7,12 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Install / default launcher banner: a mint-tinted strip with an icon tile -->
-            <Border x:Name="Banner" Visibility="Collapsed" MaxWidth="640" Margin="0,0,0,24" Padding="16,12,12,12" CornerRadius="14" BorderThickness="1"
-                    Background="{DynamicResource Brush.AccentSoft}" BorderBrush="{DynamicResource Brush.AccentLine}">
+            <!-- Install / default launcher banner -->
+            <Border x:Name="Banner" Visibility="Collapsed" MaxWidth="640" Margin="0,8,0,24" Padding="16,12" CornerRadius="{StaticResource Radius.Medium}"
+                    Background="{DynamicResource Brush.AccentSoft}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Margin="0,0,14,0" VerticalAlignment="Center" Background="{DynamicResource Brush.AccentLine}">
-                        <TextBlock Text="&#xE71B;" Style="{StaticResource Text.Icon}" FontSize="15" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" />
-                    </Border>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <CheckBox x:Name="DesktopShortcut" Style="{StaticResource Toggle}" IsChecked="True" Margin="0,0,8,0" ToolTip="Create a desktop shortcut" />
                         <TextBlock x:Name="DesktopShortcutLabel" Text="Desktop icon" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,14,0" />
@@ -65,13 +61,6 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Studio and repair, out of the way -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Style="{StaticResource Button.Ghost}" FontSize="12.5" Padding="12,7" Click="OnOpenStudio"
-                        Foreground="{DynamicResource Brush.TextSecondary}" Content="Open Studio" />
-                <Button Style="{StaticResource Button.Ghost}" FontSize="12.5" Padding="12,7" Click="OnReinstall"
-                        Foreground="{DynamicResource Brush.TextSecondary}" Content="Reinstall Roblox" />
-            </StackPanel>
         </Grid>
     </ScrollViewer>
 </UserControl>

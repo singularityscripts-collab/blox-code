@@ -1,23 +1,29 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using BloxCode.Core;
 using Microsoft.Win32;
 
 namespace BloxCode.UI;
 
-/// <summary>A window that can show the Mica or Acrylic backdrop behind its content.</summary>
-public interface IGlassWindow
-{
-    /// <summary>The brush key the window is painted with when the backdrop is off.</summary>
-    string SolidBackground { get; }
-}
-
+/// <summary>
+/// The interface's two styles, each light or dark. The application merges three dictionaries:
+/// [0] the palette (Themes\Manual|Fase.Light|Dark.xaml), [1] how controls are built, the same in both
+/// (Themes\Styles.xaml), [2] the style's look: fonts, sizes, fills (Themes\Manual|Fase.xaml). Colours
+/// are dynamic resources, so light and dark change on the spot; the look is static, so another style
+/// needs its windows made again (<see cref="MainWindow.Reopen"/>).
+/// </summary>
 public static class ThemeManager
 {
     public static bool IsDark { get; private set; }
 
-    public static void Apply(AppTheme theme)
+    /// <summary>The style on screen: the saved one, once <see cref="Apply"/> has run.</summary>
+    public static AppStyle Style { get; private set; } = AppStyle.Manual;   // What App.xaml starts with.
+
+    /// <summary>Puts the saved style on screen, light or dark.</summary>
+    /// <returns>True when the style changed: windows already open have to be made again.</returns>
+    public static bool Apply(AppTheme theme)
     {
         IsDark = theme switch
         {
@@ -25,61 +31,82 @@ public static class ThemeManager
             AppTheme.Light => false,
             _ => SystemPrefersDark(),
         };
+        bool restyled = Style != Store.Settings.Style;
+        Style = Store.Settings.Style;
 
         var dictionaries = Application.Current.Resources.MergedDictionaries;
-        var palette = new ResourceDictionary
-        {
-            Source = new Uri($"pack://application:,,,/BloxCode;component/UI/Themes/{(IsDark ? "Dark" : "Light")}.xaml"),
-        };
-
-        // Slot 0 is always the palette; Styles.xaml sits after it and resolves brushes dynamically.
-        if (dictionaries.Count > 0)
-            dictionaries[0] = palette;
-        else
-            dictionaries.Add(palette);
-
+        dictionaries[0] = Palette(Style, IsDark);
+        if (restyled)
+            dictionaries[2] = Load(Style.ToString());
         ApplyAccent(Store.Settings.Accent);
 
         foreach (Window window in Application.Current.Windows)
             ApplyChrome(window);
+        return restyled;
     }
 
-    private static readonly string[] AccentKeys = { "Brush.Accent", "Brush.AccentHover", "Brush.AccentSoft", "Brush.AccentLine", "Brush.OnAccent", "Brush.AccentFill" };
+    /// <summary>A style's colours: also set on an element, to draw it in another style than the app's.</summary>
+    public static ResourceDictionary Palette(AppStyle style, bool dark) => Load($"{style}.{(dark ? "Dark" : "Light")}");
 
-    /// <summary>Accent, hover, soft fill, line and text-on-accent for each colour, dark then light.</summary>
-    private static readonly Dictionary<AccentColor, (string[] Dark, string[] Light)> Accents = new()
+    private static ResourceDictionary Load(string name) =>
+        new() { Source = new Uri($"pack://application:,,,/BloxCode;component/UI/Themes/{name}.xaml") };
+
+    // ===== Accent colours =====
+
+    private static readonly string[] AccentKeys = { "Brush.Accent", "Brush.AccentFill", "Brush.AccentHover", "Brush.AccentShade", "Brush.OnAccent" };
+
+    /// <summary>What the manual also paints with the accent; the level keeps its own colours there.</summary>
+    private static readonly (string Key, string Same)[] ManualAccentKeys =
+        { ("Brush.Selected", "Brush.AccentFill"), ("Brush.OnSelected", "Brush.OnAccent"), ("Brush.AccentLine", "Brush.AccentFill") };
+
+    /// <summary>The values of <see cref="AccentKeys"/> for each colour, by style and theme. Checked for contrast on every ground they are used on.</summary>
+    private static readonly Dictionary<(AccentColor, AppStyle, bool Dark), string> Accents = new()
     {
-        [AccentColor.Sky] = (new[] { "#60A5FA", "#82B8FB", "#131F2E", "#1E3A5F", "#071A33" }, new[] { "#1D63C9", "#174FA3", "#E3EDFA", "#BCD3F2", "#FFFFFF" }),
-        [AccentColor.Violet] = (new[] { "#A78BFA", "#BBA5FB", "#1C1830", "#352B5C", "#1A0F3D" }, new[] { "#6D4AD6", "#5838B3", "#EEE9FB", "#D3C7F5", "#FFFFFF" }),
-        [AccentColor.Rose] = (new[] { "#FB7185", "#FC8C9C", "#2A1519", "#4F2630", "#3A0610" }, new[] { "#C2334D", "#A1283F", "#FBE7EA", "#F2C3CC", "#FFFFFF" }),
-        [AccentColor.Amber] = (new[] { "#FBBF24", "#FCCD55", "#2A2210", "#4D3C17", "#2B1D02" }, new[] { "#A86A00", "#8A5700", "#FBF1DC", "#F0D9A8", "#FFFFFF" }),
+        [(AccentColor.Sky, AppStyle.Manual, false)] = "#00687F #00687F #00546A #00546A #FFFFFF",
+        [(AccentColor.Sky, AppStyle.Manual, true)] = "#9AD8F7 #7CCBF2 #9AD8F7 #4FA3CC #17212B",
+        [(AccentColor.Sky, AppStyle.Fase, false)] = "#CDF5F0 #8FDCD4 #B4E8DC #4FB0A5 #2B1512",
+        [(AccentColor.Sky, AppStyle.Fase, true)] = "#8FDCD4 #8FDCD4 #B4E8DC #4FB0A5 #2B1512",
+        [(AccentColor.Violet, AppStyle.Manual, false)] = "#6740C8 #6740C8 #5331A8 #5331A8 #FFFFFF",
+        [(AccentColor.Violet, AppStyle.Manual, true)] = "#DDD2FF #C3AEFF #D3C4FF #9A82E0 #17212B",
+        [(AccentColor.Violet, AppStyle.Fase, false)] = "#EEE5FF #CBB6FF #DCCDFF #9A82D6 #2B1512",
+        [(AccentColor.Violet, AppStyle.Fase, true)] = "#CBB6FF #CBB6FF #DCCDFF #9A82D6 #2B1512",
+        [(AccentColor.Rose, AppStyle.Manual, false)] = "#B8264A #B8264A #981C3B #981C3B #FFFFFF",
+        [(AccentColor.Rose, AppStyle.Manual, true)] = "#FFCCD6 #FF9DAF #FFBDC9 #D9748A #17212B",
+        [(AccentColor.Rose, AppStyle.Fase, false)] = "#FFE1E7 #FFA9BA #FFC2CE #D9748A #2B1512",
+        [(AccentColor.Rose, AppStyle.Fase, true)] = "#FFA9BA #FFA9BA #FFC2CE #D9748A #2B1512",
+        [(AccentColor.Amber, AppStyle.Manual, false)] = "#8F5200 #8F5200 #764300 #764300 #FFFFFF",
+        [(AccentColor.Amber, AppStyle.Manual, true)] = "#FFD0A1 #FFA756 #FFC48A #D97F2B #17212B",
+        [(AccentColor.Amber, AppStyle.Fase, false)] = "#FFE3C2 #FFA64D #FFBE7D #C97420 #2B1512",
+        [(AccentColor.Amber, AppStyle.Fase, true)] = "#FFB066 #FFA64D #FFBE7D #C97420 #2B1512",
     };
 
     /// <summary>
-    /// Mint is the palette's own; other colours are set on the application's resources, which take
-    /// precedence over the merged palette, so every DynamicResource picks them up at once.
+    /// Mint, the default, is the style's own colour; the others are set on the application's resources,
+    /// which take precedence over the merged palette, so every DynamicResource picks them up at once.
     /// </summary>
     public static void ApplyAccent(AccentColor accent)
     {
         var resources = Application.Current.Resources;
-        foreach (string key in AccentKeys)
+        foreach (string key in AccentKeys.Concat(ManualAccentKeys.Select(k => k.Key)))
             resources.Remove(key);
-        if (!Accents.TryGetValue(accent, out var colours))
-            return;
-
-        string[] set = IsDark ? colours.Dark : colours.Light;
-        string[] values = { set[0], set[1], set[2], set[3], set[4], set[0] };
-        for (int i = 0; i < AccentKeys.Length; i++)
+        if (Accents.TryGetValue((accent, Style, IsDark), out string? colours))
         {
-            var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(values[i]));
-            brush.Freeze();
-            resources[AccentKeys[i]] = brush;
+            foreach (var (key, colour) in AccentKeys.Zip(colours.Split(' ')))
+                resources[key] = Brush(colour);
+            if (Style == AppStyle.Manual)
+                foreach (var (key, same) in ManualAccentKeys)
+                    resources[key] = resources[same];
         }
+        resources[ThemedElement.StampKey] = new object();   // What draws itself draws again.
     }
 
-    public static System.Windows.Media.Color Swatch(AccentColor accent) =>
-        (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(
-            Accents.TryGetValue(accent, out var c) ? (IsDark ? c.Dark : c.Light)[0] : IsDark ? "#4ADE9A" : "#077257");
+    /// <summary>The colour an accent gives to buttons and switches in the style on screen.</summary>
+    public static Brush Swatch(AccentColor accent) =>
+        Accents.TryGetValue((accent, Style, IsDark), out string? colours)
+            ? Brush(colours.Split(' ')[1])
+            : (Brush)Application.Current.Resources.MergedDictionaries[0]["Brush.AccentFill"];
+
+    // ===== Windows' own light or dark =====
 
     private static bool _following;
 
@@ -110,6 +137,8 @@ public static class ThemeManager
         return key?.GetValue("AppsUseLightTheme") is int light && light == 0;
     }
 
+    // ===== Window frame =====
+
     /// <summary>Rounded Win11 corners + dark/light DWM frame to match the palette.</summary>
     public static void ApplyChrome(Window window)
     {
@@ -125,8 +154,8 @@ public static class ThemeManager
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         int round = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
-        if (window is IGlassWindow glass)
-            ApplyBackdrop(window, glass, hwnd);
+        if (window is MainWindow)
+            ApplyBackdrop(window, hwnd);
     }
 
     /// <summary>
@@ -136,58 +165,38 @@ public static class ThemeManager
     public static bool BackdropSupported =>
         Environment.OSVersion.Version.Build >= 22621 && SystemTransparencyOn();
 
-    public static bool BackdropActive => Store.Settings.Backdrop != WindowBackdrop.Off && BackdropSupported;
+    /// <summary>Only the manual has a plain frame to see through; the level draws its own sky, and dialogs are solid.</summary>
+    public static bool BackdropActive => Style == AppStyle.Manual && Store.Settings.FrameBackdrop != WindowBackdrop.Off && BackdropSupported;
 
-    // Surfaces inside a see-through window: light or dark veils over the backdrop instead of solid fills.
-    private static readonly (string Key, string Dark, string Light)[] GlassBrushes =
-    {
-        ("Brush.CardFill", "#0BFFFFFF", "#80FFFFFF"),
-        ("Brush.CardBorder", "#14FFFFFF", "#14000000"),
-        ("Brush.Surface", "#0FFFFFFF", "#A6FFFFFF"),
-        ("Brush.SurfaceAlt", "#14FFFFFF", "#0D000000"),
-        ("Brush.Hover", "#12FFFFFF", "#0D000000"),
-        ("Brush.Well", "#33000000", "#0A000000"),
-        ("Brush.Border", "#12FFFFFF", "#12000000"),
-        ("Brush.BorderStrong", "#1FFFFFFF", "#1F000000"),
-    };
-
-    private static void ApplyBackdrop(Window window, IGlassWindow glass, IntPtr hwnd)
+    private static void ApplyBackdrop(Window window, IntPtr hwnd)
     {
         bool on = BackdropActive;
-        var kind = Store.Settings.Backdrop;
 
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
-            target.BackgroundColor = on ? System.Windows.Media.Colors.Transparent : System.Windows.Media.Colors.Black;
+            target.BackgroundColor = on ? Colors.Transparent : Colors.Black;
         if (System.Windows.Shell.WindowChrome.GetWindowChrome(window) is { } chrome && !chrome.IsFrozen)
             chrome.GlassFrameThickness = on ? new Thickness(-1) : new Thickness(0, 0, 0, 1);
         var margins = on ? new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 } : new MARGINS { Bottom = 1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-        int type = !on ? DWMSBT_NONE : kind == WindowBackdrop.Mica ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
+        int type = !on ? DWMSBT_NONE : Store.Settings.FrameBackdrop == WindowBackdrop.Mica ? DWMSBT_MAINWINDOW : DWMSBT_TRANSIENTWINDOW;
         if (BackdropSupported)
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref type, sizeof(int));
 
-        foreach (var (key, dark, light) in GlassBrushes)
+        // The frame's own colour stays, thinned: the text on it has to read over any wallpaper.
+        if (on && window.TryFindResource("Brush.Frame") is SolidColorBrush { Color: var c })
         {
-            if (on)
-                window.Resources[key] = Brush(IsDark ? dark : light);
-            else
-                window.Resources.Remove(key);
+            var veil = new SolidColorBrush(Color.FromArgb(0xCC, c.R, c.G, c.B));
+            veil.Freeze();
+            window.Background = veil;
         }
-
-        // A thin veil of the theme's ground keeps text readable over a busy wallpaper; Acrylic, which
-        // shows the windows behind, gets a little more of it than Mica.
-        if (on)
-            window.Background = Brush(IsDark
-                ? kind == WindowBackdrop.Mica ? "#330E0F11" : "#590E0F11"
-                : kind == WindowBackdrop.Mica ? "#40FAFAFA" : "#73FAFAFA");
         else
-            window.SetResourceReference(Window.BackgroundProperty, glass.SolidBackground);
+            window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Brush.Frame");
     }
 
-    private static System.Windows.Media.SolidColorBrush Brush(string hex)
+    private static SolidColorBrush Brush(string hex)
     {
-        var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         brush.Freeze();
         return brush;
     }
@@ -215,7 +224,6 @@ public static class ThemeManager
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MARGINS { public int Left, Right, Top, Bottom; }
-
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);

@@ -495,7 +495,7 @@ public partial class OptimizePage : UserControl
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
 
-            var segments = new StackPanel { Orientation = Orientation.Horizontal };
+            var segments = new Flow();
             foreach (var (label, close) in new[] { (L.T("Quiet"), false), (L.T("Close"), true) })
             {
                 var segment = new RadioButton { Content = label, GroupName = "program" + app.GetHashCode(), IsChecked = app.Close == close };

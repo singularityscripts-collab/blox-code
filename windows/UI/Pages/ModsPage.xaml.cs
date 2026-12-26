@@ -170,10 +170,10 @@ public partial class ModsPage : UserControl
         return row;
     }
 
-    /// <summary>A pill-shaped segmented control; each option runs its action when picked.</summary>
+    /// <summary>A choice; each option runs its action when picked.</summary>
     private FrameworkElement Segments(IEnumerable<(string Label, bool Selected, Action Pick)> options)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        var panel = new Flow();
         string group = "preset" + Guid.NewGuid().ToString("N");
         foreach (var (label, selected, pick) in options)
         {

@@ -34,6 +34,10 @@ public static partial class Localizer
             case TextBlock { Inlines.Count: <= 1 } block when block.Inlines.FirstInline is null or Run: Swap(element, TextBlock.TextProperty); break;
             case Run { Parent: not TextBlock { Inlines.Count: 1 } }: Swap(element, Run.TextProperty); break;
             case TextBox: Swap(element, FrameworkElement.TagProperty); break;
+            case Block:
+                Swap(element, Block.TitleProperty);
+                Swap(element, Block.DescriptionProperty);
+                break;
             case HeaderedContentControl: Swap(element, HeaderedContentControl.HeaderProperty); break;
             case HeaderedItemsControl: Swap(element, HeaderedItemsControl.HeaderProperty); break;
         }

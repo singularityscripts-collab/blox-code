@@ -311,7 +311,7 @@ public partial class HomePage : UserControl
         // Flat until hovered: just the game's icon, its name and when it was played
         card.Background = System.Windows.Media.Brushes.Transparent;
         card.BorderBrush = System.Windows.Media.Brushes.Transparent;
-        card.SetResourceReference(TagProperty, "Brush.Hover");
+
         card.Click += (_, _) => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.PlaceId}");
 
         var menu = new ContextMenu();
@@ -386,16 +386,5 @@ public partial class HomePage : UserControl
             _window.LaunchRoblox();
         else if (RobloxLink.ToLaunchArgs(Composer.Text) is { } args)
             _window.LaunchRoblox(args);
-    }
-
-    private void OnOpenStudio(object sender, RoutedEventArgs e) => _window.LaunchStudio();
-
-    private void OnReinstall(object sender, RoutedEventArgs e)
-    {
-        if (!MessageDialog.Ask(_window, L.T("Reinstall Roblox?"), L.T("Blox Code will re-download and re-extract Roblox the next time it launches."), L.T("Reinstall now"), L.T("Cancel")))
-            return;
-        Store.State.ForceReinstall = true;
-        Store.SaveState();
-        _window.LaunchRoblox();
     }
 }

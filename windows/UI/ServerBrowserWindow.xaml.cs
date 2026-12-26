@@ -122,7 +122,7 @@ public partial class ServerBrowserWindow : Window
         var track = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Margin = new Thickness(0, 6, 24, 0) };
         track.SetResourceReference(Border.BackgroundProperty, "Brush.ToggleOff");
         var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Width = 126.0 * Math.Clamp(server.Playing / (double)server.MaxPlayers, 0, 1) };
-        fill.SetResourceReference(Border.BackgroundProperty, "Brush.Accent");
+        fill.SetResourceReference(Border.BackgroundProperty, "Brush.AccentFill");
         players.Children.Add(new Grid { Children = { track, fill }, Margin = new Thickness(0, 0, 0, 0) });
         DockPanel.SetDock(players, Dock.Left);
         row.Children.Add(players);
@@ -154,12 +154,4 @@ public partial class ServerBrowserWindow : Window
     private async void OnRetry(object sender, RoutedEventArgs e) => await LoadAsync(reset: _servers.Count == 0);
 
     private async void OnMore(object sender, RoutedEventArgs e) => await LoadAsync(reset: false);
-
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
-
-    private void OnDrag(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ButtonState == MouseButtonState.Pressed && e.OriginalSource is not Button)
-            DragMove();
-    }
 }

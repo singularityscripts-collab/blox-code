@@ -8,13 +8,15 @@
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
-    <Border Padding="24,22,24,18" MouseLeftButtonDown="OnDrag" Background="{DynamicResource Brush.Bg}">
-        <StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                <ui:BitMascot x:Name="Mascot" Unit="1.6" VerticalAlignment="Center" Margin="0,0,12,0"
+    <StackPanel>
+        <ui:DialogBar />
+        <StackPanel Margin="24,18,24,24">
+            <DockPanel Margin="0,0,0,12">
+                <!-- His hop needs room above him, which isn't part of the picture -->
+                <ui:BitMascot x:Name="Mascot" DockPanel.Dock="Left" Unit="2.5" VerticalAlignment="Top" Margin="0,-8,16,0"
                                 Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                <TextBlock x:Name="TitleText" Style="{StaticResource Text.H1}" FontSize="21" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
-            </StackPanel>
+                <TextBlock x:Name="TitleText" Style="{StaticResource Text.DialogTitle}" VerticalAlignment="Center" />
+            </DockPanel>
             <!-- Long text (release notes) scrolls instead of growing past the screen. -->
             <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <TextBlock x:Name="MessageText" Style="{StaticResource Text.Body}" TextWrapping="Wrap" />
@@ -25,5 +27,5 @@
                 <Button x:Name="PrimaryButton" Style="{StaticResource Button.Primary}" Click="OnPrimary" IsDefault="True" />
             </StackPanel>
         </StackPanel>
-    </Border>
+    </StackPanel>
 </Window>

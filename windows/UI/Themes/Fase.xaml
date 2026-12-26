@@ -1,0 +1,297 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:ui="clr-namespace:BloxCode.UI">
+    <!-- "Fase do Bit": a level of a pixel game. Notched corners, buttons with a lip that goes down when
+         pressed, pixel type for titles and buttons. Colours: Fase.Light / Fase.Dark.xaml.
+         Manual.xaml holds the same keys. -->
+
+    <!-- ===== Fonts: all in shared/Fonts. The pixel fonts only have weight Normal, and Rubik nothing heavier
+         than Medium: ask for more and WPF smears a fake bold. ===== -->
+    <FontFamily x:Key="Font.Sans">/Fonts/#Rubik, /Fonts/#Inter, Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Display">/Fonts/#Jersey 10, /Fonts/#Inter, Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Label">/Fonts/#Jersey 20, /Fonts/#Inter, Segoe UI</FontFamily>
+
+    <CornerRadius x:Key="Radius.Small">0</CornerRadius>
+    <CornerRadius x:Key="Radius.Medium">0</CornerRadius>
+    <CornerRadius x:Key="Radius.Large">0</CornerRadius>
+    <CornerRadius x:Key="Radius.Button">0</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">0</CornerRadius>
+    <!-- The side margin of a page's content -->
+    <Thickness x:Key="Page.Margin">40,0</Thickness>
+
+    <Style x:Key="Window.Claude" TargetType="Window" BasedOn="{StaticResource Base.Window}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />
+    </Style>
+
+    <!-- ===== Text ===== -->
+    <!-- Page title -->
+    <Style x:Key="Text.Display" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="56" />
+        <Setter Property="LineHeight" Value="44" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+    </Style>
+    <Style x:Key="Text.H1" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="40" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="Margin" Value="0,8" />
+    </Style>
+    <Style x:Key="Text.DialogTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.H1}">
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+    <!-- Section title -->
+    <Style x:Key="Text.Group" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="LineHeight" Value="32" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="Margin" Value="0,28,0,8" />
+    </Style>
+    <!-- Row title -->
+    <Style x:Key="Text.H2" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </Style>
+    <Style x:Key="Text.Body" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="LineHeight" Value="21" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    </Style>
+    <!-- Description under a row's title -->
+    <Style x:Key="Text.Muted" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="LineHeight" Value="19" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+    </Style>
+    <!-- Table headers -->
+    <Style x:Key="Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style x:Key="Text.Number" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
+        <Setter Property="FontSize" Value="48" />
+    </Style>
+    <!-- The level has no numbered steps: only here so that every key is in both files -->
+    <Style x:Key="Text.Step" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <!-- ===== Buttons ===== -->
+    <Style x:Key="Button.Base" TargetType="Button" BasedOn="{StaticResource Base.Button}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Padding" Value="18,0" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+    </Style>
+    <Style x:Key="Button.Primary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Background" Value="{DynamicResource Brush.AccentFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+        <Setter Property="ui:Look.Lip" Value="4" />
+        <Setter Property="ui:Look.LipBrush" Value="{DynamicResource Brush.AccentShade}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.AccentHover}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.AccentHover}" />
+    </Style>
+    <!-- What the page is for: one per page at most -->
+    <Style x:Key="Button.Main" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+        <Setter Property="MinHeight" Value="60" />
+        <Setter Property="Padding" Value="24,0" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontSize" Value="36" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="ui:Look.Lip" Value="6" />
+    </Style>
+    <Style x:Key="Button.Play" TargetType="Button" BasedOn="{StaticResource Button.Main}">
+        <Setter Property="MinHeight" Value="100" />
+        <Setter Property="FontSize" Value="64" />
+        <Setter Property="ui:Look.Lip" Value="8" />
+    </Style>
+    <Style x:Key="Button.Secondary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Button2}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnButton2}" />
+        <Setter Property="ui:Look.Lip" Value="4" />
+        <Setter Property="ui:Look.LipBrush" Value="{DynamicResource Brush.Button2Shade}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.Button2Hover}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.Button2Hover}" />
+    </Style>
+    <Style x:Key="Button.Chip" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <!-- Quiet: plain words, a box only under the pointer -->
+    <Style x:Key="Button.Ghost" TargetType="Button" BasedOn="{StaticResource Base.Button}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style x:Key="Button.Danger" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Line" Value="1.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.Danger}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Bg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ===== Choices, checks, inputs ===== -->
+    <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Base.Segment}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+    </Style>
+    <Style x:Key="Check" TargetType="CheckBox" BasedOn="{StaticResource Base.Check}" />
+    <Style x:Key="Input" TargetType="TextBox" BasedOn="{StaticResource Base.Input}">
+        <Setter Property="ui:Look.Outside" Value="Visible" />
+    </Style>
+
+    <!-- ===== Slider, progress, scrollbar ===== -->
+    <sys:Double x:Key="Slider.Track">8</sys:Double>
+    <CornerRadius x:Key="Slider.Corner">0</CornerRadius>
+    <CornerRadius x:Key="Progress.Corner">0</CornerRadius>
+    <ControlTemplate x:Key="Slider.Thumb" TargetType="Thumb">
+        <Border Width="16" Height="24" Background="{DynamicResource Brush.Knob}">
+            <Rectangle Width="4" Margin="0,4" Fill="{DynamicResource Brush.OnAccent}" />
+        </Border>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Scroll.Thumb" TargetType="Thumb">
+        <Border Background="Transparent">
+            <Border x:Name="Bar" Width="8" HorizontalAlignment="Left" Background="{DynamicResource Brush.Text}" Opacity="0.7" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bar" Property="Opacity" Value="1" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Scroll.ThumbAcross" TargetType="Thumb">
+        <Border Background="Transparent">
+            <Border x:Name="Bar" Height="8" VerticalAlignment="Top" Background="{DynamicResource Brush.Text}" Opacity="0.7" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bar" Property="Opacity" Value="1" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- ===== Tooltips and menus ===== -->
+    <Style TargetType="ToolTip" BasedOn="{StaticResource Base.ToolTip}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.OnAccent}" />
+        <Setter Property="Foreground" Value="#FFF3E3" />
+    </Style>
+    <Style TargetType="MenuItem" BasedOn="{StaticResource Base.MenuItem}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sans}" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+
+    <!-- ===== Pieces of a page ===== -->
+    <!-- FaseShell shows a page's title and introduction in its strip of sky; here goes only what acts on the page -->
+    <Style TargetType="ui:PageBand">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:PageBand">
+                    <ContentPresenter ContentSource="Actions" HorizontalAlignment="Left" Margin="40,12,40,0" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ui:Section">
+        <Setter Property="Background" Value="{DynamicResource Brush.Depth3}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:Section">
+                    <Border Background="{TemplateBinding Background}">
+                        <StackPanel Margin="{StaticResource Page.Margin}">
+                            <Border Height="16" />
+                            <DockPanel x:Name="Head" MinHeight="36" LastChildFill="True">
+                                <ContentPresenter ContentSource="Actions" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource Text.Group}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock x:Name="Under" Text="{TemplateBinding Description}" Style="{StaticResource Text.Muted}" />
+                            <ContentPresenter />
+                            <Border Height="28" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Title" Value="">
+                            <Setter TargetName="Head" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Description" Value="">
+                            <Setter TargetName="Under" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Index" Value="0">
+                <Setter Property="Background" Value="{DynamicResource Brush.Depth1}" />
+            </Trigger>
+            <Trigger Property="Index" Value="1">
+                <Setter Property="Background" Value="{DynamicResource Brush.Depth2}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="ui:DialogBar">
+        <Setter Property="Height" Value="48" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:DialogBar">
+                    <DockPanel Background="{DynamicResource Scene.Sky1}">
+                        <Rectangle DockPanel.Dock="Bottom" Height="8" Fill="{DynamicResource Scene.Grass1}" />
+                        <Button x:Name="PART_Close" DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" />
+                        <TextBlock Text="Blox Code" FontFamily="{StaticResource Font.Display}" FontSize="24" FontWeight="Normal"
+                                   Margin="24,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.OnFrame}" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Only until Home and the flag editor are redone ===== -->
+    <Style x:Key="Button.Send" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style x:Key="SearchBar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderStrong}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Height" Value="52" />
+        <Setter Property="Padding" Value="14,0,2,0" />
+    </Style>
+    <Style x:Key="Input.Bare" TargetType="TextBox" BasedOn="{StaticResource Base.Input}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="2,4" />
+    </Style>
+    <Style x:Key="Badge" TargetType="Border">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</ResourceDictionary>

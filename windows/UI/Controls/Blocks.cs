@@ -1,0 +1,311 @@
+using System.Collections;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using BloxCode.Core;
+
+namespace BloxCode.UI;
+
+/// <summary>
+/// What pages are made of, the same in both styles: a <see cref="PageBand"/>, then a <see cref="Section"/>
+/// for each group, with its <see cref="SettingRow"/>s in a <see cref="RowsPanel"/>. How each one looks is
+/// in Styles.xaml (shared) and Manual.xaml / Fase.xaml.
+/// </summary>
+public abstract class Block : ContentControl
+{
+    public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
+        nameof(Title), typeof(string), typeof(Block), new PropertyMetadata("", (d, _) => ((Block)d).OnTitleChanged()));
+    public static readonly DependencyProperty DescriptionProperty = DependencyProperty.Register(
+        nameof(Description), typeof(string), typeof(Block), new PropertyMetadata(""));
+    public static readonly DependencyProperty ActionsProperty = Slot(nameof(Actions), typeof(Block));
+
+    public string Title { get => (string)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
+    /// <summary>The sentence under the title.</summary>
+    public string Description { get => (string)GetValue(DescriptionProperty); set => SetValue(DescriptionProperty, value); }
+    /// <summary>A button or a panel of them.</summary>
+    public object? Actions { get => GetValue(ActionsProperty); set => SetValue(ActionsProperty, value); }
+
+    protected Block()
+    {
+        Focusable = false;
+        IsTabStop = false;
+    }
+
+    protected virtual void OnTitleChanged() { }
+
+    // Things put in a slot belong to the block, as its Content does: they inherit from it, and Localizer finds them.
+    private readonly List<object> _slots = new();
+
+    protected static DependencyProperty Slot(string name, Type owner) => DependencyProperty.Register(
+        name, typeof(object), owner, new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, (d, e) =>
+        {
+            var block = (Block)d;
+            if (e.OldValue is DependencyObject old)
+            {
+                block._slots.Remove(old);
+                block.RemoveLogicalChild(old);
+            }
+            if (e.NewValue is DependencyObject added)
+            {
+                block._slots.Add(added);
+                block.AddLogicalChild(added);
+            }
+        }));
+
+    protected override IEnumerator LogicalChildren
+    {
+        get
+        {
+            var content = base.LogicalChildren;
+            while (content?.MoveNext() == true)
+                yield return content.Current;
+            foreach (object slot in _slots.ToArray())
+                yield return slot;
+        }
+    }
+}
+
+/// <summary>A page's title, its one-line introduction (Description) and what acts on the whole page.</summary>
+public sealed class PageBand : Block
+{
+    public PageBand() => Loaded += (_, _) => (Window.GetWindow(this) as MainWindow)?.Shell.ShowBand(this);
+}
+
+/// <summary>A titled group of a page. The style draws it by its place: in the level each one is a layer of ground deeper.</summary>
+public sealed class Section : Block
+{
+    private static readonly DependencyPropertyKey IndexKey = DependencyProperty.RegisterReadOnly(nameof(Index), typeof(int), typeof(Section), new PropertyMetadata(0));
+    public static readonly DependencyProperty IndexProperty = IndexKey.DependencyProperty;
+
+    /// <summary>Its place among the sections showing on the page, from 0.</summary>
+    public int Index => (int)GetValue(IndexProperty);
+
+    public Section()
+    {
+        Loaded += (_, _) => Renumber();
+        IsVisibleChanged += (_, _) => Renumber();
+    }
+
+    private void Renumber()
+    {
+        int index = 0;
+        if (Parent is Panel panel)
+            foreach (var section in panel.Children.OfType<Section>().Where(s => s.Visibility == Visibility.Visible))
+                section.SetValue(IndexKey, index++);
+    }
+}
+
+/// <summary>A filled strip that says something and may offer to act on it.</summary>
+public sealed class Callout : Block { }
+
+/// <summary>
+/// One setting: title, description, and what changes it (Actions). A switch stays at the top right; any
+/// other control goes to the right when there is room for it, and under the description when there isn't.
+/// Content goes under all that, across the row: a list, a slider.
+/// </summary>
+public sealed class SettingRow : Block
+{
+    public static readonly DependencyProperty PictureProperty = Slot(nameof(Picture), typeof(SettingRow));
+
+    public object? Picture { get => GetValue(PictureProperty); set => SetValue(PictureProperty, value); }
+
+    // Named for whoever listens to the screen: the control has no text of its own.
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == ActionsProperty)
+            OnTitleChanged();
+    }
+
+    protected override void OnTitleChanged()
+    {
+        if (Actions is CheckBox box && Title.Length > 0)
+            System.Windows.Automation.AutomationProperties.SetName(box, Title);
+    }
+}
+
+/// <summary>Arranges a <see cref="SettingRow"/>'s pieces: picture, texts, action and content, in this order.</summary>
+public sealed class RowLayout : Panel
+{
+    private const double Beside = 480, PictureGap = 14, ActionGap = 16, Below = 10;
+
+    private Rect _picture, _text, _action, _more;
+
+    private SettingRow? Row => TemplatedParent as SettingRow;
+
+    protected override Size MeasureOverride(Size available) => Place(available.Width, measure: true);
+
+    protected override Size ArrangeOverride(Size size)
+    {
+        Place(size.Width, measure: false);
+        InternalChildren[0].Arrange(_picture);
+        InternalChildren[1].Arrange(_text);
+        InternalChildren[2].Arrange(_action);
+        InternalChildren[3].Arrange(_more);
+        return size;
+    }
+
+    private Size Place(double width, bool measure)
+    {
+        UIElement picture = InternalChildren[0], text = InternalChildren[1], action = InternalChildren[2], more = InternalChildren[3];
+        var free = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        if (measure)
+            picture.Measure(free);
+        double left = picture.DesiredSize.Width > 0 ? picture.DesiredSize.Width + PictureGap : 0;
+        bool isSwitch = Row?.Actions is CheckBox, hasAction = Row?.Actions is not null;
+        bool beside = isSwitch || width >= Beside;
+        if (measure)
+            action.Measure(beside ? free : new Size(Math.Max(0, width - left), double.PositiveInfinity));
+        var act = action.DesiredSize;
+        double textWidth = Math.Max(0, width - left - (beside && act.Width > 0 ? act.Width + ActionGap : 0));
+        if (measure)
+            text.Measure(new Size(textWidth, double.PositiveInfinity));
+
+        double textHeight = text.DesiredSize.Height, top = Math.Max(textHeight, picture.DesiredSize.Height);
+        if (beside)
+            top = Math.Max(top, act.Height);
+        _picture = new Rect(0, 0, picture.DesiredSize.Width, picture.DesiredSize.Height);
+        _text = new Rect(left, beside && !isSwitch ? Math.Max(0, (top - textHeight) / 2) : 0, textWidth, textHeight);
+        if (beside)
+            _action = new Rect(Math.Max(0, width - act.Width), isSwitch ? 0 : (top - act.Height) / 2, act.Width, act.Height);
+        else
+        {
+            bool shows = hasAction && act.Height > 0;
+            _action = new Rect(left, textHeight + (shows ? Below : 0), Math.Min(act.Width, Math.Max(0, width - left)), act.Height);
+            top = Math.Max(top, _action.Bottom);
+        }
+
+        if (measure)
+            more.Measure(new Size(width, double.PositiveInfinity));
+        double under = more.DesiredSize.Height > 0 ? Below : 0;
+        _more = new Rect(0, top + under, double.IsInfinity(width) ? more.DesiredSize.Width : width, more.DesiredSize.Height);
+        return new Size(double.IsInfinity(width) ? left + text.DesiredSize.Width + act.Width : width, _more.Bottom);
+    }
+}
+
+/// <summary>
+/// Rows in as many columns as fit (three at most), read left to right and then down. The rows of a line
+/// share the tallest one's height. The manual rules a line under each line of rows but the last.
+/// </summary>
+public sealed class RowsPanel : Panel
+{
+    private const double Narrowest = 296;
+
+    public static readonly DependencyProperty WideProperty = DependencyProperty.RegisterAttached(
+        "Wide", typeof(bool), typeof(RowsPanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
+
+    /// <summary>The row takes the whole width: a list, a text field, four or more choices.</summary>
+    public static bool GetWide(DependencyObject o) => (bool)o.GetValue(WideProperty);
+    public static void SetWide(DependencyObject o, bool value) => o.SetValue(WideProperty, value);
+
+    private static readonly DependencyProperty LineBrushProperty = DependencyProperty.Register(
+        "LineBrush", typeof(Brush), typeof(RowsPanel), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private readonly List<(UIElement Row, Rect Cell)> _cells = new();
+    private readonly List<Rect> _lines = new();
+
+    public RowsPanel() => SetResourceReference(LineBrushProperty, "Brush.Border");
+
+    protected override Size MeasureOverride(Size available)
+    {
+        bool manual = ThemeManager.Style == AppStyle.Manual;
+        double gap = manual ? 32 : 36, above = manual ? 12 : 10, below = manual ? 13 : 10;
+        double width = double.IsInfinity(available.Width) ? Narrowest * 2 + gap : available.Width;
+        int columns = Math.Clamp((int)Math.Floor((width + gap) / (Narrowest + gap)), 1, 3);
+        double column = Math.Floor((width - gap * (columns - 1)) / columns);
+
+        _cells.Clear();
+        _lines.Clear();
+        double y = 0;
+        var line = new List<UIElement>();
+        void Finish()
+        {
+            if (line.Count == 0)
+                return;
+            double height = line.Max(r => r.DesiredSize.Height);
+            double cell = line.Count == 1 && GetWide(line[0]) ? width : column;
+            for (int i = 0; i < line.Count; i++)
+            {
+                _cells.Add((line[i], new Rect(i * (column + gap), y + above, cell, height)));
+                if (manual)
+                    _lines.Add(new Rect(i * (column + gap), y + above + height + below - 1, cell, 1));
+            }
+            y += above + height + below;
+            line.Clear();
+        }
+
+        foreach (UIElement row in InternalChildren)
+        {
+            if (row.Visibility == Visibility.Collapsed)
+                continue;
+            bool wide = GetWide(row);
+            if (wide || line.Count == columns)
+                Finish();
+            row.Measure(new Size(wide ? width : column, double.PositiveInfinity));
+            line.Add(row);
+            if (wide)
+                Finish();
+        }
+        double last = y;
+        Finish();
+        // Nothing follows the last line of rows, so no rule under it.
+        double lastTop = _cells.Count == 0 ? last : _cells[^1].Cell.Y;
+        _lines.RemoveAll(l => l.Y > lastTop);
+        InvalidateVisual();
+        return new Size(width, manual && _cells.Count > 0 ? y - below : y);   // The next section leaves its own room.
+    }
+
+    protected override Size ArrangeOverride(Size size)
+    {
+        foreach (var (row, cell) in _cells)
+            row.Arrange(cell);
+        return size;
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        double pixel = 1 / VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        foreach (var line in _lines)
+            dc.DrawRectangle((Brush)GetValue(LineBrushProperty), null, new Rect(line.X, Math.Round(line.Y / pixel) * pixel, line.Width, Math.Max(pixel, Math.Round(line.Height / pixel) * pixel)));
+    }
+}
+
+/// <summary>The manual's page heading: title, introduction and actions. The introduction stands on the title's baseline when it fits beside it, and goes under it when it doesn't.</summary>
+public sealed class BandLayout : Panel
+{
+    private const double Gap = 18;
+    private Rect _title, _intro, _actions;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var free = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        UIElement title = InternalChildren[0], intro = InternalChildren[1], actions = InternalChildren[2];
+        actions.Measure(free);
+        title.Measure(free);
+        intro.Measure(free);
+        double width = double.IsInfinity(available.Width) ? title.DesiredSize.Width + Gap + intro.DesiredSize.Width + actions.DesiredSize.Width : available.Width;
+        double room = Math.Max(0, width - (actions.DesiredSize.Width > 0 ? actions.DesiredSize.Width + Gap : 0));
+        _title = new Rect(new Point(), title.DesiredSize);
+        if (title.DesiredSize.Width + Gap + intro.DesiredSize.Width <= room)
+            _intro = new Rect(new Point(_title.Right + Gap, Math.Max(0, Baseline(title) - Baseline(intro))), intro.DesiredSize);
+        else
+        {
+            intro.Measure(new Size(room, double.PositiveInfinity));
+            _intro = new Rect(new Point(0, _title.Bottom + 4), intro.DesiredSize);
+        }
+        double height = Math.Max(Math.Max(_title.Bottom, _intro.Bottom), actions.DesiredSize.Height);
+        _actions = new Rect(Math.Max(0, width - actions.DesiredSize.Width), 0, actions.DesiredSize.Width, actions.DesiredSize.Height);
+        return new Size(width, height);
+    }
+
+    private static double Baseline(UIElement text) => text is TextBlock block ? block.BaselineOffset : text.DesiredSize.Height;
+
+    protected override Size ArrangeOverride(Size size)
+    {
+        InternalChildren[0].Arrange(_title);
+        InternalChildren[1].Arrange(_intro);
+        InternalChildren[2].Arrange(_actions);
+        return size;
+    }
+}

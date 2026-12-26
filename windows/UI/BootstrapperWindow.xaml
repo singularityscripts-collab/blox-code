@@ -20,7 +20,7 @@
 
         <!-- Title bar -->
         <DockPanel Margin="18,0,0,0">
-            <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" Click="OnCancel" ToolTip="Cancel" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Foreground="{DynamicResource Brush.Text}" Content="&#xE8BB;" Click="OnCancel" ToolTip="Cancel" />
             <TextBlock FontFamily="{StaticResource Font.Mono}" FontWeight="Medium" FontSize="13" VerticalAlignment="Center"
                        Foreground="{DynamicResource Brush.TextMuted}"><Run Text="blox code" /><Run Text="_" Foreground="{DynamicResource Brush.Accent}" /></TextBlock>
         </DockPanel>

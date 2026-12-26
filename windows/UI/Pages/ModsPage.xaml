@@ -1,6 +1,7 @@
 <UserControl x:Class="BloxCode.UI.Pages.ModsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="640" Margin="40,18,40,40">
             <DockPanel>
@@ -28,7 +29,7 @@
 
             <!-- Tabs: everything, one group, or just your files -->
             <Border Style="{StaticResource Segmented}" HorizontalAlignment="Left" Margin="0,10,0,0">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" />
+                <ui:Flow x:Name="Tabs" />
             </Border>
 
             <!-- Bloxstrap's ready-made presets (ModPresets), built in code -->

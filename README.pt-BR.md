@@ -144,5 +144,6 @@ MultiBloxy (Zgoly) ou a VinegarHQ (Sober). O fluxo de atualização e abertura f
 abrir várias janelas no MultiBloxy; os dois foram reescritos do zero (veja
 [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md)). Os arquivos dos presets de mods vêm do
 [Bloxstrap](https://github.com/bloxstraplabs/bloxstrap) (MIT, licença em [shared/ModPresets](shared/ModPresets)). As fontes
-[Inter](https://github.com/rsms/inter) e [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) usam a SIL Open Font
-License 1.1 (licenças em [shared/Fonts](shared/Fonts)).
+[Archivo](https://github.com/Omnibus-Type/Archivo), [Jersey](https://github.com/scfried/soft-type-jersey),
+[Rubik](https://github.com/googlefonts/rubik), [Inter](https://github.com/rsms/inter) e
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) usam a SIL Open Font License 1.1 (licenças em [shared/Fonts](shared/Fonts)).

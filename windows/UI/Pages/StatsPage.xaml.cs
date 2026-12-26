@@ -88,7 +88,7 @@ public partial class StatsPage : UserControl
                 CornerRadius = new CornerRadius(3),
                 ToolTip = $"{day:ddd d MMM}: {(time > TimeSpan.Zero ? GameHistory.Duration(time) : L.T("no play"))}",
             };
-            bar.SetResourceReference(Border.BackgroundProperty, time > TimeSpan.Zero ? "Brush.Accent" : "Brush.Border");
+            bar.SetResourceReference(Border.BackgroundProperty, time > TimeSpan.Zero ? "Brush.AccentFill" : "Brush.Border");
             Grid.SetColumn(bar, i);
             DayChart.Children.Add(bar);
         }
@@ -133,7 +133,7 @@ public partial class StatsPage : UserControl
         back.SetResourceReference(Border.BackgroundProperty, "Brush.Border");
         track.Children.Add(back);
         var fill = new Border { CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left };
-        fill.SetResourceReference(Border.BackgroundProperty, "Brush.Accent");
+        fill.SetResourceReference(Border.BackgroundProperty, "Brush.AccentFill");
         track.Children.Add(fill);
         track.SizeChanged += (_, e) => fill.Width = e.NewSize.Width * Math.Clamp(game.Time.TotalSeconds / most, 0, 1);
         text.Children.Add(track);

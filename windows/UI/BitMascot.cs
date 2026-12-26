@@ -6,6 +6,9 @@ namespace BloxCode.UI;
 
 public enum MascotMood { Idle, Walk, Work, Happy, Sad }
 
+/// <summary>What a block of Bit is, which gives its colour.</summary>
+internal enum BitPart { Top, Body, Shade, Screen, Glow, Spark, SparkDim }
+
 /// <summary>
 /// Bit, Blox Code's mascot: a building block whose face is a terminal screen, with an antenna
 /// spark that pulses like a signal. Drawn as pixel art on a 16 x 17 grid of square cells.
@@ -18,13 +21,13 @@ public enum MascotMood { Idle, Walk, Work, Happy, Sad }
 /// </summary>
 public sealed class BitMascot : FrameworkElement
 {
-    private const int Columns = 16;
-    private const int Rows = 17;
+    internal const int Columns = 16;
+    internal const int Rows = 17;
     private const int Headroom = 3;   // spare cells above for the hop
 
-    private static readonly Brush Glow = Frozen(Color.FromRgb(0xFF, 0xF1, 0xE6));
-    private static readonly Brush Spark = Frozen(Color.FromRgb(0xFF, 0xC8, 0x5A));
-    private static readonly Brush SparkDim = Frozen(Color.FromRgb(0x8A, 0x6A, 0x3A));
+    internal static readonly Brush Glow = Frozen(Color.FromRgb(0xFF, 0xF1, 0xE6));
+    internal static readonly Brush Spark = Frozen(Color.FromRgb(0xFF, 0xC8, 0x5A));
+    internal static readonly Brush SparkDim = Frozen(Color.FromRgb(0x8A, 0x6A, 0x3A));
 
     // Code lines the screen scrolls through while working: (x, width).
     private static readonly (int X, int W)[] CodeLines = { (4, 5), (6, 3), (5, 6), (4, 4), (6, 2) };
@@ -128,9 +131,29 @@ public sealed class BitMascot : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double u = Unit;
-        int f = IsAnimated ? _frame : 0;
-        var mood = Mood;
+        foreach (var (x, y, w, h, part) in Pose(Mood, IsAnimated ? _frame : 0, IsAnimated))
+        {
+            var brush = part switch
+            {
+                BitPart.Top => _top,
+                BitPart.Body => Body,
+                BitPart.Shade => _shade,
+                BitPart.Screen => Eye,
+                BitPart.Glow => Glow,
+                BitPart.Spark => Spark,
+                _ => SparkDim,
+            };
+            dc.DrawRectangle(brush, null, new Rect(x * u, (y + Headroom) * u, w * u, h * u));
+        }
+    }
 
+    /// <summary>
+    /// Bit's blocks in one frame of a mood, in cells, in the order they are painted. Row 0 is the
+    /// antenna's top at rest; a hop goes above it. <see cref="BitModel"/> builds the solid Bit from these.
+    /// </summary>
+    internal static List<(int X, int Y, int W, int H, BitPart Part)> Pose(MascotMood mood, int f, bool animated)
+    {
+        var blocks = new List<(int, int, int, int, BitPart)>(24);
         int bob = mood switch
         {
             MascotMood.Happy => new[] { 0, -2, -3, -2, 0, 0 }[f % 6],
@@ -138,74 +161,74 @@ public sealed class BitMascot : FrameworkElement
             MascotMood.Idle => f / 6 % 2 == 1 ? 1 : 0,
             _ => 0,
         };
-        int y0 = Headroom + 3 + bob;   // top row of the block
+        int y0 = 3 + bob;   // top row of the block
 
-        void R(int x, int y, int w, int h, Brush b) => dc.DrawRectangle(b, null, new Rect(x * u, y * u, w * u, h * u));
+        void R(int x, int y, int w, int h, BitPart part) => blocks.Add((x, y, w, h, part));
 
         // Antenna with a spark that pulses.
         bool sparkOn = mood switch
         {
             MascotMood.Sad => false,
             MascotMood.Happy => true,
-            _ => !IsAnimated || f % 4 < 2,
+            _ => !animated || f % 4 < 2,
         };
-        R(7, y0 - 3, 2, 2, sparkOn ? Spark : SparkDim);
-        R(7, y0 - 1, 2, 1, _shade);
+        R(7, y0 - 3, 2, 2, sparkOn ? BitPart.Spark : BitPart.SparkDim);
+        R(7, y0 - 1, 2, 1, BitPart.Shade);
 
         // The block: rounded corners, lit top, shaded right side and bottom.
-        R(2, y0, 12, 1, _top);
-        R(1, y0 + 1, 14, 1, _top);
-        R(1, y0 + 2, 13, 9, Body);
-        R(14, y0 + 2, 1, 9, _shade);
-        R(2, y0 + 11, 12, 1, _shade);
+        R(2, y0, 12, 1, BitPart.Top);
+        R(1, y0 + 1, 14, 1, BitPart.Top);
+        R(1, y0 + 2, 13, 9, BitPart.Body);
+        R(14, y0 + 2, 1, 9, BitPart.Shade);
+        R(2, y0 + 11, 12, 1, BitPart.Shade);
 
         // Arms: little nubs, raised in turn while typing, both up when happy.
         bool leftUp = mood == MascotMood.Happy || (mood == MascotMood.Work && f % 2 == 0);
         bool rightUp = mood == MascotMood.Happy || (mood == MascotMood.Work && f % 2 == 1);
-        R(0, y0 + (leftUp ? 4 : 6), 1, 2, _shade);
-        R(15, y0 + (rightUp ? 4 : 6), 1, 2, _shade);
+        R(0, y0 + (leftUp ? 4 : 6), 1, 2, BitPart.Shade);
+        R(15, y0 + (rightUp ? 4 : 6), 1, 2, BitPart.Shade);
 
         // Screen face.
-        R(4, y0 + 3, 8, 1, Eye);
-        R(3, y0 + 4, 10, 4, Eye);
-        R(4, y0 + 8, 8, 1, Eye);
+        R(4, y0 + 3, 8, 1, BitPart.Screen);
+        R(3, y0 + 4, 10, 4, BitPart.Screen);
+        R(4, y0 + 8, 8, 1, BitPart.Screen);
 
         if (mood == MascotMood.Work)
         {
             for (int i = 0; i < 3; i++)
             {
                 var (x, w) = CodeLines[(i + f) % CodeLines.Length];
-                R(x, y0 + 4 + i * 2, w, 1, Glow);
+                R(x, y0 + 4 + i * 2, w, 1, BitPart.Glow);
             }
         }
         else
         {
-            bool blink = IsAnimated && mood != MascotMood.Happy && f % 14 == 13;
+            bool blink = animated && mood != MascotMood.Happy && f % 14 == 13;
             foreach (int ex in new[] { 5, 9 })
             {
                 if (mood == MascotMood.Happy)
                 {
-                    R(ex, y0 + 5, 1, 1, Glow);
-                    R(ex + 1, y0 + 4, 1, 1, Glow);
+                    R(ex, y0 + 5, 1, 1, BitPart.Glow);
+                    R(ex + 1, y0 + 4, 1, 1, BitPart.Glow);
                 }
                 else if (mood == MascotMood.Sad)
-                    R(ex, y0 + 4, 2, 1, Glow);
+                    R(ex, y0 + 4, 2, 1, BitPart.Glow);
                 else if (blink)
-                    R(ex, y0 + 5, 2, 1, Glow);
+                    R(ex, y0 + 5, 2, 1, BitPart.Glow);
                 else
-                    R(ex, y0 + 4, 2, 2, Glow);
+                    R(ex, y0 + 4, 2, 2, BitPart.Glow);
             }
 
             // The mouth is a cursor that blinks like a prompt; a small frown when sad.
             if (mood == MascotMood.Sad)
             {
-                R(7, y0 + 6, 2, 1, Glow);
-                R(6, y0 + 7, 1, 1, Glow);
-                R(9, y0 + 7, 1, 1, Glow);
+                R(7, y0 + 6, 2, 1, BitPart.Glow);
+                R(6, y0 + 7, 1, 1, BitPart.Glow);
+                R(9, y0 + 7, 1, 1, BitPart.Glow);
             }
-            else if (mood == MascotMood.Happy || !IsAnimated || f % 4 < 2)
+            else if (mood == MascotMood.Happy || !animated || f % 4 < 2)
             {
-                R(7, y0 + 7, 2, 1, Glow);
+                R(7, y0 + 7, 2, 1, BitPart.Glow);
             }
         }
 
@@ -213,14 +236,15 @@ public sealed class BitMascot : FrameworkElement
         bool liftLeft = mood == MascotMood.Walk && f % 2 == 0;
         bool liftRight = mood == MascotMood.Walk && f % 2 == 1;
         int legLength = mood == MascotMood.Happy && bob < 0 ? 1 : 2 - bob;
-        R(3, y0 + 12, 2, liftLeft ? 1 : legLength, _shade);
-        R(11, y0 + 12, 2, liftRight ? 1 : legLength, _shade);
+        R(3, y0 + 12, 2, liftLeft ? 1 : legLength, BitPart.Shade);
+        R(11, y0 + 12, 2, liftRight ? 1 : legLength, BitPart.Shade);
+        return blocks;
     }
 
-    private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+    internal static Color Mix(Color a, Color b, double t) => Color.FromRgb(
         (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
-    private static Brush Frozen(Color color)
+    internal static Brush Frozen(Color color)
     {
         var brush = new SolidColorBrush(color);
         brush.Freeze();

@@ -1,6 +1,7 @@
 <UserControl x:Class="BloxCode.UI.Pages.FastFlagsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.UI">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel MaxWidth="640" Margin="40,8,40,40">
             <TextBlock Text="Fast Flags" Style="{StaticResource Text.H1}" />
@@ -12,7 +13,7 @@
                 <StackPanel>
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel x:Name="GraphicsSegments" Orientation="Horizontal" />
+                            <ui:Flow x:Name="GraphicsSegments" />
                         </Border>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="Graphics preset" Style="{StaticResource Text.H2}" />
@@ -36,7 +37,7 @@
 
             <!-- Fast Flag editor entry, like Bloxstrap's "Fast Flag Editor" card -->
             <Button Style="{StaticResource Button.Base}" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
-                    Tag="{DynamicResource Brush.SurfaceAlt}" HorizontalContentAlignment="Stretch" Padding="20,16" Margin="0,0,0,14" Click="OnOpenEditor">
+                    ui:Look.Hover="{DynamicResource Brush.SurfaceAlt}" HorizontalContentAlignment="Stretch" Padding="20,16" Margin="0,0,0,14" Click="OnOpenEditor">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.TextMuted}" />
                     <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10" Background="{DynamicResource Brush.AccentSoft}" Margin="0,0,14,0">
@@ -103,7 +104,7 @@
 
                     <DockPanel Margin="0,4">
                         <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel x:Name="RendererSegments" Orientation="Horizontal" />
+                            <ui:Flow x:Name="RendererSegments" />
                         </Border>
                         <StackPanel>
                             <TextBlock Text="Rendering API" />
@@ -114,7 +115,7 @@
 
                     <DockPanel Margin="0,4">
                         <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel x:Name="MsaaSegments" Orientation="Horizontal" />
+                            <ui:Flow x:Name="MsaaSegments" />
                         </Border>
                         <StackPanel>
                             <TextBlock Text="Anti-aliasing (MSAA)" />
@@ -162,7 +163,7 @@
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel x:Name="FrameCapRow" Margin="0,4">
                         <Border DockPanel.Dock="Right" Style="{StaticResource Segmented}" VerticalAlignment="Center">
-                            <StackPanel x:Name="FrameCapSegments" Orientation="Horizontal" />
+                            <ui:Flow x:Name="FrameCapSegments" />
                         </Border>
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="FPS limit" />

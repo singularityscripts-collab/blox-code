@@ -191,7 +191,7 @@ public partial class BehaviourPage : UserControl
         try
         {
             var result = await Backup.RestoreAsync(dialog.FileName);
-            ThemeManager.Apply(Store.Settings.Theme);
+            bool restyled = ThemeManager.Apply(Store.Settings.Theme);
             _window.RefreshMascots();
             JumpLists.Refresh();
             MessageDialog.Show(_window, L.T("Setup restored"), L.F($"{result.Settings} settings, {result.Flags} Fast Flags and {result.Mods} mod files are back.")
@@ -199,7 +199,10 @@ public partial class BehaviourPage : UserControl
                 + (result.SkippedMods > 0 ? L.F($" {result.SkippedMods} files that aren't safe as mods were left out.") : "")
                 + L.F($"\n\nHow things were before: {Backup.BeforeRestore}"));
             // A fresh page: this one's switches still show, and would save, what was set before.
-            _window.ShowPage(new BehaviourPage(_window));
+            if (restyled)
+                _window.Reopen("Behaviour");
+            else
+                _window.ShowPage(new BehaviourPage(_window));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

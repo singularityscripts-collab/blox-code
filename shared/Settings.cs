@@ -6,6 +6,12 @@ namespace BloxCode.Core;
 
 public enum AppTheme { System, Light, Dark }
 
+/// <summary>
+/// Windows: the look of the whole interface, light or dark either way. Manual is an assembly manual
+/// (yellow frame, numbered steps), Fase a level of a pixel game.
+/// </summary>
+public enum AppStyle { Manual, Fase }
+
 public enum AccentColor { Mint, Sky, Violet, Rose, Amber }
 
 /// <summary>What shows through the window: nothing, the wallpaper (Mica) or what is behind it, blurred (Acrylic).</summary>
@@ -19,6 +25,9 @@ public sealed class Settings
     public const string DefaultChannel = "production";
 
     public AppTheme Theme { get; set; } = AppTheme.System;
+    /// <summary>Windows: the interface's style. A name this version doesn't know reads as the default.</summary>
+    [JsonConverter(typeof(KnownOrDefault<AppStyle>))]
+    public AppStyle Style { get; set; } = AppStyle.Manual;
     public string Channel { get; set; } = DefaultChannel;
     public bool AnimateMascot { get; set; } = true;
     /// <summary>Page transitions and the other small interface animations.</summary>
@@ -46,8 +55,11 @@ public sealed class Settings
     public string? PinnedVersion { get; set; }
     /// <summary>The highlight colour across the app and the launch window.</summary>
     public AccentColor Accent { get; set; } = AccentColor.Mint;
-    /// <summary>The see-through window background, where the system supports it.</summary>
+    /// <summary>Up to 1.15, on by default, so what is saved says nothing. Kept for going back to those versions; see <see cref="FrameBackdrop"/>.</summary>
     public WindowBackdrop Backdrop { get; set; } = WindowBackdrop.Acrylic;
+    /// <summary>Windows: what shows through the window's frame, where the system supports it.</summary>
+    [JsonConverter(typeof(KnownOrDefault<WindowBackdrop>))]
+    public WindowBackdrop FrameBackdrop { get; set; } = WindowBackdrop.Off;
     /// <summary>Windows: the launch window's look.</summary>
     public LaunchTheme LaunchTheme { get; set; } = LaunchTheme.Bit;
     /// <summary>Windows: an .ico for the Blox Code shortcuts and windows; null keeps Bit.</summary>
@@ -63,6 +75,23 @@ public sealed class Settings
     public Dictionary<long, string> GameProfiles { get; set; } = new();
     /// <summary>Windows: the Optimize page (see Optimizer).</summary>
     public OptimizerSettings Optimizer { get; set; } = new();
+}
+
+/// <summary>
+/// An enum kept as text whose unknown names read as its first value: a file written by a newer
+/// version, or by hand, must not cost the user every other setting.
+/// </summary>
+public sealed class KnownOrDefault<T> : JsonConverter<T> where T : struct, Enum
+{
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return Enum.TryParse(reader.GetString(), ignoreCase: true, out T value) && Enum.IsDefined(value) ? value : default;
+        reader.Skip();
+        return default;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
 
 /// <summary>A program that opens with Roblox.</summary>

@@ -1540,7 +1540,7 @@ Check("I5", "todo texto do app tem tradução, com os mesmos espaços para valor
     }
     foreach (string file in files.Where(f => f.EndsWith(".xaml")))
         foreach (var element in System.Xml.Linq.XDocument.Load(file).Descendants())
-            foreach (var a in element.Attributes().Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "ToolTip" or "Title" or "AutomationProperties.Name"
+            foreach (var a in element.Attributes().Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "ToolTip" or "Title" or "Description" or "AutomationProperties.Name"
                                                               || (a.Name.LocalName == "Tag" && element.Name.LocalName == "TextBox")))
                 if (!a.Value.StartsWith('{') && System.Text.RegularExpressions.Regex.IsMatch(a.Value, @"\p{L}{2}") && !pt.ContainsKey(a.Value))
                     missing.Add($"{Path.GetFileName(file)}: {a.Value}");
@@ -1648,6 +1648,30 @@ Check("V1b", "um State.json ilegível na hora não é sobrescrito só para anota
         Store.Load();
     Expect(File.ReadAllText(Paths.StateFile) == good, "sobrescreveu");
     Store.Load();
+});
+
+Check("V1c", "um estilo que esta versão não conhece vira o padrão, sem perder as outras configurações", () =>
+{
+    string good = File.ReadAllText(Paths.SettingsFile);
+    try
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(good)!.AsObject();
+        json["Style"] = "Hologram";
+        json["FrameBackdrop"] = 77;
+        json["Channel"] = "zteste";
+        File.WriteAllText(Paths.SettingsFile, json.ToJsonString());
+        Store.Load();
+        Expect(Store.Settings is { Style: AppStyle.Manual, FrameBackdrop: WindowBackdrop.Off, Channel: "zteste" }, $"{Store.Settings.Style} {Store.Settings.Channel}");
+        json["Style"] = "Fase";
+        File.WriteAllText(Paths.SettingsFile, json.ToJsonString());
+        Store.Load();
+        Expect(Store.Settings.Style == AppStyle.Fase, "não leu o estilo salvo");
+    }
+    finally
+    {
+        File.WriteAllText(Paths.SettingsFile, good);
+        Store.Load();
+    }
 });
 
 Check("V2", "queda de energia no meio do jogo não infla o tempo jogado", () =>

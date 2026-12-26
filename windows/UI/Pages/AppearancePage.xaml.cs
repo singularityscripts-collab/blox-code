@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using BloxCode.Core;
 
 namespace BloxCode.UI.Pages;
@@ -15,18 +16,22 @@ public partial class AppearancePage : UserControl
         InitializeComponent();
         Localizer.Apply(this);
 
+        StyleManual.Content = new StylePreview(AppStyle.Manual);
+        StyleFase.Content = new StylePreview(AppStyle.Fase);
+        (Store.Settings.Style == AppStyle.Fase ? StyleFase : StyleManual).IsChecked = true;
         (Store.Settings.Theme switch
         {
             AppTheme.Light => ThemeLight,
             AppTheme.Dark => ThemeDark,
             _ => ThemeSystem,
         }).IsChecked = true;
-        (Store.Settings.Backdrop switch
+        (Store.Settings.FrameBackdrop switch
         {
-            WindowBackdrop.Off => BackdropOff,
             WindowBackdrop.Mica => BackdropMica,
-            _ => BackdropAcrylic,
+            WindowBackdrop.Acrylic => BackdropAcrylic,
+            _ => BackdropOff,
         }).IsChecked = true;
+        BackdropChoice.IsEnabled = ThemeManager.Style == AppStyle.Manual;
         (Store.Settings.Language switch
         {
             AppLanguage.English => LanguageEnglish,
@@ -36,7 +41,6 @@ public partial class AppearancePage : UserControl
         RefreshBackdropText();
         Animate.IsChecked = Store.Settings.AnimateMascot;
         Animations.IsChecked = Store.Settings.Animations;
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
         BuildAccentSwatches();
         BuildLaunchThemes();
         RefreshIcon();
@@ -60,11 +64,11 @@ public partial class AppearancePage : UserControl
         RefreshLaunchThemeText();
     }
 
-    private void RefreshLaunchThemeText() => LaunchThemeText.Text = Store.Settings.LaunchTheme switch
+    private void RefreshLaunchThemeText() => LaunchThemeRow.Description = Store.Settings.LaunchTheme switch
     {
         LaunchTheme.Minimal => L.T("Just what is happening and a thin bar."),
         LaunchTheme.Terminal => L.T("A progress bar drawn in text, like a terminal."),
-        _ => L.T("Bit walks the progress bar while Roblox downloads and types away while it unpacks."),
+        _ => L.T("Bit keeps you company while Roblox downloads and opens."),
     } + L.T(" The preview fakes a download and launches nothing.");
 
     private void BuildAccentSwatches()
@@ -72,20 +76,18 @@ public partial class AppearancePage : UserControl
         AccentSwatches.Children.Clear();
         foreach (var accent in Enum.GetValues<AccentColor>())
         {
-            bool selected = accent == Store.Settings.Accent;
-            var dot = new System.Windows.Shapes.Ellipse { Width = 18, Height = 18, Fill = new System.Windows.Media.SolidColorBrush(ThemeManager.Swatch(accent)) };
-            var ring = new Border
+            string name = accent == AccentColor.Mint ? L.T("The style's own colour") : L.T(accent.ToString());
+            var ring = new StyleBox
             {
-                Width = 28, Height = 28, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(2),
-                Child = dot, Background = System.Windows.Media.Brushes.Transparent,
+                Width = 32, Height = 32, Background = Brushes.Transparent, BorderThickness = 2, Padding = new Thickness(5),
+                Child = new StyleBox { Background = ThemeManager.Swatch(accent) },
             };
-            if (selected)
-                ring.SetResourceReference(Border.BorderBrushProperty, "Brush.Text");
-            else
-                ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
-            var button = new Button { Content = ring, Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(0), ToolTip = L.T(accent.ToString()), Cursor = System.Windows.Input.Cursors.Hand };
+            if (accent == Store.Settings.Accent)
+                ring.SetResourceReference(StyleBox.BorderBrushProperty, "Brush.Text");
+            var button = new Button { Content = ring, ToolTip = name, Cursor = System.Windows.Input.Cursors.Hand };
+            button.SetResourceReference(FocusVisualStyleProperty, "Focus.Ring");
             button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
-            System.Windows.Automation.AutomationProperties.SetName(button, L.F($"{L.T(accent.ToString())} accent"));
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
             button.Click += (_, _) =>
             {
                 Store.Settings.Accent = accent;
@@ -100,7 +102,7 @@ public partial class AppearancePage : UserControl
     private void RefreshIcon()
     {
         string? custom = Installer.CustomIcon;
-        IconText.Text = custom is null
+        IconRow.Description = custom is null
             ? L.T("Bit, on the Start menu, desktop and Apps & Features.")
             : Installer.IsInstalled ? L.T("Your icon, on the Start menu, desktop and Apps & Features.") : L.T("Your icon, used once Blox Code is installed.");
         ResetIconButton.IsEnabled = custom is not null;
@@ -150,6 +152,19 @@ public partial class AppearancePage : UserControl
         Store.SaveSettings();
     }
 
+    private void OnStyleChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        Store.Settings.Style = StyleFase.IsChecked == true ? AppStyle.Fase : AppStyle.Manual;
+        Store.SaveSettings();
+        // After this click is done with: the window it belongs to is replaced.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (ThemeManager.Apply(Store.Settings.Theme))
+                _window.Reopen("Appearance");
+        });
+    }
+
     private void OnThemeChanged(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
@@ -157,6 +172,7 @@ public partial class AppearancePage : UserControl
             : ThemeDark.IsChecked == true ? AppTheme.Dark
             : AppTheme.System;
         ThemeManager.Apply(Store.Settings.Theme);
+        BuildAccentSwatches();   // Each colour has a shade for light and another for dark.
         Store.SaveSettings();
     }
 
@@ -175,7 +191,7 @@ public partial class AppearancePage : UserControl
     private void OnBackdropChanged(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        Store.Settings.Backdrop = BackdropOff.IsChecked == true ? WindowBackdrop.Off
+        Store.Settings.FrameBackdrop = BackdropOff.IsChecked == true ? WindowBackdrop.Off
             : BackdropMica.IsChecked == true ? WindowBackdrop.Mica
             : WindowBackdrop.Acrylic;
         foreach (Window window in Application.Current.Windows)
@@ -185,14 +201,16 @@ public partial class AppearancePage : UserControl
     }
 
     private void RefreshBackdropText() =>
-        BackdropText.Text = !ThemeManager.BackdropSupported
+        BackdropRow.Description = ThemeManager.Style == AppStyle.Fase
+            ? L.T("The Bit's level style is always solid.")
+            : !ThemeManager.BackdropSupported
             ? Environment.OSVersion.Version.Build >= 22621
                 ? L.T("Turn on Transparency effects in Windows' colour settings to use it.")
                 : L.T("Needs Windows 11 (22H2 or later).")
-            : Store.Settings.Backdrop switch
+            : Store.Settings.FrameBackdrop switch
             {
-                WindowBackdrop.Mica => L.T("Your wallpaper's colours show through the window."),
-                WindowBackdrop.Acrylic => L.T("What's behind the window shows through, blurred."),
+                WindowBackdrop.Mica => L.T("Your wallpaper's colours show through around the page."),
+                WindowBackdrop.Acrylic => L.T("What's behind the window shows through around the page, blurred."),
                 _ => L.T("A solid window."),
             };
 
@@ -200,7 +218,6 @@ public partial class AppearancePage : UserControl
     {
         if (!_ready) return;
         Store.Settings.AnimateMascot = Animate.IsChecked == true;
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
         _window.RefreshMascots();
         Store.SaveSettings();
     }

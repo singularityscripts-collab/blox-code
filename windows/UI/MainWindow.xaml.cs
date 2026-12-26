@@ -1,17 +1,21 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using BloxCode.Core;
 using BloxCode.UI.Pages;
 
 namespace BloxCode.UI;
 
-public partial class MainWindow : Window, IGlassWindow
+public partial class MainWindow : Window
 {
-    public string SolidBackground => "Brush.Bg";
-
     private readonly Dictionary<string, Func<UserControl>> _pages;
+    private readonly bool _ready;
+    private string _page;
 
-    public MainWindow()
+    /// <summary>The frame of the style on screen, with the menu.</summary>
+    public ShellFrame Shell { get; }
+
+    public MainWindow(string page = "Home")
     {
         _pages = new()
         {
@@ -27,8 +31,16 @@ public partial class MainWindow : Window, IGlassWindow
 
         InitializeComponent();
         Localizer.Apply(this);
+        Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
+        Root.Child = Shell;
         ThemeManager.ApplyChrome(this);
-        PageHost.Content = _pages["Home"]();
+
+        // The first page is just there; the ones opened from now on come in with the entrance.
+        _page = page;
+        Navigate(page);
+        Shell.PageHost.Content = _pages[page]();
+        _ready = true;
+
         RefreshMascots();
         RefreshFooter();
         Closing += (_, _) => Store.SaveSettings();
@@ -40,23 +52,34 @@ public partial class MainWindow : Window, IGlassWindow
         JumpLists.Refresh();
     }
 
+    /// <summary>Opens a page as if its tab was clicked.</summary>
     public void Navigate(string page)
     {
-        foreach (var child in LogicalTreeHelper.GetChildren(NavHome.Parent).OfType<RadioButton>())
-            if ((string)child.Tag == page)
-                child.IsChecked = true;
+        if (Shell.Tabs.FirstOrDefault(t => (string)t.Tag == page) is { } tab)
+            tab.IsChecked = true;
+    }
+
+    /// <summary>Puts a page of the menu on screen; its tab is the one selected.</summary>
+    internal void Open(string page)
+    {
+        if (!_ready || !_pages.TryGetValue(page, out var create))
+            return;
+        _page = page;
+        ShowPage(create());
     }
 
     private bool _reopening;
 
-    /// <summary>The same window made again, on the given page: how a new language reaches every text.</summary>
-    public void Reopen(string page)
+    /// <summary>
+    /// The same window made again, on the given page (or the one that is open): how a new language or
+    /// another style reaches everything in it.
+    /// </summary>
+    public void Reopen(string? page = null)
     {
-        var next = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual };
+        var next = new MainWindow(page ?? _page) { WindowStartupLocation = WindowStartupLocation.Manual };
         var place = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
         (next.Left, next.Top, next.Width, next.Height) = (place.Left, place.Top, place.Width, place.Height);
         next.WindowState = WindowState;
-        next.Navigate(page);
         _reopening = true;   // The menu is still open, only in another window.
         Application.Current.MainWindow = next;
         next.Show();
@@ -67,22 +90,19 @@ public partial class MainWindow : Window, IGlassWindow
     public void ShowPage(UserControl page)
     {
         Store.SaveSettings();
-        PageHost.Content = page;
+        Shell.ShowBand(null);   // The page brings its own when it has one.
+        Shell.PageHost.Content = page;
         Motion.EnterPage(page);
     }
 
     public void RefreshFooter()
     {
-        bool downloaded = Store.State.VersionGuid is not null;
-        FooterTitle.Text = downloaded ? L.T("Roblox is ready") : L.T("Roblox not downloaded yet");
-        FooterSubtitle.Text = Store.State.VersionGuid ?? L.T("downloads on first launch");
-        FooterVersion.Text = $"Blox Code v{App.Version}" + (Installer.IsInstalled ? "" : L.T(" · portable"));
-        FooterDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, downloaded ? "Brush.Success" : "Brush.Warning");
+        string? version = Store.State.VersionGuid;
+        Shell.SetStatus(version is not null ? L.T("Roblox is ready.") : L.T("Roblox isn't downloaded yet. It downloads the first time you play."), version);
     }
 
-    public void RefreshMascots() => BrandMascot.IsAnimated = Store.Settings.AnimateMascot;
+    public void RefreshMascots() => Shell.RefreshMascot();
 
-    /// <summary>Hides the menu, runs the bootstrapper and closes once Roblox has started.</summary>
     /// <summary>Like <see cref="LaunchRoblox"/>, for Roblox Studio.</summary>
     public void LaunchStudio()
     {
@@ -93,6 +113,7 @@ public partial class MainWindow : Window, IGlassWindow
         Close();
     }
 
+    /// <summary>Hides the menu, runs the bootstrapper and closes once Roblox has started.</summary>
     public void LaunchRoblox(string robloxArgs = "")
     {
         Store.SaveSettings();
@@ -102,25 +123,31 @@ public partial class MainWindow : Window, IGlassWindow
         Close();
     }
 
-    private void OnNavigate(object sender, RoutedEventArgs e)
+    /// <summary>Asks first, then opens Roblox downloading all of it again.</summary>
+    public void ReinstallRoblox()
     {
-        if (sender is RadioButton { Tag: string key } && _pages.TryGetValue(key, out var create) && PageHost is not null)
-        {
-            ShowPage(create());
-        }
+        if (!MessageDialog.Ask(this, L.T("Reinstall Roblox?"), L.T("Blox Code will re-download and re-extract Roblox the next time it launches."), L.T("Reinstall now"), L.T("Cancel")))
+            return;
+        Store.State.ForceReinstall = true;
+        Store.SaveState();
+        LaunchRoblox();
     }
 
-    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void OnMaximize(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
+    /// <summary>Ctrl+1 to Ctrl+8 open the pages in the menu's order.</summary>
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        int index = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
+        if (Keyboard.Modifiers != ModifierKeys.Control || index < 0 || index >= Shell.Tabs.Count)
+            return;
+        Shell.Tabs[index].IsChecked = true;
+        e.Handled = true;
+    }
 
     private void OnStateChanged(object? sender, EventArgs e)
     {
         // A chromeless maximized window overhangs the screen by the resize border; pad it back in.
-        Root.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
-        MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
+        bool maximized = WindowState == WindowState.Maximized;
+        Root.Margin = maximized ? new Thickness(7) : new Thickness(0);
+        Shell.SetMaximized(maximized);
     }
 }

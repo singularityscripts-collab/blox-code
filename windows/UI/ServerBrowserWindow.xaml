@@ -1,28 +1,27 @@
 <Window x:Class="BloxCode.UI.ServerBrowserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:BloxCode.UI"
         Style="{StaticResource Window.Claude}"
         Title="Choose a server" Width="560" Height="600" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
-    <Border Padding="24,20,24,18" MouseLeftButtonDown="OnDrag" Background="{DynamicResource Brush.Bg}">
-        <DockPanel>
+    <DockPanel>
+        <ui:DialogBar DockPanel.Dock="Top" />
+        <DockPanel Margin="24,18,24,24">
             <!-- Title, game, sorting -->
             <StackPanel DockPanel.Dock="Top">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Caption}" Content="&#xE8BB;" Click="OnClose" ToolTip="Close" Height="32" />
-                    <TextBlock Text="Choose a server" Style="{StaticResource Text.H1}" FontSize="22" Margin="0" VerticalAlignment="Center" />
-                </DockPanel>
+                <TextBlock Text="Choose a server" Style="{StaticResource Text.DialogTitle}" />
                 <TextBlock x:Name="GameText" Style="{StaticResource Text.Muted}" Margin="0,2,0,14" TextTrimming="CharacterEllipsis" />
                 <DockPanel Margin="0,0,0,10">
                     <Border DockPanel.Dock="Left" Style="{StaticResource Segmented}">
-                        <StackPanel Orientation="Horizontal">
+                        <ui:Flow>
                             <RadioButton x:Name="SortFull" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Most players" IsChecked="True" Checked="OnSortChanged" />
                             <RadioButton x:Name="SortEmpty" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Fewest players" Checked="OnSortChanged" />
                             <RadioButton x:Name="SortPing" Style="{StaticResource Segment}" GroupName="ServerSort" Content="Lowest ping" Checked="OnSortChanged" />
-                        </StackPanel>
+                        </ui:Flow>
                     </Border>
                     <TextBlock x:Name="CountText" Style="{StaticResource Text.Mono}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </DockPanel>
@@ -46,5 +45,5 @@
                 </StackPanel>
             </Grid>
         </DockPanel>
-    </Border>
+    </DockPanel>
 </Window>

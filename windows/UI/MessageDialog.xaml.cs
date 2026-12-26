@@ -1,5 +1,5 @@
 using System.Windows;
-using System.Windows.Input;
+
 using BloxCode.Core;
 
 namespace BloxCode.UI;
@@ -24,8 +24,8 @@ public partial class MessageDialog : Window
         Mascot.Mood = danger ? MascotMood.Sad : MascotMood.Idle;
         if (danger)
         {
-            PrimaryButton.SetResourceReference(BackgroundProperty, "Brush.Danger");
-            PrimaryButton.SetResourceReference(TagProperty, "Brush.Danger");
+            PrimaryButton.SetResourceReference(StyleProperty, "Button.Danger");
+            PrimaryButton.IsDefault = false;   // Enter must not be enough to lose something.
         }
 
         if (secondary is null)
@@ -68,10 +68,4 @@ public partial class MessageDialog : Window
 
     private void OnPrimary(object sender, RoutedEventArgs e) => DialogResult = true;
     private void OnSecondary(object sender, RoutedEventArgs e) => DialogResult = false;
-
-    private void OnDrag(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ButtonState == MouseButtonState.Pressed)
-            DragMove();
-    }
 }
