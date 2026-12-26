@@ -88,7 +88,7 @@ public partial class HomeFase : HomePage
         bool low = window < 620, tight = low || width < 1000;
         double ground = Step(window - Header - (low ? 188 : 224));
         Scene.Ground = ground;
-        Scene.Sun = Isles.Children.Count > 2 ? 480 : 704;
+        Scene.Sun = tight ? 400 : Isles.Children.Count > 2 ? 480 : 704;   // Never behind the games.
 
         // Bit and the sign.
         double unit = tight ? 6 : 8;
