@@ -122,8 +122,7 @@ public partial class FastFlagsPage : UserControl
             if (Store.Settings.FastFlagProfiles.ContainsKey(renamed) &&
                 !MessageDialog.Ask(_window, $"Replace {renamed}?", "Another profile already has this name; renaming replaces it.", "Replace", "Cancel"))
                 return;
-            Store.Settings.FastFlagProfiles.Remove(name);
-            Store.Settings.FastFlagProfiles[renamed] = flags;
+            GameProfiles.RenameProfile(name, renamed);
             Store.SaveSettings();
             RefreshProfiles();
         });
@@ -150,7 +149,7 @@ public partial class FastFlagsPage : UserControl
                 "The flags you have now aren't saved in a profile and will be replaced. Save them first with \"Save current as…\" if you want them back later.",
                 "Switch", "Cancel"))
             return;
-        Store.Settings.FastFlags = new(flags);
+        FastFlagPresets.ReplaceAll(flags);
         Store.SaveSettings();
         Sync();
     }
@@ -280,6 +279,7 @@ public partial class FastFlagsPage : UserControl
 
     private void OnPresetChanged(object sender, RoutedEventArgs e)
     {
+        if (_syncing) return;
         FastFlagPresets.UseExclusiveFullscreen = ExclusiveFullscreen.IsChecked == true;
         FastFlagPresets.DisableScaling = DisableScaling.IsChecked == true;
         FastFlagPresets.PauseLighting = PauseLighting.IsChecked == true;

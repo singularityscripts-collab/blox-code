@@ -15,12 +15,15 @@ public static class Prefetch
     /// <summary>How long a game has to be running before the check, so a quick launch costs nothing.</summary>
     public static readonly TimeSpan Delay = TimeSpan.FromMinutes(2);
 
+    /// <summary>Turned on, and following a channel: a pinned version has no newer one to fetch.</summary>
+    public static bool IsWanted => Store.Settings.PrefetchUpdates && Store.Settings.PinnedVersion is null;
+
     /// <summary>Downloads what the newer version needs; returns how many packages were fetched (0 when already current).</summary>
     /// <param name="limit">Only the first (smallest) packages: for tests, which shouldn't download all of Roblox.</param>
     public static async Task<int> RunAsync(HttpClient http, CancellationToken ct, int limit = int.MaxValue)
     {
         const string ident = "Prefetch::Run";
-        if (!Store.Settings.PrefetchUpdates || Store.Settings.PinnedVersion is not null || Store.State.VersionGuid is null)
+        if (!IsWanted || Store.State.VersionGuid is null)
             return 0;
 
         await Deployment.InitializeConnectivity(http, ct);

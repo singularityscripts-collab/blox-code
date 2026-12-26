@@ -46,8 +46,21 @@ public static class SoberActivity
         }
 
         Logger.Info(ident, $"Following {path}");
+        // Visits of a run that ended with the PC: they stopped when they were last seen, not now.
+        if (Store.Settings.RememberGames)
+            GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
         var parser = new ActivityParser();
         bool live = false;
+        var seenAt = DateTime.UtcNow;
+        bool StillRunning()
+        {
+            if (live && parser.Current is { } current && Store.Settings.RememberGames && DateTime.UtcNow - seenAt >= GameHistory.SeenEvery)
+            {
+                seenAt = DateTime.UtcNow;
+                GameHistory.Seen(new[] { current }, seenAt);
+            }
+            return running();
+        }
         parser.Joined += session => { if (live) _ = OnJoinedAsync(http, session, notify, showNotice: true, ct); };
         parser.Left += session =>
         {
@@ -63,7 +76,7 @@ public static class SoberActivity
                 // One odd line must not end the watching for good.
                 try { parser.Feed(line); }
                 catch (Exception ex) { Logger.Warn(ident, $"Skipped a log line: {ex.Message}"); }
-            }, running, launchedAt, ct, followNewer: false, onCaughtUp: () =>
+            }, StillRunning, launchedAt, ct, followNewer: false, onCaughtUp: () =>
             {
                 live = true;
                 if (parser.Current is { } current)

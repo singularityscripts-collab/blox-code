@@ -58,7 +58,7 @@
                 <TextBox x:Name="JsonBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" Height="220"
                          AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                         Tag="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;DFIntTaskSchedulerTargetFps&quot;: 144 }"
+                         Tag="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;FIntDebugForceMSAASamples&quot;: 2 }"
                          TextChanged="OnJsonChanged" />
                 <TextBlock x:Name="JsonHint" Style="{StaticResource Text.Muted}" Margin="0,6,0,0"
                            Text="A ClientAppSettings.json, a Bloxstrap export or just a few &quot;Name&quot;: value lines." />

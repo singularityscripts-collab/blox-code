@@ -16,7 +16,7 @@ public sealed record ModPreset(string Id, string Title, string Description, IRea
 /// <summary>
 /// Bloxstrap's mod presets, worked the same way: turning one on writes its files into the
 /// Modifications folder, turning it off deletes only the files that still match it (so a file the
-/// user put there is never removed), and whether it's on is read back from the folder itself rather
+/// user put there is never removed; one that was there before the preset comes back), and whether it's on is read back from the folder itself rather
 /// than stored in the settings. Emoji fonts are downloaded on demand, as Bloxstrap does, and checked
 /// by hash before they're used.
 /// </summary>
@@ -112,20 +112,60 @@ public static class ModPresets
         modsDir ??= Paths.Modifications;
         foreach (var (rel, resource) in preset.Files)
         {
-            string target = Full(modsDir, rel);
+            string target = Full(modsDir, rel), kept = Full(KeptDir(modsDir), rel);
             byte[] data = Resource(resource);
             if (on)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                if (!File.Exists(target))
+                {
+                    if (File.Exists(kept))
+                        File.Delete(kept);   // The user has taken their own file out since.
+                }
+                else if (OwnerOf(rel, modsDir) is null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+                    File.Move(target, kept, overwrite: true);
+                }
                 File.WriteAllBytes(target, data);
             }
             else if (Matches(target, data))
             {
                 File.Delete(target); // only the preset's own copy; a file the user swapped in stays
-                PruneEmpty(Path.GetDirectoryName(target)!, modsDir);
+                if (File.Exists(kept))
+                    File.Move(kept, target);
+                else
+                    PruneEmpty(Path.GetDirectoryName(target)!, modsDir);
             }
         }
+        DropEmptyKeptDir(modsDir);
         Logger.Info("ModPresets::Set", $"{preset.Id} -> {(on ? "on" : "off")}");
+    }
+
+    /// <summary>Where the user's own files wait while a preset uses their place: next to the Modifications folder, so they aren't applied.</summary>
+    private static string KeptDir(string modsDir) => Path.TrimEndingDirectorySeparator(modsDir) + "-replaced";
+
+    private static void DropEmptyKeptDir(string modsDir)
+    {
+        string kept = KeptDir(modsDir);
+        if (!Directory.Exists(kept))
+            return;
+        foreach (string dir in Directory.EnumerateDirectories(kept, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(kept).ToList())
+            if (!Directory.EnumerateFileSystemEntries(dir).Any())
+                Directory.Delete(dir);
+    }
+
+    /// <summary>What "Reset all" puts back, and how many mods that is to the user: a preset counts once, not once per file it owns.</summary>
+    public sealed record Changes(IReadOnlyList<ModSlot> Slots, IReadOnlyList<ModPreset> Presets, bool Emoji, int Count);
+
+    public static Changes CurrentChanges(string? modsDir = null)
+    {
+        var slots = ModCatalog.Slots.Where(s => ModCatalog.CurrentFile(s, modsDir) is not null).ToList();
+        var presets = Toggles.Where(p => IsOn(p, modsDir)).ToList();
+        // An emoji font the user put there isn't ours to reset.
+        bool emoji = CurrentEmoji(modsDir) is not EmojiStyle.Default and not null;
+        int own = slots.Count(s => OwnerOf(s.Targets[0], modsDir) is not { } owner || !presets.Contains(owner));
+        return new Changes(slots, presets, emoji, own + presets.Count + (emoji ? 1 : 0));
     }
 
     public static CursorStyle CurrentCursor(string? modsDir = null) =>

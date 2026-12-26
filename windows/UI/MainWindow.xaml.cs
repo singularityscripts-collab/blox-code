@@ -18,6 +18,7 @@ public partial class MainWindow : Window, IGlassWindow
             ["Home"] = () => new HomePage(this),
             ["Stats"] = () => new StatsPage(this),
             ["FastFlags"] = () => new FastFlagsPage(this),
+            ["Optimize"] = () => new OptimizePage(this),
             ["Mods"] = () => new ModsPage(this),
             ["Appearance"] = () => new AppearancePage(this),
             ["Behaviour"] = () => new BehaviourPage(this),

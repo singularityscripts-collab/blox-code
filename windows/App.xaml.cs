@@ -70,6 +70,8 @@ public partial class App : Application
         }
 
         Updater.CleanupUpdatesFolder();
+        // A game that ended with nobody to tidy up (a crash, a power cut) may have left the power plan switched.
+        Optimizer.Recover();
         // Roblox's own updater re-registers roblox:// for itself; an installed Blox Code takes it back, as Bloxstrap does.
         if (launch.Mode != LaunchMode.Uninstall)
             Installer.ReclaimLinksFromRoblox();

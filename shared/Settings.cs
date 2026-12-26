@@ -59,6 +59,8 @@ public sealed class Settings
     public List<PinnedGame> PinnedGames { get; set; } = new();
     /// <summary>Windows: graphics for one game, by place ID: "preset:Low" or "profile:&lt;name&gt;" (see GameProfiles).</summary>
     public Dictionary<long, string> GameProfiles { get; set; } = new();
+    /// <summary>Windows: the Optimize page (see Optimizer).</summary>
+    public OptimizerSettings Optimizer { get; set; } = new();
 }
 
 /// <summary>A program that opens with Roblox.</summary>
@@ -113,6 +115,20 @@ public sealed class State
     /// <summary>Windows: the Roblox Studio version installed next to the player, and its package hashes.</summary>
     public string? StudioVersionGuid { get; set; }
     public Dictionary<string, string> StudioPackageHashes { get; set; } = new();
+    // Windows: what the Optimize page changed and has to put back, saved before each change is made
+    // so a crash can't lose it (see Optimizer). Empty when there is nothing to undo.
+    /// <summary>The power plan switched while Roblox runs.</summary>
+    public PowerPlanUndo? PowerPlan { get; set; }
+    /// <summary>Running programs, Roblox included, whose priorities were changed.</summary>
+    public List<TunedProcess> TunedProcesses { get; set; } = new();
+    /// <summary>Per-app graphics card choices written for Roblox, by .exe path.</summary>
+    public Dictionary<string, ValueUndo> GpuPreferences { get; set; } = new();
+    /// <summary>The registry key for those choices didn't exist before, so it goes when they do.</summary>
+    public bool CreatedGpuPreferencesKey { get; set; }
+    /// <summary>Fast Flags set by "Optimize for this PC".</summary>
+    public Dictionary<string, ValueUndo> OptimizedFlags { get; set; } = new();
+    /// <summary>Flags left by an earlier version's graphics presets were already brought up to date.</summary>
+    public bool PresetsUpgraded { get; set; }
 }
 
 public static class Store
@@ -135,7 +151,9 @@ public static class Store
     public static void Load()
     {
         Settings = Read<Settings>(Paths.SettingsFile) ?? new Settings();
-        State = Read<State>(Paths.StateFile) ?? new State();
+        bool newState = !File.Exists(Paths.StateFile);
+        var savedState = Read<State>(Paths.StateFile);
+        State = savedState ?? new State();
 
         // Hand-edited or older files can carry explicit nulls; never let them reach the rest of the app.
         Settings.FastFlags = WithoutNulls(Settings.FastFlags);
@@ -146,17 +164,53 @@ public static class Store
         Settings.PinnedGames = (Settings.PinnedGames ?? new()).Where(g => g is not null && g.PlaceId > 0).GroupBy(g => g.PlaceId).Select(g => g.First()).ToList();
         foreach (var pinned in Settings.PinnedGames)
             pinned.Name ??= "";
+        Settings.Optimizer ??= new();
+        Clean(Settings.Optimizer);
         foreach (string profile in Settings.FastFlagProfiles.Keys.ToList())
             Settings.FastFlagProfiles[profile] = WithoutNulls(Settings.FastFlagProfiles[profile]);
         Settings.PinnedVersion = string.IsNullOrWhiteSpace(Settings.PinnedVersion) ? null : Settings.PinnedVersion.Trim();
         Settings.Channel = string.IsNullOrWhiteSpace(Settings.Channel) ? Settings.DefaultChannel : Settings.Channel.Trim();
         State.PackageHashes ??= new();
         State.ModManifest ??= new();
+        Clean(State);
         lock (Sync)
             _stateBase = Snapshot(State);
 
-        if (FastFlagPresets.UpgradeBlurryPresets())
-            SaveSettings();
+        // Once per person: the same flags chosen by hand later (Medium, with Medium textures) are a
+        // choice, and undoing them at every start made it impossible to keep.
+        if (!State.PresetsUpgraded)
+        {
+            if (FastFlagPresets.UpgradeBlurryPresets())
+                SaveSettings();
+            State.PresetsUpgraded = true;
+            // A state file that couldn't be read just now isn't written over for this.
+            if (newState || savedState is not null)
+                SaveState();
+        }
+    }
+
+    private static void Clean(OptimizerSettings optimizer) =>
+        optimizer.BackgroundApps = (optimizer.BackgroundApps ?? new()).Where(a => a is not null && !string.IsNullOrWhiteSpace(a.Path)).ToList();
+
+    private static void Clean(State state)
+    {
+        static Dictionary<string, ValueUndo> Known(Dictionary<string, ValueUndo>? values) =>
+            (values ?? new()).Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value);
+        state.TunedProcesses = (state.TunedProcesses ?? new()).Where(p => p is not null && !string.IsNullOrEmpty(p.Name)).ToList();
+        state.GpuPreferences = Known(state.GpuPreferences);
+        state.OptimizedFlags = Known(state.OptimizedFlags);
+    }
+
+    /// <summary>
+    /// The Optimize page's options as they are on disk now. The process watching Roblox loaded its
+    /// settings when the game started; a switch flipped since, in the settings window, counts too.
+    /// </summary>
+    public static OptimizerSettings ReadOptimizer()
+    {
+        if (Read<Settings>(Paths.SettingsFile)?.Optimizer is not { } optimizer)
+            return Settings.Optimizer;
+        Clean(optimizer);
+        return optimizer;
     }
 
     /// <summary>The state as this process last read or wrote it: what it changed since is what it saves.</summary>
@@ -181,7 +235,8 @@ public static class Store
     /// that back. So only what this process changed since it last read or wrote the file goes over
     /// what is on disk, and what the others saved comes back into memory.
     /// </summary>
-    public static void SaveState()
+    /// <returns>False when it couldn't be written.</returns>
+    public static bool SaveState()
     {
         lock (Sync)
         {
@@ -196,11 +251,15 @@ public static class Store
                         merged[name] = value?.DeepClone();
             }
             if (!Write(Paths.StateFile, merged.ToJsonString(Options)))
-                return;
+                return false;
             _stateBase = (JsonObject)merged.DeepClone();
             if (!ReferenceEquals(merged, mine) && merged.Deserialize<State>(Options) is { } fresh)
+            {
+                Clean(fresh);
                 foreach (var property in typeof(State).GetProperties().Where(p => p.CanRead && p.CanWrite))
                     property.SetValue(State, property.GetValue(fresh));
+            }
+            return true;
         }
     }
 
@@ -217,7 +276,7 @@ public static class Store
     }
 
     /// <summary>A named lock shared by every Blox Code process; best effort, never blocks for long.</summary>
-    private static IDisposable? CrossProcessLock(string name)
+    public static IDisposable? CrossProcessLock(string name)
     {
         try
         {

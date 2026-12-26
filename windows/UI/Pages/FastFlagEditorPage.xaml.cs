@@ -156,7 +156,7 @@ public partial class FastFlagEditorPage : UserControl
             if (entry.NameError is null)
                 flags[entry.Name] = entry.Value;
 
-        Store.Settings.FastFlags = flags;
+        FastFlagPresets.ReplaceAll(flags);
         Store.SaveSettings();
     }
 
@@ -284,6 +284,7 @@ public partial class FastFlagEditorPage : UserControl
 
     private void OnShowPresetsChanged(object sender, RoutedEventArgs e)
     {
+        if (_view is null) return;
         _view.Refresh();
         RefreshChrome();
     }

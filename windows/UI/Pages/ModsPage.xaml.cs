@@ -76,7 +76,7 @@ public partial class ModsPage : UserControl
         PresetsHost.Visibility = _tab is AllTab or PresetsTab ? Visibility.Visible : Visibility.Collapsed;
         Groups.Visibility = _tab is AdvancedTab or PresetsTab ? Visibility.Collapsed : Visibility.Visible;
         AdvancedCard.Visibility = _tab is AllTab or AdvancedTab ? Visibility.Visible : Visibility.Collapsed;
-        ResetAllButton.Visibility = AnythingChanged() ? Visibility.Visible : Visibility.Collapsed;
+        ResetAllButton.Visibility = ModPresets.CurrentChanges().Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         List<string> mods;
         try
@@ -120,6 +120,7 @@ public partial class ModsPage : UserControl
         {
             rows.Children.Add(new Border().Styled("Divider"));
             var toggle = new CheckBox { IsChecked = ModPresets.IsOn(preset), VerticalAlignment = VerticalAlignment.Center }.Styled("Toggle");
+            System.Windows.Automation.AutomationProperties.SetName(toggle, preset.Title);
             toggle.Checked += (_, _) => Run(() => ModPresets.Set(preset, true));
             toggle.Unchecked += (_, _) => Run(() => ModPresets.Set(preset, false));
             rows.Children.Add(PresetRow(preset == ModPresets.OldCharacterSounds ? "" : "", preset.Title, preset.Description, toggle));
@@ -203,11 +204,6 @@ public partial class ModsPage : UserControl
             Refresh();
         }
     }
-
-    private static bool AnythingChanged() =>
-        ModCatalog.Slots.Any(s => ModCatalog.CurrentFile(s) is not null)
-        || ModPresets.Toggles.Any(p => ModPresets.IsOn(p))
-        || ModPresets.CurrentEmoji() is not EmojiStyle.Default;
 
     // ===== Slots =====
 
@@ -350,8 +346,10 @@ public partial class ModsPage : UserControl
             image.Freeze();
             return image;
         }
-        catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or FileFormatException or ArgumentException or UnauthorizedAccessException)
         {
+            // Not an image after all (one put in the folder by hand): the row shows the plain icon.
+            Logger.Warn("ModsPage::LoadImage", $"{Path.GetFileName(path)}: {ex.Message}");
             return null;
         }
     }
@@ -407,17 +405,14 @@ public partial class ModsPage : UserControl
 
     private async void OnResetAll(object sender, RoutedEventArgs e)
     {
-        var swapped = ModCatalog.Slots.Where(s => ModCatalog.CurrentFile(s) is not null).ToList();
-        var presets = ModPresets.Toggles.Where(p => ModPresets.IsOn(p)).ToList();
-        bool emoji = ModPresets.CurrentEmoji() is not EmojiStyle.Default and not null;
-        int count = swapped.Count + presets.Count + (emoji ? 1 : 0);
-        if (count == 0 || !MessageDialog.Ask(_window, $"Reset {count} mod(s)?",
+        var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
+        if (count == 0 || !MessageDialog.Ask(_window, count == 1 ? "Reset 1 mod?" : $"Reset {count} mods?",
                 "Roblox's own cursor, sounds, font and emoji come back on the next launch. Files in the Advanced folder stay.", "Reset all", "Cancel"))
             return;
         Run(() =>
         {
-            presets.ForEach(p => ModPresets.Set(p, false));
-            swapped.ForEach(s => ModCatalog.Reset(s));
+            foreach (var preset in presets) ModPresets.Set(preset, false);
+            foreach (var slot in swapped) ModCatalog.Reset(slot);
         });
         if (emoji)
             await ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None); // only deletes, no download

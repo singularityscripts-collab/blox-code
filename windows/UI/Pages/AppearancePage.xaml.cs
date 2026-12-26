@@ -78,6 +78,7 @@ public partial class AppearancePage : UserControl
                 ring.BorderBrush = System.Windows.Media.Brushes.Transparent;
             var button = new Button { Content = ring, Margin = new Thickness(2, 0, 2, 0), Padding = new Thickness(0), ToolTip = accent.ToString(), Cursor = System.Windows.Input.Cursors.Hand };
             button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{accent} accent");
             button.Click += (_, _) =>
             {
                 Store.Settings.Accent = accent;
@@ -137,6 +138,7 @@ public partial class AppearancePage : UserControl
 
     private void OnAnimationsChanged(object sender, RoutedEventArgs e)
     {
+        if (!_ready) return;
         Store.Settings.Animations = Animations.IsChecked == true;
         Store.SaveSettings();
     }
@@ -177,6 +179,7 @@ public partial class AppearancePage : UserControl
 
     private void OnAnimateChanged(object sender, RoutedEventArgs e)
     {
+        if (!_ready) return;
         Store.Settings.AnimateMascot = Animate.IsChecked == true;
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
         _window.RefreshMascots();

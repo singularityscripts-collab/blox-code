@@ -62,6 +62,8 @@ public static partial class FastFlagValidator
             return "Flag names only use letters, numbers and underscores.";
         if (KindOf(name) == FlagKind.Unknown)
             return "Names start with FFlag, DFFlag, SFFlag, FInt, DFInt, FString, DFString, FLog or DFLog.";
+        if (Prefixes.Any(p => p.Prefix == name))
+            return $"{name} is only the beginning: add the rest of the flag's name.";
         return null;
     }
 

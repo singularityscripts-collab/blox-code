@@ -10,7 +10,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel Margin="0,4">
-                        <TextBox x:Name="ChannelBox" DockPanel.Dock="Right" Width="180" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
+                        <TextBox x:Name="ChannelBox" AutomationProperties.Name="Roblox channel" DockPanel.Dock="Right" Width="180" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
                                  Tag="production" TextChanged="OnChannelChanged" VerticalAlignment="Center" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Roblox channel" />
@@ -21,7 +21,7 @@
                     <DockPanel Margin="0,4">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="PinButton" Style="{StaticResource Button.Ghost}" Content="Pin current" Margin="0,0,6,0" Click="OnPinCurrent" />
-                            <TextBox x:Name="PinBox" Width="200" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
+                            <TextBox x:Name="PinBox" AutomationProperties.Name="Roblox version" Width="200" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}"
                                      Tag="latest" TextChanged="OnPinChanged" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Margin="0,0,16,0">
@@ -31,7 +31,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Cleanup" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Cleanup" AutomationProperties.Name="Clean up old versions" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel>
                             <TextBlock Text="Clean up old versions" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Delete previous Roblox versions and stale downloads after an update." />
@@ -39,7 +39,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="PrefetchToggle" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="PrefetchToggle" AutomationProperties.Name="Download Roblox updates while you play" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Download Roblox updates while you play" />
                             <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Text="A new Roblox version is fetched in the background after a couple of minutes in a game, so the next launch only has to unpack it." />
@@ -47,7 +47,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Confirm" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Confirm" AutomationProperties.Name="Ask before launching" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel>
                             <TextBlock Text="Ask before launching" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Confirm when a website or shortcut asks Blox Code to start Roblox." />
@@ -60,7 +60,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Discord" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Discord" AutomationProperties.Name="Show the game on Discord" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Show the game on Discord" />
                             <TextBlock x:Name="DiscordText" Style="{StaticResource Text.Muted}" Text="Your Discord status shows the game you're in, who made it and for how long." />
@@ -68,7 +68,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="DiscordJoin" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="DiscordJoin" AutomationProperties.Name="Let friends join from Discord" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Let friends join from Discord" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Adds a &quot;Join server&quot; button to that status. Never shown for private servers." />
@@ -76,7 +76,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Location" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Location" AutomationProperties.Name="Show where the server is" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Show where the server is" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="A small notice in the corner after you join, e.g. &quot;São Paulo, BR&quot;. The server's address is looked up on ipinfo.io." />
@@ -84,7 +84,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Remember" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Remember" AutomationProperties.Name="Remember the games I play" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <Button x:Name="ClearHistoryButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Clear" Margin="0,0,10,0" Click="OnClearHistory" VerticalAlignment="Center" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Remember the games I play" />
@@ -93,7 +93,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Multi" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="Multi" AutomationProperties.Name="Run several Roblox windows at once" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <Button x:Name="CloseAllButton" DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Close all" Margin="0,0,10,0" Click="OnCloseAll" VerticalAlignment="Center" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Run several Roblox windows at once" />
@@ -164,7 +164,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="AutoUpdate" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnToggle" />
+                        <CheckBox x:Name="AutoUpdate" AutomationProperties.Name="Update Blox Code automatically" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="Update Blox Code automatically" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Every time it starts, Blox Code checks for a new release and reinstalls itself before carrying on." />

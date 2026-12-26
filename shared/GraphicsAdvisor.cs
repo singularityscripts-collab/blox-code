@@ -29,9 +29,12 @@ public sealed partial record GpuInfo(string Name, GpuVendor Vendor, long? VramBy
 /// </summary>
 public static class GraphicsAdvisor
 {
-    private static readonly Lazy<GpuInfo?> Detected = new(DetectSafely);
+    private static readonly Lazy<IReadOnlyList<GpuInfo>> Detected = new(DetectSafely);
 
-    public static GpuInfo? Gpu => Detected.Value;
+    /// <summary>Every graphics card found, the one games should use first.</summary>
+    public static IReadOnlyList<GpuInfo> All => Detected.Value;
+
+    public static GpuInfo? Gpu => All.FirstOrDefault();
 
     public static GraphicsPreset? Recommended => Gpu is { } gpu ? Recommend(gpu) : null;
 
@@ -53,21 +56,21 @@ public static class GraphicsAdvisor
         };
     }
 
-    private static GpuInfo? DetectSafely()
+    private static IReadOnlyList<GpuInfo> DetectSafely()
     {
         try
         {
             var gpus = OperatingSystem.IsWindows() ? FromRegistry() : OperatingSystem.IsLinux() ? FromSysfs() : new List<GpuInfo>();
             // Laptops often have two: the dedicated card is the one games use.
-            var best = gpus.OrderBy(g => g.IsIntegrated).ThenByDescending(g => g.VramBytes ?? 0).FirstOrDefault();
-            if (best is not null)
+            var ordered = gpus.OrderBy(g => g.IsIntegrated).ThenByDescending(g => g.VramBytes ?? 0).ToList();
+            if (ordered.FirstOrDefault() is { } best)
                 Logger.Info("GraphicsAdvisor::Detect", $"{best.Describe()} ({best.Vendor}{(best.IsIntegrated ? ", integrated" : "")}) of {gpus.Count}");
-            return best;
+            return ordered;
         }
         catch (Exception ex)
         {
             Logger.Warn("GraphicsAdvisor::Detect", ex.Message);
-            return null;
+            return Array.Empty<GpuInfo>();
         }
     }
 

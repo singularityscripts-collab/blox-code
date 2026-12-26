@@ -32,6 +32,28 @@
 
             <Border Classes="card">
                 <StackPanel>
+                    <DockPanel>
+                        <CheckBox x:Name="Location" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Show where the server is" Classes="h2" FontWeight="Normal" />
+                            <TextBlock Classes="muted" Margin="0,2,0,0" TextWrapping="Wrap" Text="A desktop notification after you join, e.g. &quot;São Paulo, BR&quot;. The server's address is looked up on ipinfo.io." />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Classes="divider" />
+                    <DockPanel>
+                        <CheckBox x:Name="Remember" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
+                        <Button x:Name="ClearHistoryButton" DockPanel.Dock="Right" Content="Clear" Margin="0,0,10,0" VerticalAlignment="Center" Click="OnClearHistory" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Remember the games I play" Classes="h2" FontWeight="Normal" />
+                            <TextBlock Classes="muted" Margin="0,2,0,0" TextWrapping="Wrap" Text="Recent games on Home. Kept only on this computer; clear it any time." />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel>
                     <TextBlock Text="Desktop" Classes="h2" />
                     <TextBlock x:Name="InstallText" Classes="muted" Margin="0,3,0,12" />
                     <WrapPanel>

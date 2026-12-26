@@ -15,9 +15,18 @@ public sealed class PlayedGame
     public ServerKind Kind { get; set; }
     public DateTime JoinedAt { get; set; }
     public DateTime? LeftAt { get; set; }
+    /// <summary>
+    /// When the watcher last saw this visit going on, noted about once a minute. If the PC goes off
+    /// mid-game nobody writes the leave, and the visit ends here instead of at the next start.
+    /// </summary>
+    public DateTime? LastSeenAt { get; set; }
 
     [JsonIgnore]
-    public TimeSpan Played => ((LeftAt ?? DateTime.UtcNow) - JoinedAt) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
+    public TimeSpan Played => (EndAt(DateTime.UtcNow) - JoinedAt) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
+
+    /// <summary>When the visit ended; while it goes on, <paramref name="now"/>.</summary>
+    public DateTime EndAt(DateTime now) =>
+        LeftAt ?? (LastSeenAt is { } seen && now.ToUniversalTime() - seen > GameHistory.SeenGrace ? seen : now);
 }
 
 public sealed record PlayStats(TimeSpan Total, int Sessions, string? TopGame, TimeSpan TopGameTime);
@@ -29,6 +38,9 @@ public sealed record PlayStats(TimeSpan Total, int Sessions, string? TopGame, Ti
 public static class GameHistory
 {
     public const int MaxEntries = 400;
+
+    /// <summary>How often the watcher notes that a visit goes on, and how long without a note means nobody is watching it.</summary>
+    public static readonly TimeSpan SeenEvery = TimeSpan.FromMinutes(1), SeenGrace = TimeSpan.FromMinutes(3);
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -93,16 +105,37 @@ public static class GameHistory
 
     public static void Left(GameSession session, DateTime? at = null) => Update(list =>
     {
-        var entry = list.FirstOrDefault(g => g.JobId == session.JobId && g.PlaceId == session.PlaceId && g.LeftAt is null);
-        if (entry is not null)
+        if (Open(list, session) is { } entry)
             entry.LeftAt = at ?? DateTime.UtcNow;
     });
 
-    /// <summary>Visits that never got a leave (Roblox crashed, PC turned off) end when they were last seen.</summary>
-    public static void CloseDangling(DateTime at) => Update(list =>
+    private static PlayedGame? Open(List<PlayedGame> list, GameSession session) =>
+        list.FirstOrDefault(g => g.JobId == session.JobId && g.PlaceId == session.PlaceId && g.LeftAt is null);
+
+    /// <summary>Notes that these visits are still going on.</summary>
+    public static void Seen(IEnumerable<GameSession> sessions, DateTime at) => Update(list =>
+    {
+        foreach (var session in sessions)
+            if (Open(list, session) is { } entry)
+                entry.LastSeenAt = at;
+    });
+
+    /// <summary>
+    /// Ends the visits that never got a leave: at <paramref name="at"/> when they were going on just
+    /// before it (Roblox closed without a word), otherwise when they were last seen (the PC went off).
+    /// </summary>
+    /// <param name="onlyLost">Leave the ones that may still be going on: for when a watcher starts.</param>
+    public static void CloseDangling(DateTime at, bool onlyLost = false) => Update(list =>
     {
         foreach (var entry in list.Where(g => g.LeftAt is null))
-            entry.LeftAt = at > entry.JoinedAt ? at : entry.JoinedAt;
+        {
+            var seen = entry.LastSeenAt ?? entry.JoinedAt;
+            bool lost = at - seen > SeenGrace;
+            if (lost)
+                entry.LeftAt = seen;
+            else if (!onlyLost)
+                entry.LeftAt = at > entry.JoinedAt ? at : entry.JoinedAt;
+        }
     });
 
     public static void Forget(long placeId) => Update(list => list.RemoveAll(g => g.PlaceId == placeId));
@@ -115,9 +148,10 @@ public static class GameHistory
 
     public static PlayStats Stats(TimeSpan window, List<PlayedGame>? history = null)
     {
-        var since = DateTime.UtcNow - window;
-        var visits = (history ?? Load()).Where(g => (g.LeftAt ?? DateTime.UtcNow) > since).ToList();
-        TimeSpan Within(PlayedGame g) => (g.LeftAt ?? DateTime.UtcNow) - (g.JoinedAt > since ? g.JoinedAt : since) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
+        var now = DateTime.UtcNow;
+        var since = now - window;
+        var visits = (history ?? Load()).Where(g => g.EndAt(now) > since).ToList();
+        TimeSpan Within(PlayedGame g) => g.EndAt(now) - (g.JoinedAt > since ? g.JoinedAt : since) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
 
         var top = visits.GroupBy(g => g.PlaceId)
             .Select(g => (Name: g.First().Name, Time: g.Aggregate(TimeSpan.Zero, (sum, v) => sum + Within(v))))

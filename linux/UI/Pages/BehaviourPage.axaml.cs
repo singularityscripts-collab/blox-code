@@ -16,6 +16,8 @@ public partial class BehaviourPage : UserControl
         InitializeComponent();
         ConfirmLaunches.IsChecked = Store.Settings.ConfirmLaunches;
         AutoUpdate.IsChecked = Store.Settings.AutoUpdate;
+        Location.IsChecked = Store.Settings.ShowServerLocation;
+        Remember.IsChecked = Store.Settings.RememberGames;
         CheckNowButton.IsEnabled = Updater.IsConfigured;
         _syncing = false;
         RefreshInstall();
@@ -41,7 +43,15 @@ public partial class BehaviourPage : UserControl
             return;
         Store.Settings.ConfirmLaunches = ConfirmLaunches.IsChecked == true;
         Store.Settings.AutoUpdate = AutoUpdate.IsChecked == true;
+        Store.Settings.ShowServerLocation = Location.IsChecked == true;
+        Store.Settings.RememberGames = Remember.IsChecked == true;
         Store.SaveSettings();
+    }
+
+    private async void OnClearHistory(object? sender, RoutedEventArgs e)
+    {
+        if (await MessageDialog.AskAsync(_window, "Clear your game history?", "Recent games on Home start over.", "Clear", "Cancel", danger: true))
+            GameHistory.Clear();
     }
 
     private async void OnCheckNow(object? sender, RoutedEventArgs e)

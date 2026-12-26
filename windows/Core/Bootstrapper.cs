@@ -173,6 +173,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         return match.Success && match.Groups[1].Value.Length > 0 ? match.Groups[1].Value : null;
     }
 
+    /// <summary>How long Roblox's servers get to hand over the list of packages.</summary>
+    public static TimeSpan ManifestTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
     private async Task InstallVersion(string versionGuid, string versionDir, CancellationToken ct)
     {
         const string ident = "Bootstrapper::InstallVersion";
@@ -181,7 +184,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         string manifestText;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            timeout.CancelAfter(ManifestTimeout);
             try
             {
                 manifestText = await http.GetStringAsync(Deployment.GetLocation($"/{versionGuid}-rbxPkgManifest.txt"), timeout.Token);
@@ -191,6 +194,11 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             {
                 // Otherwise it reads as a network error, and Roblox won't start until the pin is cleared.
                 throw new PinnedVersionGoneException(versionGuid, ex);
+            }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                // Nobody cancelled: passed on as it is, the launch window would close without a word.
+                throw new TimeoutException("Roblox's servers took too long to answer. Check your connection and try again.", ex);
             }
         }
         var packages = PackageManifest.Parse(manifestText)
@@ -610,6 +618,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         if (launch.RobloxArgs.Length > 0)
             psi.ArgumentList.Add(launch.RobloxArgs);
 
+        if (!Studio)
+            Optimizer.BeforeLaunch(psi.FileName, Path.Combine(versionDir, Executable));
         // Only the player is followed afterwards (Discord, server notice, history); Studio isn't.
         if (!Studio)
             LaunchedAt = DateTime.UtcNow;

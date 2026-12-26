@@ -30,7 +30,7 @@ public static class PlayStatsReport
 
         // Each visit clipped to the period, in local time.
         var visits = all
-            .Select(g => (Game: g, Start: Max(g.JoinedAt.ToLocalTime(), from), End: Min((g.LeftAt ?? now).ToLocalTime(), to)))
+            .Select(g => (Game: g, Start: Max(g.JoinedAt.ToLocalTime(), from), End: Min(g.EndAt(now).ToLocalTime(), to)))
             .Where(v => v.End > v.Start)
             .ToList();
 
@@ -77,7 +77,7 @@ public static class PlayStatsReport
         foreach (var g in history)
         {
             var start = g.JoinedAt.ToLocalTime();
-            var end = (g.LeftAt ?? now).ToLocalTime();
+            var end = g.EndAt(now).ToLocalTime();
             for (var day = start.Date; day <= end.Date; day = day.AddDays(1))
                 played.Add(day);
         }

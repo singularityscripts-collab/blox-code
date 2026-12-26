@@ -3,6 +3,60 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.14.0 — Página Optimize e correções
+
+### Novidades (Windows)
+
+- **Optimize for this PC:** um clique olha a placa de vídeo, o processador e a memória, mostra o que
+  mudaria e só aplica o que ficar marcado. O que mexe no Windows, e o que você notaria na imagem, vem
+  desmarcado. Num PC forte ele quase não sugere nada.
+- **Undo everything** desliga as opções e devolve as Fast Flags, o plano de energia, as prioridades e a
+  placa de vídeo como estavam. O valor antigo é gravado antes de cada mudança; se o Blox Code cair no
+  meio do jogo, a próxima abertura desfaz. O que você mudou depois fica como você deixou.
+- **What holds this PC back:** aponta o que de fato pesa (memória quase cheia, um pente só com vídeo
+  integrado, bateria, disco cheio, driver antigo, gravação em segundo plano, tela abaixo da taxa que
+  suporta…) e abre a página certa do Windows. Só lê; não muda nada.
+- **Enquanto você joga**, cada um com seu interruptor e desligado por padrão: Roblox com prioridade
+  acima do normal; plano de alto desempenho só com o jogo aberto e na tomada; placa de vídeo rápida em
+  PCs com duas; programas escolhidos por você em prioridade baixa ou fechados; e fechar o Roblox que
+  ficou escondido na bandeja (nunca um que tenha janela).
+- **O Blox Code sai da frente** (ligado por padrão): prioridade baixa e menos verificações durante o
+  jogo. Em PCs fracos, a próxima versão do Roblox só é baixada depois que você para de jogar.
+
+Tudo é feito de fora do Roblox, sem admin, sem mexer nos arquivos dele e só com flags da allowlist.
+
+### Correções (Windows e Linux)
+
+- **A qualidade das texturas fica como você deixou.** Com o preset Medium e as texturas em Medium, a
+  escolha voltava para Auto toda vez que o Blox Code abria.
+- **Tempo de jogo certo depois de uma queda de energia.** O jogo que ficou aberto quando o PC desligou
+  contava até a próxima vez que você jogava (às vezes dias). Agora ele termina no último minuto em que
+  foi visto.
+- **Seu próprio cursor ou som não se perde ao ligar um preset de mod.** Ele fica guardado e volta quando
+  você desliga o preset.
+- **Imagem inválida nos mods:** um arquivo que só tem o nome de PNG é recusado com uma explicação, e um
+  já posto na pasta não impede mais a página Mods de abrir.
+- **Reset all** conta cada preset uma vez só e não aparece quando não há nada para ele desfazer.
+- **Links `roblox.com/share-links`** são aceitos na barra da Home.
+- **Editor de Fast Flags:** um nome incompleto, como só `FFlag`, é recusado, e o exemplo de importação
+  usa flags que o Roblox aceita.
+- **O código de um servidor privado não aparece mais no log.**
+
+### Correções (Windows)
+
+- **O launch avisa quando o Roblox demora a responder.** Antes a janela sumia sem dizer nada.
+- **Renomear um perfil de Fast Flags** mantém os jogos que usavam aquele perfil.
+- **Trocar de perfil ou apagar a flag de qualidade** limpa a qualidade antiga que o Roblox tinha guardado.
+- **O download adiantado do Roblox funciona** mesmo com todos os outros recursos em segundo plano
+  desligados, e os programas que abrem com o Roblox não fecham mais antes dele quando falta o log.
+- **Settings mostra o que foi importado** de outro launcher, em vez de regravar os valores antigos.
+- **Choose a server** mostra o botão de tentar de novo quando o Roblox não responde.
+- **Leitores de tela** dizem o nome de cada interruptor e conseguem mudá-los.
+
+### Correções (Linux)
+
+- **Settings** ganhou os interruptores do aviso de localização do servidor e do histórico de jogos.
+
 ## 1.13.2 — Launcher mais robusto
 
 ### Correções (Windows)

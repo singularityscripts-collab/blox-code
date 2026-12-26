@@ -10,6 +10,18 @@ namespace BloxCode.Core;
 /// </summary>
 public sealed class LaunchGate : IDisposable
 {
+    /// <summary>The gate every install or launch goes through.</summary>
+    public const string Launch = "BloxCode-Launch";
+
+    /// <summary>A launch holds this gate, or waits at it, now.</summary>
+    public static bool IsTaken(string name)
+    {
+        if (!Mutex.TryOpenExisting(name, out var mutex))
+            return false;
+        mutex.Dispose();
+        return true;
+    }
+
     private readonly TaskCompletionSource<bool> _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ManualResetEventSlim _leave = new();
 

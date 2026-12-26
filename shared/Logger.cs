@@ -30,12 +30,17 @@ public static class Logger
 
     /// <summary>
     /// A roblox-player: link carries a one-time login ticket (gameinfo:…); whoever reads a log someone
-    /// shared for support could sign in with it, so it never reaches the file.
+    /// shared for support could sign in with it, so it never reaches the file. Nor does the code of a
+    /// private server, which would let them in (plain, or URL-encoded inside placelauncherurl).
     /// </summary>
-    public static string Mask(string message) =>
-        message.Contains("gameinfo:", StringComparison.OrdinalIgnoreCase)
-            ? System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(gameinfo:)[^+\s""']+", "$1***")
-            : message;
+    public static string Mask(string message)
+    {
+        if (message.Contains("gameinfo:", StringComparison.OrdinalIgnoreCase))
+            message = System.Text.RegularExpressions.Regex.Replace(message, @"(?i)(gameinfo:)[^+\s""']+", "$1***");
+        if (message.Contains("code", StringComparison.OrdinalIgnoreCase))
+            message = System.Text.RegularExpressions.Regex.Replace(message, @"(?i)((?:linkCode|accessCode|(?:[?&]|%3F|%26)code)(?:=|%3D))[^&%+\s""']+", "$1***");
+        return message;
+    }
 
     private static void Write(string level, string ident, string message)
     {

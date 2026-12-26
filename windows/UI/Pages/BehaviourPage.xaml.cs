@@ -78,11 +78,14 @@ public partial class BehaviourPage : UserControl
 
             var close = new CheckBox { IsChecked = app.CloseWithRoblox, ToolTip = "Close it when the last Roblox window closes", Margin = new Thickness(8, 0, 0, 0) };
             close.SetResourceReference(StyleProperty, "Toggle");
-            close.Click += (_, _) =>
+            System.Windows.Automation.AutomationProperties.SetName(close, $"Close {app.Name} with Roblox");
+            void SetClose(bool value)
             {
-                app.CloseWithRoblox = close.IsChecked == true;
+                app.CloseWithRoblox = value;
                 Store.SaveSettings();
-            };
+            }
+            close.Checked += (_, _) => SetClose(true);
+            close.Unchecked += (_, _) => SetClose(false);
             DockPanel.SetDock(close, Dock.Right);
             row.Children.Add(close);
 
@@ -122,7 +125,12 @@ public partial class BehaviourPage : UserControl
         {
             var button = new Button { Content = $"From {source.Name}", Margin = new Thickness(6, 0, 0, 0) };
             button.SetResourceReference(StyleProperty, "Button.Secondary");
-            button.Click += (_, _) => RunImport(_window, source);
+            button.Click += (_, _) =>
+            {
+                // A fresh page: this one's switches still show, and would save, what was set before.
+                if (RunImport(_window, source))
+                    _window.ShowPage(new BehaviourPage(_window));
+            };
             ImportButtons.Children.Add(button);
         }
     }
@@ -173,6 +181,7 @@ public partial class BehaviourPage : UserControl
 
     private void OnToggle(object sender, RoutedEventArgs e)
     {
+        if (!_ready) return;
         Store.Settings.CleanupOldVersions = Cleanup.IsChecked == true;
         Store.Settings.PrefetchUpdates = PrefetchToggle.IsChecked == true;
         Store.Settings.ConfirmLaunches = Confirm.IsChecked == true;

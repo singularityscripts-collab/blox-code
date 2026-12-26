@@ -12,8 +12,8 @@ public static partial class RobloxLink
     [GeneratedRegex(@"roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?games/start\?", RegexOptions.IgnoreCase)]
     private static partial Regex StartUrl();
 
-    // roblox.com/share?code=…&type=Server (the site's "Share" button).
-    [GeneratedRegex(@"roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?share\?", RegexOptions.IgnoreCase)]
+    // roblox.com/share?code=…&type=Server (the site's "Share" button) and its older form, /share-links?….
+    [GeneratedRegex(@"roblox\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?share(?:-links)?\?", RegexOptions.IgnoreCase)]
     private static partial Regex ShareUrl();
 
     [GeneratedRegex(@"^\d+$")]

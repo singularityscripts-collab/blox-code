@@ -61,21 +61,26 @@ public partial class ServerBrowserWindow : Window
             _cursor = page.NextCursor;
             Render();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException)
         {
             Logger.Warn("ServerBrowserWindow::Load", ex.Message);
             StatusText.Text = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
                 ? "Roblox asked us to slow down. Try again in a minute."
+                : ex is OperationCanceledException ? "Roblox took too long to answer. Try again."
                 : $"Couldn't get the servers: {ex.Message}";
             RetryButton.Visibility = Visibility.Visible;
         }
         finally
         {
-            _loading = false;
-            MoreButton.IsEnabled = true;
+            // A load that a newer one replaced must not unlock the button for it.
+            if (ct == _cts.Token)
+            {
+                _loading = false;
+                MoreButton.IsEnabled = true;
+            }
         }
     }
 

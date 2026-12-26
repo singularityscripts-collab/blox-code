@@ -44,6 +44,17 @@ public static partial class GameProfiles
         Store.SaveSettings();
     }
 
+    /// <summary>Gives a saved flag profile a new name; the games that use it keep using it. Doesn't save.</summary>
+    public static void RenameProfile(string name, string renamed)
+    {
+        if (name == renamed || !Store.Settings.FastFlagProfiles.Remove(name, out var flags))
+            return;
+        Store.Settings.FastFlagProfiles[renamed] = flags;
+        foreach (var (placeId, choice) in Store.Settings.GameProfiles.ToList())
+            if (choice == ProfilePrefix + name)
+                Store.Settings.GameProfiles[placeId] = ProfilePrefix + renamed;
+    }
+
     /// <summary>"Low preset", "Max FPS profile"; null when nothing is set.</summary>
     public static string? Describe(string? choice) => choice switch
     {

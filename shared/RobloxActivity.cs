@@ -122,6 +122,9 @@ public static class RobloxLog
         ? test
         : Path.Combine(Paths.LocalAppData, "Roblox", "logs");
 
+    /// <summary>How often a followed log is checked for new lines; the Optimize page's quiet mode checks less often.</summary>
+    public static TimeSpan PollInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+
     /// <summary>
     /// Player logs only. Roblox's crash handler writes "…_Player_XXXX_CrashHandler_last.log" next to
     /// each player's own log; it has none of the game lines.
@@ -189,7 +192,7 @@ public static class RobloxLog
                 if (NewestPlayerLog(since, directory) is { } newest && !string.Equals(newest, path, StringComparison.OrdinalIgnoreCase))
                     return newest;
             }
-            await Task.Delay(500, ct);
+            await Task.Delay(PollInterval, ct);
         }
         return null;
     }

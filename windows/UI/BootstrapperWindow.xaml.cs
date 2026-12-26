@@ -65,7 +65,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
             await Task.Delay(900);
             Application.Current.Shutdown();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             SafeClose();
         }
@@ -137,7 +137,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
     {
         // Only one bootstrapper at a time; a second launch waits (however long a slow first install
         // takes, or until Cancel) and then finds Roblox up to date.
-        using var gate = new LaunchGate("BloxCode-Launch", _cts.Token);
+        using var gate = new LaunchGate(LaunchGate.Launch, _cts.Token);
         if (await Task.WhenAny(gate.Entered, Task.Delay(200)) != gate.Entered)
             OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, "Waiting for another Blox Code launch to finish"));
 
@@ -168,7 +168,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
                 Installer.ReclaimLinksFromRoblox();
             SafeClose();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             SafeClose();
         }
@@ -177,7 +177,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
             Logger.Error("BootstrapperWindow::Run", ex);
             Fail(Describe(ex));
             // A network or Roblox failure may be Roblox's own outage: ask its status page and say so.
-            if (ex is not IOException and not OperationCanceledException and not PinnedVersionGoneException)
+            if (ex is not IOException and not PinnedVersionGoneException)
                 _ = AddRobloxStatusAsync();
         }
     }
@@ -198,6 +198,8 @@ public partial class BootstrapperWindow : Window, IGlassWindow
         var app = Application.Current;
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var dispatcher = app.Dispatcher;
+        // Signing out or shutting down mid-game ends this process without its usual goodbye.
+        app.SessionEnding += (_, _) => Optimizer.RestorePlayChanges();
         Task.Run(() => ActivityWatcher.RunAsync(App.Http, launchedAt,
                 (title, body, invite) => dispatcher.BeginInvoke(() => ToastWindow.Show(title, body, copyLabel: "Copy invite link", copy: invite))))
             .ContinueWith(_ => dispatcher.BeginInvoke(() => app.Shutdown()));
@@ -350,6 +352,7 @@ public partial class BootstrapperWindow : Window, IGlassWindow
             "Couldn't reach Roblox. Check your connection or status.roblox.com.",
         HttpRequestException http => $"Network error: {http.Message}",
         InvalidChannelException channel => channel.Message,
+        OperationCanceledException => "The connection took too long. Check it and try again.",
         IOException io => $"File error: {io.Message} (is Roblox still open?)",
         _ => ex.Message,
     };

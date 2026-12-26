@@ -67,6 +67,9 @@ atalhos e uma entrada em Aplicativos, e passa a abrir os links do Roblox.
 - Várias janelas do Roblox ao mesmo tempo (opcional), jogos recentes e tempo jogado na Home,
   perfis de Fast Flags, versão fixa do Roblox, limpeza de espaço, cor de destaque e ícone dos atalhos.
 - Roblox Studio: baixado, atualizado e aberto pelo Blox Code, com as suas Fast Flags.
+- **Optimize:** um clique sugere o que ajuda neste PC (preset gráfico, prioridade do Roblox, plano de
+  energia durante o jogo…), mostra antes de aplicar e desfaz tudo com outro clique. Também aponta o que
+  segura o PC, como memória cheia ou driver antigo. Sem admin, sem tocar no Roblox e sem prometer FPS.
 
 O fluxo de atualização e launch foi obtido por engenharia reversa do Bloxstrap 2.11.4 com o REA MCP e
 reescrito do zero em C#/WPF — veja [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md).
@@ -175,9 +178,9 @@ instaladas não aceitam mais nenhuma atualização.
 
 ```
 windows/         Blox Code para Windows (WPF, BloxCode.csproj)
-  Core/          Deployment, PackageManifest, Bootstrapper, Installer, ShellLink
+  Core/          Deployment, PackageManifest, Bootstrapper, Installer, ShellLink, Optimizer, PcInspector
   UI/            MainWindow (estilo Claude desktop), BootstrapperWindow, BitMascot, BlockSpinner
-  UI/Pages/      Home, Fast Flags, Mods, Appearance, Behaviour, About
+  UI/Pages/      Home, Fast Flags, Optimize, Mods, Appearance, Behaviour, About
 linux/           Blox Code para Linux (Avalonia, BloxCode.Linux.csproj)
   Runtime/       Sober, SoberConfig, ModSync, ApkAssets, SoberLauncher
   Platform/      DesktopIntegration (.desktop, ícones, xdg-mime), Distro, Diagnostics, Proc
@@ -233,7 +236,8 @@ connects to these services, to do what you ask it to:
   server…), the game's icon from Roblox for a desktop shortcut, and Roblox's status page
   (`api.status.io`) when a launch fails, to say whether Roblox itself is down.
 - **While you play**, on Windows, if "Download Roblox updates while you play" is on: the same
-  Roblox addresses as a normal update, to fetch a newer version ahead of time.
+  Roblox addresses as a normal update, to fetch a newer version ahead of time (on a weak PC, once you
+  stop playing).
 
 These requests carry nothing about you beyond what any download does (your IP address and a
 `BloxCode/<version>` user agent). Roblox and Sober, once started, are separate programs with their

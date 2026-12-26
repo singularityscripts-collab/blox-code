@@ -1,9 +1,11 @@
 // Caça-bugs do Blox Code. Each check asserts what SHOULD happen; a failure means the bug is there.
 // Run: dotnet run --project bug-hunt   (exit code = number of bugs reproduced)
 using System.IO;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BloxCode.Core;
+using BugHunt;
 
 string sandbox = Path.Combine(Path.GetTempPath(), "bloxcode-bughunt-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(sandbox);
@@ -808,6 +810,641 @@ Check("L8", "limpar o cache de downloads mantém o que acabou de ser baixado em 
         .Invoke(null, new object[] { new[] { "cccccccccccccccccccccccccccccccc" } });
     Expect(File.Exists(fresh), "o pacote baixado em segundo plano foi apagado");
     Expect(!File.Exists(stale), "o pacote velho ficou");
+});
+
+// ================= Optimize (1.14) =================
+// Everything runs on a pretend PC (FakePc), a registry file in the sandbox, or a program started here.
+
+var weakPc = new PcProfile(new GpuInfo("Intel(R) HD Graphics 5500", GpuVendor.Intel, 1L << 30), false, 4, 8L << 30);
+var strongPc = new PcProfile(new GpuInfo("NVIDIA GeForce RTX 4070", GpuVendor.Nvidia, 12L << 30), false, 16, 32L << 30);
+
+FakePc FreshPc(Action<OptimizerSettings>? options = null)
+{
+    foreach (string file in new[] { Paths.SettingsFile, Paths.StateFile })
+        File.Delete(file);
+    Store.Load();
+    options?.Invoke(Store.Settings.Optimizer);
+    Store.SaveSettings();
+    var pc = new FakePc();
+    Optimizer.Pc = pc;
+    return pc;
+}
+State OnDisk() => JsonSerializer.Deserialize<State>(File.ReadAllText(Paths.StateFile))!;
+
+Check("O1", "numa execução em pasta de teste, o otimizador só lê o PC, nunca muda", () =>
+{
+    Expect(Optimizer.Pc is ReadOnlyOptimizerSystem, "o sistema real estava ligado: " + Optimizer.Pc.GetType().Name);
+    using var self = System.Diagnostics.Process.GetCurrentProcess();
+    var me = Optimizer.Pc.Processes(self.ProcessName).Single(p => p.Pid == self.Id);
+    Expect(!Optimizer.Pc.WriteTuning(me, new ProcessTuning(ProcessTuning.AboveNormal, 5, 0, 0), out _) && !Optimizer.Pc.End(me, out _)
+           && !Optimizer.Pc.SetPowerPlan(FakePc.Balanced) && !Optimizer.Pc.WriteGpuPreference("x", "y"), "uma mudança passou");
+});
+
+Check("O2", "por padrão só o próprio Blox Code recua; arquivo antigo ou com null carrega", () =>
+{
+    foreach (string json in new[] { "{}", "{\"Optimizer\": null}", "{\"Optimizer\": {\"BackgroundApps\": null}}", "{\"Optimizer\": {\"BackgroundApps\": [null, {\"Path\": null}, {\"Path\": \"\"}]}}" })
+    {
+        File.WriteAllText(Paths.SettingsFile, json);
+        Store.Load();
+        var o = Store.Settings.Optimizer;
+        Expect(o.QuietWhilePlaying && !o.PrioritizeRoblox && !o.CloseHiddenRoblox && !o.PreferFastGpu && !o.BestPowerPlan && !o.CalmBackgroundApps && o.BackgroundApps.Count == 0, "padrão errado para " + json);
+        Expect(!o.NeedsWatcher, "um programa em segundo plano à toa");
+    }
+    File.WriteAllText(Paths.StateFile, "{\"TunedProcesses\": [null, {\"Name\": null}], \"GpuPreferences\": {\"a\": null}, \"OptimizedFlags\": null, \"PowerPlan\": null}");
+    Store.Load();
+    Optimizer.Pc = new FakePc();
+    Optimizer.Recover(watched: false);
+    Optimizer.RestorePlayChanges();
+    Expect(Store.State.TunedProcesses.Count == 0 && Store.State.GpuPreferences.Count == 0 && Store.State.OptimizedFlags.Count == 0, "nulls passaram");
+});
+
+Check("O3", "PC fraco recebe gráficos leves, PC forte não é tocado, e só flags da allowlist", () =>
+{
+    FreshPc();
+    var weak = OptimizePlan.For(weakPc);
+    Expect(weak.Any(i => i.Id == "graphics" && i.Title.StartsWith("Lowest") && i.Selected), "sem preset leve: " + string.Join(", ", weak.Select(i => i.Id)));
+    Expect(weak.Where(i => i.OutsideRoblox).All(i => !i.Selected), "algo do Windows veio marcado");
+    Expect(weak.Single(i => i.Id == "hidden").Selected == false, "fechar o Roblox da bandeja veio marcado");
+    Expect(OptimizePlan.Apply(weak), "não aplicou");
+    Expect(Store.Settings.FastFlags.Count > 0 && Store.Settings.FastFlags.Keys.All(FastFlagPresets.IsAllowlisted), "flag fora da allowlist: " + string.Join(", ", Store.Settings.FastFlags.Keys.Where(k => !FastFlagPresets.IsAllowlisted(k))));
+    Expect(Store.Settings.FastFlags[FastFlagPresets.QualityLevel] == "4", "qualidade errada");
+    Expect(OptimizePlan.For(weakPc).Count == 0, "ainda sugere o que já está feito");
+
+    FreshPc();
+    OptimizePlan.Apply(OptimizePlan.For(strongPc));
+    Expect(Store.Settings.FastFlags.Count == 0, "mexeu nos gráficos de um PC forte");
+    // Someone on a mid PC who already chose the lightest preset isn't moved up.
+    FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Lowest);
+    var middle = new PcProfile(new GpuInfo("Intel(R) Iris(R) Xe Graphics", GpuVendor.Intel, null), false, 8, 16L << 30);
+    Expect(OptimizePlan.For(middle).All(i => i.Id != "graphics"), "quis trocar Lowest por Low");
+    Expect(OptimizePlan.For(new PcProfile(null, false, 4, 8L << 30)).All(i => i.Id != "graphics"), "palpite sem saber a placa");
+});
+
+Check("O4", "desfazer devolve as flags exatamente, inclusive as que não existiam", () =>
+{
+    FreshPc();
+    Store.Settings.FastFlags = new() { [FastFlagPresets.QualityLevel] = "11", ["FFlagMinha"] = "True" };   // no texture, MSAA… flags
+    var original = new Dictionary<string, string>(Store.Settings.FastFlags);
+    OptimizePlan.Apply(OptimizePlan.For(weakPc).Where(i => i.Id == "graphics"));
+    OptimizePlan.Apply(OptimizePlan.For(weakPc));   // a second round must not become the new "before"
+    Store.Load();                                   // and it survives closing the app
+    int kept = Optimizer.UndoEverything();
+    Expect(kept == 0 && Store.Settings.FastFlags.OrderBy(f => f.Key).SequenceEqual(original.OrderBy(f => f.Key)), "voltou: " + string.Join(", ", Store.Settings.FastFlags));
+    Expect(!Optimizer.HasSomethingToUndo, "sobrou algo para desfazer");
+
+    OptimizePlan.Apply(OptimizePlan.For(weakPc));
+    FastFlagPresets.Set(FastFlagPresets.QualityLevel, "21");   // the user's own choice, afterwards
+    Expect(Optimizer.UndoEverything() == 1 && FastFlagPresets.Get(FastFlagPresets.QualityLevel) == "21" && FastFlagPresets.Get(FastFlagPresets.Msaa) is null, "uma escolha feita depois foi perdida");
+});
+
+Check("O5", "o plano de energia troca só durante o jogo e volta ao que era", () =>
+{
+    var pc = FreshPc(o => o.BestPowerPlan = true);
+    var options = Store.Settings.Optimizer;
+    var t = DateTime.UtcNow;
+    var session = new PlaySession(t);
+    pc.BeforeChange = () => Expect(pc.Active != FakePc.Balanced || OnDisk().PowerPlan is { } u && u.Previous == FakePc.Balanced, "trocou o plano sem gravar antes o anterior");
+    var player = pc.Start("RobloxPlayerBeta", t);
+    session.Tick(t, options);
+    Expect(pc.Active == FakePc.Fast, "não trocou ao abrir");
+    player.Window = true;
+    session.Tick(t.AddSeconds(20), options);
+    player.Window = false;   // the game is closed, but Roblox stays in the tray
+    session.Tick(t.AddSeconds(24), options);
+    Expect(pc.Active == FakePc.Fast, "voltou por um piscar de janela");
+    session.Tick(t.AddSeconds(40), options);
+    Expect(pc.Active == FakePc.Balanced && Store.State.PowerPlan is null, "não voltou com o Roblox só na bandeja");
+
+    // Unplugged mid-game: back at once. Plugged in: on again.
+    player.Window = true;
+    session.Tick(t.AddSeconds(50), options);
+    pc.OnBattery = true;
+    session.Tick(t.AddSeconds(52), options);
+    Expect(pc.Active == FakePc.Balanced, "alto desempenho na bateria");
+    pc.OnBattery = false;
+    session.Tick(t.AddSeconds(54), options);
+    Expect(pc.Active == FakePc.Fast, "não voltou com o carregador");
+    // A plan the user picks mid-game wins, also at the end.
+    pc.Active = FakePc.Saver;
+    session.Tick(t.AddSeconds(56), options);
+    session.Stop();
+    Expect(pc.Active == FakePc.Saver && Store.State.PowerPlan is null, "atropelou o plano escolhido pelo usuário");
+
+    // Nothing to do: already fast, or no such plan on this PC.
+    pc = FreshPc(); pc.Active = FakePc.Fast;
+    Optimizer.ApplyPowerPlan();
+    Expect(pc.PlanChanges.Count == 0 && Store.State.PowerPlan is null, "trocou sem precisar");
+    pc = FreshPc(); pc.Plans.RemoveAll(p => p.IsHighPerformance);
+    Optimizer.ApplyPowerPlan();
+    Expect(pc.PlanChanges.Count == 0 && Store.State.PowerPlan is null, "inventou um plano");
+});
+
+Check("O6", "se o Blox Code cair no meio do jogo, a próxima abertura desfaz tudo", () =>
+{
+    var pc = FreshPc(o => { o.BestPowerPlan = o.PrioritizeRoblox = o.CalmBackgroundApps = true; o.BackgroundApps.Add(new() { Name = "Chat", Path = @"C:\Apps\Chat\Chat.exe" }); });
+    var t = DateTime.UtcNow;
+    var player = pc.Start("RobloxPlayerBeta", t, window: true);
+    var chat = pc.Start("Chat", t.AddHours(-1), window: true);
+    var chatBefore = chat.Tuning;
+    new PlaySession(t).Tick(t, Store.Settings.Optimizer);
+    Expect(pc.Active == FakePc.Fast && player.Tuning.Priority == ProcessTuning.AboveNormal && chat.Tuning.Priority == ProcessTuning.BelowNormal, "nada foi aplicado");
+
+    Store.Load();   // crashed: a new process, with only what is on disk
+    Optimizer.Recover(watched: true);
+    Expect(pc.Active == FakePc.Fast, "desfez com outro Blox Code ainda cuidando do jogo");
+    Optimizer.Recover(watched: false);
+    Expect(pc.Active == FakePc.Fast, "desfez com o jogo ainda aberto");
+    pc.Running.Remove(player);
+    Optimizer.Recover(watched: false);
+    Expect(pc.Active == FakePc.Balanced && chat.Tuning == chatBefore, $"sobrou: plano {pc.Active}, {chat.Tuning}");
+    Expect(OnDisk() is { PowerPlan: null, TunedProcesses.Count: 0 }, "State.json ainda acha que há o que desfazer");
+
+    // Another crash, and another launch before any recovery: the plan from before the first one is what counts.
+    pc.Start("RobloxPlayerBeta", t.AddMinutes(1), window: true);
+    new PlaySession(t).Tick(t.AddMinutes(1), Store.Settings.Optimizer);
+    Store.Load();
+    var next = new PlaySession(t);
+    next.Tick(t.AddMinutes(2), Store.Settings.Optimizer);
+    next.Stop();
+    Expect(pc.Active == FakePc.Balanced && chat.Tuning == chatBefore, "o segundo launch guardou os valores já mudados como originais");
+});
+
+Check("O7", "Roblox que recusa é deixado em paz: uma tentativa, sem erro, sem rastro", () =>
+{
+    var pc = FreshPc(o => o.PrioritizeRoblox = true);
+    var t = DateTime.UtcNow;
+    var player = pc.Start("RobloxPlayerBeta", t, window: true);
+    player.Refuses = true;
+    var session = new PlaySession(t);
+    for (int i = 0; i < 20; i++)
+        session.Tick(t.AddSeconds(4 * i), Store.Settings.Optimizer);
+    Expect(player.Attempts == 1, $"insistiu {player.Attempts} vezes");
+    Expect(Store.State.TunedProcesses.Count == 0 && player.Tuning.Priority == ProcessTuning.Normal, "ficou rastro");
+    session.Stop();
+});
+
+Check("O8", "prioridade: um degrau acima, nunca High/Realtime, e quem já está acima fica", () =>
+{
+    ProcessTuning T(uint p) => new(p, 5, 0, 0);
+    Expect(Optimizer.ForRoblox(T(ProcessTuning.Normal)).Priority == ProcessTuning.AboveNormal, "Normal");
+    foreach (uint high in new[] { ProcessTuning.AboveNormal, ProcessTuning.High, ProcessTuning.Realtime })
+        Expect(Optimizer.ForRoblox(T(high)).Priority == high, "mudou quem já estava acima");
+    Expect(Optimizer.ForRoblox(T(ProcessTuning.Normal)) is { ThrottleControl: 1, ThrottleState: 0, MemoryPriority: 5 }, "Roblox marcado para economizar energia");
+    Expect(Optimizer.ForBackground(T(ProcessTuning.Idle)).Priority == ProcessTuning.Idle, "subiu um programa que já estava embaixo");
+    Expect(Optimizer.ForBackground(T(ProcessTuning.Normal) with { MemoryPriority = null }).MemoryPriority is null, "inventou uma prioridade de memória");
+});
+
+Check("O9", "num processo de verdade (aberto aqui), mudar e desfazer volta aos valores exatos", () =>
+{
+    FreshPc();
+    var real = new WindowsOptimizerSystem();
+    Optimizer.Pc = real;
+    using var ping = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+    try
+    {
+        var entry = real.Processes("ping").Single(p => p.Pid == ping.Id);
+        var before = real.ReadTuning(entry, out string? problem) ?? throw new Exception(problem);
+        foreach (bool roblox in new[] { true, false })
+        {
+            Expect(Optimizer.Tune(entry, roblox), "não mudou");
+            var during = real.ReadTuning(entry, out _)!;
+            Expect(during == (roblox ? Optimizer.ForRoblox(before) : Optimizer.ForBackground(before)), $"o Windows ficou com {during}");
+            Optimizer.RestoreTuned();
+            Expect(real.ReadTuning(entry, out _) == before, $"era {before}, voltou {real.ReadTuning(entry, out _)}");
+        }
+        // The same PID with another start time is another program.
+        Expect(!real.WriteTuning(entry with { StartedAt = entry.StartedAt!.Value.AddMinutes(-5) }, before, out _), "aceitou um PID reutilizado");
+        Expect(real.PathOf(entry)!.EndsWith("ping.exe", StringComparison.OrdinalIgnoreCase), "caminho errado");
+        Expect(!real.WindowOwners()!.Contains(ping.Id), "ping não tem janela");
+        Expect(real.End(entry, out _) && ping.WaitForExit(3000), "não encerrou");
+        Expect(real.ReadTuning(entry, out _) is null, "leu um processo que já fechou");
+    }
+    finally { try { ping.Kill(); } catch { } }
+});
+
+Check("O10", "a limpeza da bandeja nunca escolhe um Roblox com janela, recente ou desconhecido", () =>
+{
+    var t = DateTime.UtcNow;
+    var old = t.AddMinutes(-30);
+    foreach (string scene in new[] { "janela", "duas, uma com janela", "acabou de abrir", "sem data", "Windows não respondeu", "opção desligada" })
+    {
+        var pc = FreshPc(o => o.CloseHiddenRoblox = scene != "opção desligada");
+        var one = pc.Start("RobloxPlayerBeta", old, window: scene is "janela" or "duas, uma com janela");
+        var two = scene switch
+        {
+            "duas, uma com janela" => pc.Start("RobloxPlayerBeta", old),
+            "acabou de abrir" => pc.Start("RobloxPlayerBeta", t.AddMinutes(4).AddSeconds(-20)),
+            _ => null,
+        };
+        if (scene == "sem data") one.Entry = one.Entry with { StartedAt = null };
+        pc.WindowsUnknown = scene == "Windows não respondeu";
+        var session = new PlaySession(old);
+        for (int s = scene == "acabou de abrir" ? 230 : 0; s < 300; s += 4)
+            session.Tick(t.AddSeconds(s), Store.Settings.Optimizer);
+        foreach (var p in new[] { one, two })
+            Expect(p is null || p.AskedToClose == 0 && p.Ended == 0, $"cena '{scene}': mexeu num Roblox que não devia");
+    }
+});
+
+Check("O10b", "o Roblox esquecido na bandeja é pedido para fechar, e só depois encerrado", () =>
+{
+    var t = DateTime.UtcNow;
+    var old = t.AddMinutes(-30);
+    var pc = FreshPc(o => o.CloseHiddenRoblox = true);
+    var polite = pc.Start("RobloxPlayerBeta", old);
+    var session = new PlaySession(old);
+    session.Tick(t, Store.Settings.Optimizer);
+    session.Tick(t.AddSeconds(28), Store.Settings.Optimizer);
+    Expect(polite.AskedToClose == 0, "não esperou meio minuto");
+    session.Tick(t.AddSeconds(32), Store.Settings.Optimizer);
+    Expect(polite is { AskedToClose: 1, Ended: 0 } && pc.Running.Count == 0, "não pediu para fechar");
+
+    var stubborn = pc.Start("RobloxPlayerBeta", old);
+    stubborn.IgnoresClose = true;
+    session.Tick(t.AddSeconds(40), Store.Settings.Optimizer);
+    session.Tick(t.AddSeconds(72), Store.Settings.Optimizer);
+    Expect(stubborn is { AskedToClose: 1, Ended: 0 }, "encerrou sem pedir");
+    stubborn.Window = true;   // reopened just now: hands off
+    session.Tick(t.AddSeconds(90), Store.Settings.Optimizer);
+    Expect(stubborn.Ended == 0, "encerrou um Roblox que voltou a ter janela");
+    stubborn.Window = false;
+    foreach (int s in new[] { 100, 132, 144 })
+        session.Tick(t.AddSeconds(s), Store.Settings.Optimizer);
+    Expect(stubborn is { AskedToClose: 2, Ended: 1 }, $"pedidos {stubborn.AskedToClose}, encerrado {stubborn.Ended}");
+
+    var guarded = pc.Start("RobloxPlayerBeta", old);
+    guarded.IgnoresClose = guarded.Refuses = true;
+    for (int s = 200; s < 400; s += 4)
+        session.Tick(t.AddSeconds(s), Store.Settings.Optimizer);
+    Expect(guarded.Ended == 1, $"insistiu {guarded.Ended} vezes com quem recusou");
+});
+
+Check("O11", "programas em segundo plano: só os escolhidos, nunca sistema, segurança ou Roblox", () =>
+{
+    string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+    foreach (string? no in new[] { null, "", Path.Combine(windows, "explorer.exe"), Path.Combine(windows, "System32", "notepad.exe"), @"C:\Program Files\Windows Defender\MsMpEng.exe",
+                 @"C:\Program Files\Avast Software\Avast\AvastUI.exe", @"C:\Program Files\Malwarebytes\Anti-Malware\mbam.exe", @"D:\x\RobloxCrashHandler.exe", @"D:\x\RobloxPlayerBeta.exe", @"D:\x\BloxCode.exe" })
+        Expect(!BackgroundPrograms.IsAllowed(no), $"aceitou '{no}'");
+    Expect(BackgroundPrograms.IsAllowed(@"C:\Program Files\Google\Chrome\Application\chrome.exe"), "recusou o Chrome");
+
+    var pc = FreshPc(o =>
+    {
+        o.CalmBackgroundApps = true;
+        o.BackgroundApps.AddRange(new BackgroundApp[] { new() { Name = "Browser", Path = @"C:\Apps\Browser\Browser.exe" }, new() { Name = "Notes", Path = @"C:\Apps\Notes\Notes.exe", Close = true }, new() { Name = "Fake", Path = @"C:\Apps\svc\svc.exe" } });
+    });
+    var t = DateTime.UtcNow;
+    var player = pc.Start("RobloxPlayerBeta", t, window: true);
+    var browser = pc.Start("Browser", t.AddHours(-1), window: true);
+    browser.Tuning = new ProcessTuning(ProcessTuning.AboveNormal, 5, 1, 0);
+    var notes = pc.Start("Notes", t.AddHours(-1), window: true);
+    notes.IgnoresClose = true;   // "Save changes?"
+    var system = pc.Start("svc", t.AddHours(-1), path: Path.Combine(windows, "System32", "svc.exe"));   // same name, but Windows'
+    var other = pc.Start("Other", t.AddHours(-1), window: true);
+    var session = new PlaySession(t);
+    session.Tick(t, Store.Settings.Optimizer);
+    // A tab opened during the game is born below normal, like the browser that opened it.
+    var tab = pc.Start("Browser", DateTime.UtcNow.AddSeconds(1));
+    tab.Tuning = tab.Tuning with { Priority = ProcessTuning.BelowNormal };
+    for (int s = 4; s < 120; s += 4)
+        session.Tick(t.AddSeconds(s), Store.Settings.Optimizer);
+    Expect(browser.Tuning is { Priority: ProcessTuning.BelowNormal, MemoryPriority: 3, ThrottleState: 1 } && tab.Tuning.ThrottleState == 1, "o navegador não recuou");
+    Expect(notes is { AskedToClose: 1, Ended: 0 }, $"Notes: pedido {notes.AskedToClose}x, forçado {notes.Ended}x");
+    Expect(system.Attempts == 0 && other.Attempts == 0 && player.Attempts == 0, "mexeu em quem não foi escolhido");
+    session.Stop();
+    Expect(browser.Tuning == new ProcessTuning(ProcessTuning.AboveNormal, 5, 1, 0), "o navegador não voltou exatamente: " + browser.Tuning);
+    Expect(tab.Tuning == new ProcessTuning(ProcessTuning.Normal, 5, 0, 0), "a aba ficou presa na prioridade baixa: " + tab.Tuning);
+});
+
+Check("O12", "desligar uma opção no meio do jogo vale na hora", () =>
+{
+    var pc = FreshPc(o => { o.PrioritizeRoblox = o.BestPowerPlan = o.CalmBackgroundApps = true; o.BackgroundApps.Add(new() { Path = @"C:\Apps\Chat\Chat.exe" }); });
+    var t = DateTime.UtcNow;
+    var player = pc.Start("RobloxPlayerBeta", t, window: true);
+    var chat = pc.Start("Chat", t.AddHours(-1));
+    var session = new PlaySession(t);
+    session.Tick(t, Store.ReadOptimizer());
+    Expect(pc.Active == FakePc.Fast && player.Tuning.Priority == ProcessTuning.AboveNormal && chat.Tuning.Priority == ProcessTuning.BelowNormal, "não aplicou");
+    // What the settings window (another process) writes.
+    var json = JsonNode.Parse(File.ReadAllText(Paths.SettingsFile))!;
+    foreach (string option in new[] { "PrioritizeRoblox", "BestPowerPlan", "CalmBackgroundApps" })
+        json["Optimizer"]![option] = false;
+    File.WriteAllText(Paths.SettingsFile, json.ToJsonString());
+    session.Tick(t.AddSeconds(4), Store.ReadOptimizer());
+    Expect(pc.Active == FakePc.Balanced && player.Tuning.Priority == ProcessTuning.Normal && chat.Tuning.Priority == ProcessTuning.Normal, "continuou ligado");
+    Expect(Store.State.TunedProcesses.Count == 0 && Store.State.PowerPlan is null, "ficou rastro");
+});
+
+Check("O13", "placa de vídeo por app: grava, preserva o resto do valor e desfaz, apagando o que não existia", () =>
+{
+    FreshPc();
+    string hive = Path.Combine(sandbox, "fake-hkcu.dat");
+    using var root = PrivateRegistry.Open(hive);
+    Optimizer.Pc = new WindowsOptimizerSystem(root);
+    const string key = @"Software\Microsoft\DirectX\UserGpuPreferences";
+    string folder = Path.Combine(sandbox, "gpu");
+    Directory.CreateDirectory(folder);
+    string v1 = Path.Combine(folder, "v1.exe"), v2 = Path.Combine(folder, "v2.exe");
+    File.WriteAllText(v1, ""); File.WriteAllText(v2, "");
+
+    Optimizer.PreferFastGpu(new[] { v1, v1.ToUpperInvariant() });
+    using (var k = root.OpenSubKey(key)!) Expect(k.ValueCount == 1 && (string)k.GetValue(v1)! == "GpuPreference=2;", "valor errado");
+    File.Delete(v1);   // Roblox updated: the old version's folder is gone
+    Optimizer.PreferFastGpu(new[] { v2 });
+    using (var k = root.OpenSubKey(key)!) Expect(k.ValueCount == 1 && k.GetValue(v2) is not null, "a entrada da versão antiga ficou");
+    Optimizer.RestoreGpuPreferences();
+    Expect(root.OpenSubKey(key) is null, "a chave não existia antes e ficou");
+
+    using (var k = root.CreateSubKey(key)) { k.SetValue(v2, "AutoHDREnable=1;GpuPreference=1;"); k.SetValue("outro.exe", "GpuPreference=1;"); }
+    Optimizer.PreferFastGpu(new[] { v2 });
+    using (var k = root.OpenSubKey(key)!) Expect((string)k.GetValue(v2)! == "AutoHDREnable=1;GpuPreference=2;", "perdeu o Auto HDR: " + k.GetValue(v2));
+    Store.Load();
+    Optimizer.UndoEverything();
+    using (var k = root.OpenSubKey(key)!) Expect((string)k.GetValue(v2)! == "AutoHDREnable=1;GpuPreference=1;" && (string)k.GetValue("outro.exe")! == "GpuPreference=1;" && k.ValueCount == 2, "não voltou exatamente");
+
+    // Changed in Windows' own settings afterwards: that choice stays.
+    Optimizer.PreferFastGpu(new[] { v2 });
+    using (var k = root.OpenSubKey(key, true)!) k.SetValue(v2, "GpuPreference=0;");
+    Optimizer.RestoreGpuPreferences();
+    using (var k = root.OpenSubKey(key)!) Expect((string)k.GetValue(v2)! == "GpuPreference=0;", "atropelou a escolha feita no Windows");
+});
+
+Check("O14", "o Blox Code recua, e não passa a prioridade baixa para o Roblox", () =>
+{
+    FreshPc();
+    var real = new WindowsOptimizerSystem();
+    using var self = System.Diagnostics.Process.GetCurrentProcess();
+    var me = real.Processes(self.ProcessName).Single(p => p.Pid == self.Id);
+    var before = real.ReadTuning(me, out _)!;
+    try
+    {
+        WindowsOptimizerSystem.StepBack();
+        Expect(real.ReadTuning(me, out _) is { Priority: ProcessTuning.BelowNormal, ThrottleState: 1 }, "não recuou");
+        Optimizer.BeforeLaunch("x.exe");
+        Expect(real.ReadTuning(me, out _)!.Priority == ProcessTuning.Normal, "o Roblox herdaria a prioridade baixa");
+    }
+    finally { real.WriteTuning(me, before, out _); }
+});
+
+Check("O15", "diagnóstico: aponta o que segura um PC fraco e fica quieto num PC bom", () =>
+{
+    var good = new PcFacts { RamTotal = 32L << 30, RamAvailable = 20L << 30, OnBattery = false, BatterySaver = false, PowerSaverPlan = false, Memory = new(2, 0, true), Gpu = strongPc.Gpu,
+        GpuDriverDate = DateTime.Now.AddDays(-60), DiskFree = 200L << 30, HardDisk = false, RobloxWindows = 1, BackgroundRecording = false, GameModeOff = false, RefreshHz = 144, MaxRefreshHz = 144, CpuBusy = 0.05, CpuLimit = 1 };
+    Expect(PcCheck.Evaluate(good).Count == 0, "reclamou de um PC bom: " + string.Join(", ", PcCheck.Evaluate(good).Select(f => f.Id)));
+    Expect(PcCheck.Evaluate(new PcFacts()).Count == 0, "inventou problemas sem medir nada");
+    var bad = new PcFacts { RamTotal = 8L << 30, RamAvailable = 1L << 30, OnBattery = true, BatterySaver = true, PowerSaverPlan = true, Memory = new(1, 1, true), Gpu = weakPc.Gpu,
+        GpuDriverDate = new DateTime(2019, 11, 15), DiskFree = 3L << 30, HardDisk = true, RobloxWindows = 3, HiddenRoblox = 1, HiddenRobloxBytes = 400L << 20, BackgroundRecording = true, GameModeOff = true, RefreshHz = 60, MaxRefreshHz = 144, CpuBusy = 0.7, CpuLimit = 0.5 };
+    var found = PcCheck.Evaluate(bad);
+    Expect(found.Count == 15 && found.Select(f => f.Id).Distinct().Count() == 15, $"{found.Count}: " + string.Join(", ", found.Select(f => f.Id)));
+    Expect(found.Select(f => f.Level).SequenceEqual(found.Select(f => f.Level).Order()), "o mais importante não vem primeiro");
+    Expect(PcCheck.Evaluate(good with { Memory = new(1, 0, true) }).Count == 0, "um pente só não pesa para quem tem placa dedicada");
+});
+
+Check("O16", "tabela de memória da placa-mãe: pentes, slots vazios e lixo", () =>
+{
+    static byte[] Stick(int size, byte form)
+    {
+        var s = new byte[0x15];
+        s[0] = 17; s[1] = 0x15; s[0x0C] = (byte)size; s[0x0D] = (byte)(size >> 8); s[0x0E] = form;
+        return s.Concat("A1\0B2\0\0"u8.ToArray()).ToArray();
+    }
+    byte[] Table(params byte[][] parts) => new byte[8].Concat(parts.SelectMany(p => p)).Concat(new byte[] { 127, 4, 0, 0, 0, 0 }).ToArray();
+    Expect(MemorySticks.Parse(Table(Stick(8192, 13), Stick(0, 13))) == new MemorySticks(1, 1, true), "um pente e um slot vazio");
+    Expect(MemorySticks.Parse(Table(Stick(8192, 9), Stick(8192, 9))) == new MemorySticks(2, 0, true), "dois pentes");
+    Expect(MemorySticks.Parse(Table(Stick(8192, 11))) == new MemorySticks(1, 0, false), "memória soldada");
+    var random = new Random(1);
+    for (int i = 0; i < 2000; i++)
+    {
+        var junk = new byte[random.Next(0, 200)];
+        random.NextBytes(junk);
+        MemorySticks.Parse(junk);
+    }
+    Expect(MemorySticks.Parse(Array.Empty<byte>()) is null, "vazio");
+});
+
+Check("O17", "o diagnóstico lê este PC de verdade sem mudar nada", () =>
+{
+    Optimizer.Pc = new ReadOnlyOptimizerSystem(new WindowsOptimizerSystem());
+    var facts = PcInspector.InspectAsync().GetAwaiter().GetResult();
+    Expect(facts.RamTotal > 0 && facts.RamAvailable > 0 && facts.DiskFree > 0, "memória ou disco não lidos");
+    Expect(Optimizer.Pc.PowerPlans().Any(p => p.Id == Optimizer.Pc.ActivePowerPlan()), "plano ativo fora da lista");
+    Console.WriteLine($"      {PcInspector.ProcessorName} | {facts with { HeavyPrograms = Array.Empty<(string, long)>() }}");
+    Console.WriteLine($"      planos: {string.Join(", ", Optimizer.Pc.PowerPlans())}");
+    Console.WriteLine($"      aponta: {string.Join(", ", PcCheck.Evaluate(facts).Select(f => f.Id))}; plano sugerido: {string.Join(", ", OptimizePlan.For(PcProfile.Current).Select(i => i.Id))}");
+});
+
+Check("O18", "um launch em andamento é visto (o download adiado sai da frente)", () =>
+{
+    string name = "BloxCode-Launch-bughunt-" + Guid.NewGuid().ToString("N")[..8];
+    Expect(!LaunchGate.IsTaken(name), "ninguém abriu ainda");
+    using (var gate = new LaunchGate(name, CancellationToken.None))
+    {
+        Expect(gate.Entered.Result && LaunchGate.IsTaken(name), "não viu o launch");
+    }
+    Expect(SpinWait.SpinUntil(() => !LaunchGate.IsTaken(name), 2000), "acha que ainda há um launch");
+});
+
+// ---------- Rodada 3 (1.14.0): defeitos achados na verificação das funções ----------
+Check("V1", "preset Medium com texturas Medium continua assim ao reabrir; presets antigos migram uma vez", () =>
+{
+    File.Delete(Paths.StateFile);
+    Store.Settings.FastFlags = new();
+    FastFlagPresets.ApplyGraphicsPreset(GraphicsPreset.Medium);
+    FastFlagPresets.TextureLevel = "2";   // exactly what the old Medium wrote
+    Store.SaveSettings();
+    Store.Load();
+    Expect(FastFlagPresets.TextureLevel is null && Store.State.PresetsUpgraded, "o Medium antigo devia migrar na primeira abertura");
+    FastFlagPresets.TextureLevel = "2";
+    Store.SaveSettings();
+    Store.Load();
+    Store.Load();
+    Expect(FastFlagPresets.TextureLevel == "2", "a escolha do usuário foi desfeita ao reabrir");
+});
+
+Check("V1b", "um State.json ilegível na hora não é sobrescrito só para anotar a migração", () =>
+{
+    string good = File.ReadAllText(Paths.StateFile).Replace("\"PresetsUpgraded\": true", "\"PresetsUpgraded\": false");
+    File.WriteAllText(Paths.StateFile, good);
+    using (new FileStream(Paths.StateFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        Store.Load();
+    Expect(File.ReadAllText(Paths.StateFile) == good, "sobrescreveu");
+    Store.Load();
+});
+
+Check("V2", "queda de energia no meio do jogo não infla o tempo jogado", () =>
+{
+    GameHistory.Clear();
+    var now = DateTime.UtcNow;
+    var lost = new GameSession(1, Job, "1.2.3.4", ServerKind.Public, null, now.AddHours(-48));
+    GameHistory.Joined(lost, null);
+    GameHistory.Seen(new[] { lost }, now.AddHours(-47));
+    Expect(Math.Abs(GameHistory.Load()[0].Played.TotalMinutes - 60) < 1, "a Home ainda conta até agora");
+    Expect(Math.Abs(GameHistory.Stats(TimeSpan.FromDays(7)).Total.TotalMinutes - 60) < 1, "as estatísticas ainda contam até agora");
+    Expect(Math.Abs(PlayStatsReport.Build(GameHistory.Load(), 7, now).Total.TotalMinutes - 60) < 1, "a página Stats ainda conta até agora");
+
+    // The next watcher starts while another window may be in a game.
+    var going = new GameSession(2, "1" + Job[1..], "1.2.3.4", ServerKind.Public, null, now.AddHours(-2));
+    GameHistory.Joined(going, null);
+    GameHistory.Seen(new[] { going }, now.AddMinutes(-1));
+    GameHistory.CloseDangling(now, onlyLost: true);
+    var list = GameHistory.Load();
+    Expect(list.Single(g => g.PlaceId == 1).LeftAt == now.AddHours(-47), "a visita perdida devia acabar quando foi vista pela última vez");
+    Expect(list.Single(g => g.PlaceId == 2).LeftAt is null, "fechou uma visita que continua");
+    GameHistory.CloseDangling(now);
+    Expect(GameHistory.Load().Single(g => g.PlaceId == 2).LeftAt == now, "a visita viva devia acabar agora");
+    GameHistory.Clear();
+});
+
+Check("V3", "Roblox que não responde vira erro com explicação, não um cancelamento silencioso", () =>
+{
+    var pinned = Store.Settings.PinnedVersion;
+    var timeout = Bootstrapper.ManifestTimeout;
+    Store.Settings.PinnedVersion = "version-0123456789abcdef";
+    Bootstrapper.ManifestTimeout = TimeSpan.FromSeconds(1);
+    try
+    {
+        using var http = new HttpClient(new SilentManifest());
+        var boot = new Bootstrapper(http, LaunchSettings.Parse(new[] { "-player", "-nolaunch" }), new Progress<BootstrapProgress>());
+        Exception? error = null;
+        try { boot.RunAsync(CancellationToken.None).GetAwaiter().GetResult(); } catch (Exception ex) { error = ex; }
+        Expect(error is TimeoutException, $"veio {error?.GetType().Name}: {error?.Message}");
+
+        // Cancel is still a cancel.
+        using var cancel = new CancellationTokenSource();
+        Bootstrapper.ManifestTimeout = TimeSpan.FromSeconds(30);
+        SilentManifest.Asked = () => cancel.Cancel();
+        try { boot.RunAsync(cancel.Token).GetAwaiter().GetResult(); error = null; } catch (Exception ex) { error = ex; }
+        Expect(error is OperationCanceledException, $"cancelar virou {error?.GetType().Name}");
+    }
+    finally
+    {
+        SilentManifest.Asked = null;
+        Store.Settings.PinnedVersion = pinned;
+        Bootstrapper.ManifestTimeout = timeout;
+    }
+});
+
+Check("V4", "um arquivo que só tem nome de PNG é recusado", () =>
+{
+    var cursor = ModCatalog.Slots.Single(s => s.Id == "cursor");
+    string fake = Path.Combine(sandbox, "fake.png"), dir = Path.Combine(sandbox, "v4");
+    File.WriteAllText(fake, "isto não é uma imagem");
+    bool refused = false;
+    try { ModCatalog.Apply(cursor, fake, dir); } catch (InvalidOperationException) { refused = true; }
+    Expect(refused && ModCatalog.CurrentFile(cursor, dir) is null, "aceitou");
+    File.WriteAllBytes(fake, ModPresets.Resource("Cursor.From2006.ArrowCursor.png"));
+    ModCatalog.Apply(cursor, fake, dir);
+    Expect(ModCatalog.CurrentFile(cursor, dir) is not null, "recusou um PNG de verdade");
+});
+
+Check("V4b", "uma imagem quebrada já na pasta não derruba a página Mods", () =>
+{
+    string fake = Path.Combine(sandbox, "broken.png");
+    File.WriteAllText(fake, "isto não é uma imagem");
+    var load = typeof(BloxCode.UI.Pages.ModsPage).GetMethod("LoadImage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    Expect(load.Invoke(null, new object?[] { fake }) is null, "devia mostrar o ícone comum");
+});
+
+Check("V5", "renomear um perfil leva junto os jogos que o usam", () =>
+{
+    Store.Settings.FastFlagProfiles.Clear();
+    Store.Settings.GameProfiles.Clear();
+    Store.Settings.FastFlagProfiles["Antigo"] = new() { ["FFlagX"] = "True" };
+    Store.Settings.GameProfiles[10] = "profile:Antigo";
+    Store.Settings.GameProfiles[11] = "preset:Low";
+    GameProfiles.RenameProfile("Antigo", "Novo");
+    Expect(Store.Settings.GameProfiles[10] == "profile:Novo" && Store.Settings.GameProfiles[11] == "preset:Low", "o jogo ficou com o nome antigo");
+    GameProfiles.FlagsForLaunch("roblox://experiences/start?placeId=10", out string? used);
+    Expect(used == "Novo profile" && Store.Settings.FastFlagProfiles.Count == 1, $"usou {used}");
+    Store.Settings.FastFlagProfiles.Clear();
+    Store.Settings.GameProfiles.Clear();
+});
+
+Check("V7", "Reset all: um preset conta uma vez, e uma fonte de emoji própria não conta", () =>
+{
+    string dir = Path.Combine(sandbox, "v7");
+    Directory.CreateDirectory(dir);
+    Expect(ModPresets.CurrentChanges(dir).Count == 0, "nada mudou ainda");
+    string emoji = Path.Combine(dir, "content", "fonts", "TwemojiMozilla.ttf");
+    Directory.CreateDirectory(Path.GetDirectoryName(emoji)!);
+    File.WriteAllText(emoji, "minha fonte");
+    Expect(ModPresets.CurrentChanges(dir).Count == 0, "o botão aparece sem ter o que fazer");
+    ModPresets.Set(ModPresets.OldCharacterSounds, true, dir);
+    ModPresets.Set(ModPresets.OldAvatarBackground, true, dir);
+    ModPresets.SetCursor(CursorStyle.From2013, dir);
+    Expect(ModPresets.CurrentChanges(dir).Count == 3, $"3 presets viraram {ModPresets.CurrentChanges(dir).Count}");
+});
+
+Check("V8", "só o download adiantado ligado já mantém alguém olhando o Roblox", () =>
+{
+    string saved = JsonSerializer.Serialize(Store.Settings);
+    try
+    {
+        var s = Store.Settings;
+        s.ShowServerLocation = s.RememberGames = s.MultiInstance = s.DiscordRichPresence = false;
+        s.BreakReminderMinutes = 0;
+        s.Integrations = new();
+        s.Optimizer = new();
+        s.PrefetchUpdates = true;
+        s.PinnedVersion = null;
+        Expect(ActivityWatcher.IsWanted, "o download nunca aconteceria");
+        s.PrefetchUpdates = false;
+        Expect(!ActivityWatcher.IsWanted, "nada ligado, nada a fazer");
+    }
+    finally
+    {
+        File.WriteAllText(Paths.SettingsFile, saved);
+        Store.Load();
+    }
+});
+
+Check("V9", "links share-links são aceitos e nomes de flag incompletos não", () =>
+{
+    Expect(RobloxLink.ToLaunchArgs("https://www.roblox.com/share-links?code=abc123&type=Server") == RobloxLink.ToLaunchArgs("https://www.roblox.com/share?code=abc123&type=Server"), "share-links");
+    foreach (string prefix in new[] { "FFlag", "DFFlag", "FInt", "DFInt", "FString", "DFString", "FLog", "DFLog", "SFFlag" })
+        Expect(FastFlagValidator.ValidateName(prefix) is not null, prefix);
+    Expect(FastFlagValidator.ValidateName("FFlagX") is null, "recusou uma flag boa");
+});
+
+Check("V9b", "o arquivo do usuário volta quando o preset de mod é desligado", () =>
+{
+    string dir = Path.Combine(sandbox, "v9"), jump = Path.Combine(dir, "content", "sounds", "action_jump.mp3");
+    Directory.CreateDirectory(Path.GetDirectoryName(jump)!);
+    File.WriteAllText(jump, "meu pulo");
+    ModPresets.Set(ModPresets.OldCharacterSounds, true, dir);
+    ModPresets.Set(ModPresets.OldCharacterSounds, true, dir);   // twice: the preset's own copy isn't the user's
+    Expect(ModPresets.IsOn(ModPresets.OldCharacterSounds, dir), "não ligou");
+    ModPresets.Set(ModPresets.OldCharacterSounds, false, dir);
+    Expect(File.ReadAllText(jump) == "meu pulo" && !Directory.Exists(dir + "-replaced"), "o som do usuário se perdeu");
+
+    string arrow = Path.Combine(dir, "content", "textures", "Cursors", "KeyboardMouse", "ArrowCursor.png");
+    Directory.CreateDirectory(Path.GetDirectoryName(arrow)!);
+    File.WriteAllText(arrow, "minha seta");
+    ModPresets.SetCursor(CursorStyle.From2006, dir);
+    ModPresets.SetCursor(CursorStyle.From2013, dir);
+    ModPresets.SetCursor(CursorStyle.Default, dir);
+    Expect(File.ReadAllText(arrow) == "minha seta", "a seta do usuário se perdeu");
+
+    // Taken out by the user while the preset was on: it stays out.
+    ModPresets.SetCursor(CursorStyle.From2006, dir);
+    ModCatalog.Reset(ModCatalog.Slots.Single(s => s.Id == "cursor"), dir);
+    ModPresets.SetCursor(CursorStyle.From2006, dir);
+    ModPresets.SetCursor(CursorStyle.Default, dir);
+    Expect(!File.Exists(arrow) && !Directory.Exists(dir + "-replaced"), "um arquivo removido voltou");
+});
+
+Check("V10", "o código de um servidor privado não vai para o log", () =>
+{
+    foreach (string text in new[]
+    {
+        "roblox://experiences/start?placeId=1&linkCode=SEGREDO123&x=1", "https://www.roblox.com/games/1/a?privateServerLinkCode=SEGREDO123",
+        "roblox://navigation/share_links?code=SEGREDO123&type=Server",
+        "roblox-player:1+placelauncherurl:https%3A%2F%2Fx%3FplaceId%3D1%26accessCode%3DSEGREDO123%26linkCode%3DSEGREDO123+browsertrackerid:7",
+    })
+    {
+        string masked = Logger.Mask(text);
+        Expect(!masked.Contains("SEGREDO") && masked.Contains("***"), masked);
+    }
+    Expect(Logger.Mask("status code=404 linkcode") == "status code=404 linkcode", "mudou uma linha comum");
 });
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");

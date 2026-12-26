@@ -59,7 +59,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Animate" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnAnimateChanged" />
+                        <CheckBox x:Name="Animate" AutomationProperties.Name="Animate Bit" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimateChanged" Unchecked="OnAnimateChanged" />
                         <StackPanel>
                             <TextBlock Text="Animate Bit" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Walking, blinking and the little victory hop. Turn off for a calmer screen." />
@@ -67,7 +67,7 @@
                     </DockPanel>
                     <Border Style="{StaticResource Divider}" />
                     <DockPanel Margin="0,4">
-                        <CheckBox x:Name="Animations" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Click="OnAnimationsChanged" />
+                        <CheckBox x:Name="Animations" AutomationProperties.Name="Interface animations" DockPanel.Dock="Right" Style="{StaticResource Toggle}" Checked="OnAnimationsChanged" Unchecked="OnAnimationsChanged" />
                         <StackPanel>
                             <TextBlock Text="Interface animations" />
                             <TextBlock Style="{StaticResource Text.Muted}" Text="Pages slide in and cards follow one after another. Also off when Windows' animation effects are off." />

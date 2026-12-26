@@ -102,12 +102,8 @@ public static class FastFlagPresets
             if (old is not null)
             {
                 Logger.Info($"{LogIdent}::SetValue", $"Deletion of '{flag}' is pending");
-                // While the quality was pinned, Roblox remembered that level for every game it ran.
-                if (flag == QualityLevel && !Paths.IsXdg)
-                {
-                    Store.State.ResetQualityCache = true;
-                    Store.SaveState();
-                }
+                if (flag == QualityLevel)
+                    QualityUnpinned();
             }
             Flags.Remove(flag);
         }
@@ -118,6 +114,24 @@ public static class FastFlagPresets
                 : $"Changing of '{flag}' from '{old}' to '{value}' is pending");
             Flags[flag] = value;
         }
+    }
+
+    /// <summary>While the quality was pinned, Roblox remembered that level for every game it ran.</summary>
+    private static void QualityUnpinned()
+    {
+        if (Paths.IsXdg)
+            return;
+        Store.State.ResetQualityCache = true;
+        Store.SaveState();
+    }
+
+    /// <summary>Swaps in a whole set of flags: a profile, or the editor's list.</summary>
+    public static void ReplaceAll(IReadOnlyDictionary<string, string> flags)
+    {
+        bool unpinned = Flags.ContainsKey(QualityLevel) && !flags.ContainsKey(QualityLevel);
+        Store.Settings.FastFlags = new(flags);
+        if (unpinned)
+            QualityUnpinned();
     }
 
     public static string? GetPreset(string name)

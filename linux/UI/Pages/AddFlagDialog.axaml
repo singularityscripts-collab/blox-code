@@ -56,7 +56,7 @@
                     <TextBox x:Name="JsonBox" Classes="mono" Height="220" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
                              VerticalContentAlignment="Top"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                             Watermark="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;DFIntTaskSchedulerTargetFps&quot;: 144 }"
+                             Watermark="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;FIntDebugForceMSAASamples&quot;: 2 }"
                              TextChanged="OnJsonChanged" />
                     <TextBlock x:Name="JsonHint" Classes="muted" Margin="0,6,0,0"
                                Text="A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few &quot;Name&quot;: value lines." />

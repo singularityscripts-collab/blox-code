@@ -180,7 +180,7 @@
         <DockPanel Grid.Row="4" Margin="4,10,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <TextBlock Text="Show preset flags" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <CheckBox x:Name="ShowPresets" Style="{StaticResource Toggle}" Click="OnShowPresetsChanged"
+                <CheckBox x:Name="ShowPresets" Style="{StaticResource Toggle}" Checked="OnShowPresetsChanged" Unchecked="OnShowPresetsChanged"
                           ToolTip="Flags managed by the toggles on the Fast Flags page" />
             </StackPanel>
             <TextBlock x:Name="Summary" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" />

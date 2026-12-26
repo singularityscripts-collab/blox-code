@@ -76,7 +76,7 @@ public partial class ModsPage : UserControl
         PresetsHost.IsVisible = _tab is AllTab or PresetsTab;
         Groups.IsVisible = _tab is not (AdvancedTab or PresetsTab);
         AssetsCard.IsVisible = AppliedCard.IsVisible = _tab is AllTab or AdvancedTab;
-        ResetAllButton.IsVisible = AnythingChanged();
+        ResetAllButton.IsVisible = ModPresets.CurrentChanges().Count > 0;
 
         Groups.Children.Clear();
         foreach (var group in ModCatalog.Groups.Where(g => _tab == AllTab || g.Key == _tab))
@@ -209,11 +209,6 @@ public partial class ModsPage : UserControl
         }
         ApplyToSober();
     }
-
-    private static bool AnythingChanged() =>
-        ModCatalog.Slots.Any(s => ModCatalog.CurrentFile(s) is not null)
-        || ModPresets.Toggles.Any(p => ModPresets.IsOn(p))
-        || ModPresets.CurrentEmoji() is not EmojiStyle.Default;
 
     private Control SlotRow(ModSlot slot)
     {
@@ -359,14 +354,12 @@ public partial class ModsPage : UserControl
 
     private async void OnResetAll(object? sender, RoutedEventArgs e)
     {
-        var swapped = ModCatalog.Slots.Where(s => ModCatalog.CurrentFile(s) is not null).ToList();
-        var presets = ModPresets.Toggles.Where(p => ModPresets.IsOn(p)).ToList();
-        bool emoji = ModPresets.CurrentEmoji() is not EmojiStyle.Default and not null;
-        int count = swapped.Count + presets.Count + (emoji ? 1 : 0);
-        if (count == 0 || !await MessageDialog.AskAsync(_window, $"Reset {count} mod(s)?",
+        var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
+        if (count == 0 || !await MessageDialog.AskAsync(_window, count == 1 ? "Reset 1 mod?" : $"Reset {count} mods?",
                 "Roblox's own cursor, sounds, font and emoji come back. Files you added in the advanced list stay.", "Reset all", "Cancel"))
             return;
-        presets.ForEach(p => ModPresets.Set(p, false));
+        foreach (var preset in presets)
+            ModPresets.Set(preset, false);
         if (emoji)
             await ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None); // only deletes, no download
         if (swapped.Count == 0)
@@ -375,7 +368,7 @@ public partial class ModsPage : UserControl
             return;
         }
         // Passing the font slot (when it's among them) makes Change refresh the font families too.
-        Change(() => swapped.ForEach(s => ModCatalog.Reset(s)), swapped.FirstOrDefault(s => s.Kind == ModKind.Font) ?? swapped[0]);
+        Change(() => { foreach (var slot in swapped) ModCatalog.Reset(slot); }, swapped.FirstOrDefault(s => s.Kind == ModKind.Font) ?? swapped[0]);
     }
 
     private static string? DroppedFile(DragEventArgs e) =>

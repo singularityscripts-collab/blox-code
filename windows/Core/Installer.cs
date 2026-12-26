@@ -242,6 +242,9 @@ public static class Installer
     {
         const string ident = "Installer::Uninstall";
 
+        // While the notes on what to put back still exist.
+        try { Optimizer.RestoreSystem(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
+
         // Only drop the protocol keys if they still point at us; another launcher may have taken over.
         if (IsDefaultLauncher)
             foreach (string protocol in Protocols)

@@ -20,7 +20,20 @@ public static class ActivityWatcher
 
     public static bool IsWanted =>
         Store.Settings.ShowServerLocation || Store.Settings.RememberGames || Store.Settings.MultiInstance
-        || (Store.Settings.DiscordRichPresence && DiscordAvailable) || Integrations.WantsWatcher || Store.Settings.BreakReminderMinutes > 0;
+        || (Store.Settings.DiscordRichPresence && DiscordAvailable) || Integrations.WantsWatcher || Store.Settings.BreakReminderMinutes > 0
+        || Store.Settings.Optimizer.NeedsWatcher || Prefetch.IsWanted;
+
+    /// <summary>Some Blox Code process is watching Roblox now (the name exists exactly while one does).</summary>
+    public static bool IsRunning
+    {
+        get
+        {
+            if (!Semaphore.TryOpenExisting(LockName, out var gate))
+                return false;
+            gate.Dispose();
+            return true;
+        }
+    }
 
     /// <param name="launchedAt">When Roblox was started; its log is the first one created after this.</param>
     /// <param name="notify">Shows a notice (title, text, and a server invite link to offer for copying, or null); called from a worker thread.</param>
@@ -31,7 +44,8 @@ public static class ActivityWatcher
         // A named semaphore, not a mutex: async code may release it from another thread.
         using var gate = new Semaphore(1, 1, LockName);
         using var stopSignal = new EventWaitHandle(false, EventResetMode.AutoReset, StopName);
-        if (!gate.WaitOne(0))
+        bool first = gate.WaitOne(0);
+        if (!first)
         {
             Logger.Info(ident, "Taking over from the previous watcher");
             stopSignal.Set();
@@ -43,15 +57,19 @@ public static class ActivityWatcher
         }
 
         stopSignal.Reset();
+        // Visits of a watcher that ended with the PC: they stopped when they were last seen, not now.
+        if (first && Store.Settings.RememberGames)
+            GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
         using var cts = new CancellationTokenSource();
         var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => cts.Cancel(), null, Timeout.Infinite, executeOnlyOnce: true);
         using var discord = Store.Settings.DiscordRichPresence && Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
         bool tookOver = false;
+        var optimizer = new PlaySession(launchedAt);
 
         try
         {
             Logger.Info(ident, $"Watching (Discord: {(discord is null ? "off" : "on")}, server location: {(Store.Settings.ShowServerLocation ? "on" : "off")}, multi-instance: {(MultiInstance.IsHeld ? "on" : "off")})");
-            await new Watch(http, launchedAt, discord, notify).RunAsync(cts.Token);
+            await new Watch(http, launchedAt, discord, notify, optimizer).RunAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -63,10 +81,15 @@ public static class ActivityWatcher
         }
         finally
         {
-            stopWait.Unregister(null);
             // A newer watcher carries on with the same windows; only a real end closes open visits.
             if (Store.Settings.RememberGames && !tookOver)
                 GameHistory.CloseDangling(DateTime.UtcNow);
+            // The same goes for the power plan and priorities: the newer one finds them in State.json.
+            if (!tookOver)
+            {
+                try { Optimizer.RestorePlayChanges(); }
+                catch (Exception ex) { Logger.Warn(ident, $"Optimizer: {ex.Message}"); }
+            }
             // Every Roblox window is closed: so are the programs that opened with it.
             if (!tookOver)
             {
@@ -78,13 +101,33 @@ public static class ActivityWatcher
             {
                 try { await discord.SetActivityAsync(null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
             }
+            // On a weak PC the next Roblox waited for the game to end. Still giving way: to a newer
+            // watcher (the token) and to any launch that starts.
+            if (!tookOver && Optimizer.DownloadsWait)
+                await PrefetchAfterPlayingAsync(http, cts.Token);
+            stopWait.Unregister(null);
             gate.Release();
             Logger.Info(ident, tookOver ? "Handed over to a newer launch" : "Stopped");
         }
     }
 
+    private static async Task PrefetchAfterPlayingAsync(HttpClient http, CancellationToken stop)
+    {
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var download = Prefetch.RunAsync(http, ended.Token);
+        try
+        {
+            while (await Task.WhenAny(download, Task.Delay(1000, CancellationToken.None)) != download)
+                if (LaunchGate.IsTaken(LaunchGate.Launch))
+                    ended.Cancel();
+            await download;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Logger.Warn("ActivityWatcher::Prefetch", ex.Message); }
+    }
+
     /// <summary>One run of the watcher: a follower per player log, and the sessions they report.</summary>
-    private sealed class Watch(HttpClient http, DateTime launchedAt, DiscordRpc? discord, Action<string, string, string?> notify)
+    private sealed class Watch(HttpClient http, DateTime launchedAt, DiscordRpc? discord, Action<string, string, string?> notify, PlaySession optimizer)
     {
         private readonly Dictionary<string, Follower> _followers = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _sync = new();
@@ -106,8 +149,8 @@ public static class ActivityWatcher
         public async Task RunAsync(CancellationToken ct)
         {
             var started = DateTime.UtcNow;
-            // A Roblox update that came out meanwhile is fetched while you play, once per run.
-            _ = Task.Run(async () =>
+            // A Roblox update that came out meanwhile is fetched while you play, once per run (on a weak PC, once you stop).
+            if (!Optimizer.DownloadsWait) _ = Task.Run(async () =>
             {
                 try
                 {
@@ -122,6 +165,7 @@ public static class ActivityWatcher
                 while (true)
                 {
                     ct.ThrowIfCancellationRequested();
+                    Optimize(started);
                     foreach (string log in RobloxLog.PlayerLogs(launchedAt))
                         lock (_sync)
                             if (!_followers.ContainsKey(log))
@@ -132,10 +176,13 @@ public static class ActivityWatcher
                     lock (_sync) any = _followers.Count > 0;
                     if (players == 0 && (any || DateTime.UtcNow - started > TimeSpan.FromSeconds(15)))
                         return;   // Every window closed (or Roblox never really started).
-                    if (players > 0 && !any && DateTime.UtcNow - started > TimeSpan.FromSeconds(60) && !MultiInstance.IsHeld)
-                        return;   // No log to read and nothing to hold for: nothing for us to do.
+                    // No log to read, and nothing that works without one (programs that close with Roblox, for example).
+                    if (players > 0 && !any && DateTime.UtcNow - started > TimeSpan.FromSeconds(60)
+                        && !MultiInstance.IsHeld && !Integrations.WantsWatcher && !_options.NeedsWatcher && !Prefetch.IsWanted)
+                        return;
 
                     EndSessionsOfClosedWindows(players);
+                    NoteOpenVisits();
                     RemindOfBreak();
                     // Roblox's player and updater register roblox: links for themselves as they start or
                     // update; taking them back only at Blox Code's next start left links opening plain Roblox.
@@ -144,7 +191,7 @@ public static class ActivityWatcher
                         _lastReclaim = DateTime.UtcNow;
                         Installer.ReclaimLinksFromRoblox();
                     }
-                    await Task.Delay(2000, ct);
+                    await Task.Delay(Optimizer.IsQuiet ? 4000 : 2000, ct);
                 }
             }
             finally
@@ -152,6 +199,48 @@ public static class ActivityWatcher
                 lock (_sync)
                     foreach (var f in _followers.Values)
                         f.Work?.Cancel();
+            }
+        }
+
+        private DateTime _notedAt = DateTime.UtcNow;
+
+        /// <summary>Once a minute, so a visit cut short by a power cut is still as long as it was.</summary>
+        private void NoteOpenVisits()
+        {
+            var now = DateTime.UtcNow;
+            if (!Store.Settings.RememberGames || now - _notedAt < GameHistory.SeenEvery)
+                return;
+            _notedAt = now;
+            List<GameSession> open;
+            lock (_sync)
+                open = _followers.Values.Select(f => f.Session).OfType<GameSession>().ToList();
+            if (open.Count > 0)
+                GameHistory.Seen(open, now);
+        }
+
+        private OptimizerSettings _options = Store.Settings.Optimizer;
+        private DateTime _optionsAt;
+
+        /// <summary>The Optimize page's part of each round; its options are read again whenever the settings file changes.</summary>
+        private void Optimize(DateTime started)
+        {
+            try
+            {
+                // The launch window has gone by then.
+                if (DateTime.UtcNow - started > TimeSpan.FromSeconds(10))
+                    Optimizer.StepBack();
+                var changed = File.GetLastWriteTimeUtc(Paths.SettingsFile);
+                if (changed != _optionsAt)
+                {
+                    _optionsAt = changed;
+                    _options = Store.ReadOptimizer();
+                }
+                optimizer.Tick(DateTime.UtcNow, _options);
+            }
+            catch (Exception ex)
+            {
+                // Watching the game matters more than tuning it.
+                Logger.Warn("ActivityWatcher::Optimize", ex.Message);
             }
         }
 

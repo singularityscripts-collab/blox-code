@@ -15,7 +15,7 @@ public static class Shell
     {
         try
         {
-            if (!target.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !File.Exists(target))
+            if (!target.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !target.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase) && !File.Exists(target))
                 Directory.CreateDirectory(target);
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         }

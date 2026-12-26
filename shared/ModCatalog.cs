@@ -84,6 +84,8 @@ public static class ModCatalog
             throw new InvalidOperationException($"{slot.Title} needs a {slot.FileTypes} file.");
         if (new FileInfo(sourceFile).Length == 0)
             throw new InvalidOperationException("That file is empty.");
+        if (slot.Kind == ModKind.Image && !IsPng(sourceFile))
+            throw new InvalidOperationException("That file isn't really a PNG image, even if its name ends in .png. Save it as PNG in an image editor and try again.");
 
         foreach (string rel in slot.Targets)
         {
@@ -94,6 +96,14 @@ public static class ModCatalog
             File.Move(temp, target, overwrite: true);
         }
         Logger.Info("ModCatalog::Apply", $"{slot.Id} <- {Path.GetFileName(sourceFile)}");
+    }
+
+    /// <summary>By its first bytes: a renamed JPG or WebP would leave Roblox without a cursor.</summary>
+    private static bool IsPng(string file)
+    {
+        Span<byte> start = stackalloc byte[4];
+        using var stream = File.OpenRead(file);
+        return stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47 });
     }
 
     /// <summary>Back to Roblox's own file: removes the slot's copies (and, for the font, the rewritten families).</summary>
