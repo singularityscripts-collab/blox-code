@@ -2,24 +2,27 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:BloxCode.Linux.UI"
         x:Class="BloxCode.Linux.UI.MessageDialog"
-        Title="Blox Code" Width="440" SizeToContent="Height" CanResize="False"
+        Title="Blox Code" Width="420" SizeToContent="Height" CanResize="False"
         SystemDecorations="None" WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
-    <Border Classes="frame">
-        <StackPanel x:Name="Body" Margin="24,22,24,18">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                <ui:BitMascot x:Name="Mascot" Unit="1.6" VerticalAlignment="Center" Margin="0,0,12,0"
-                              Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                <TextBlock x:Name="TitleText" Classes="h1" FontSize="21" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
-            </StackPanel>
-            <!-- Long text (release notes) scrolls instead of growing past the screen. -->
-            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <SelectableTextBlock x:Name="MessageText" FontSize="14" TextWrapping="Wrap" LineHeight="21"
-                                     Foreground="{DynamicResource Brush.TextSecondary}" />
-            </ScrollViewer>
-            <StackPanel x:Name="Commands" Margin="0,8,0,0" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0" Spacing="8">
-                <Button x:Name="SecondaryButton" Click="OnSecondary" IsCancel="True" />
-                <Button x:Name="PrimaryButton" Classes="primary" Click="OnPrimary" IsDefault="True" />
+    <Border Classes="edge">
+        <StackPanel>
+            <ui:DialogBar />
+            <StackPanel Margin="24,18,24,24">
+                <DockPanel Margin="0,0,0,12">
+                    <!-- His hop needs room above him, which isn't part of the picture -->
+                    <ui:BitMascot x:Name="Mascot" DockPanel.Dock="Left" Unit="2.5" VerticalAlignment="Top" Margin="0,-8,16,0"
+                                  Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
+                    <TextBlock x:Name="TitleText" Theme="{DynamicResource Text.DialogTitle}" VerticalAlignment="Center" />
+                </DockPanel>
+                <!-- Long text (release notes) scrolls instead of growing past the screen. -->
+                <ScrollViewer MaxHeight="420" Margin="0,0,-18,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="MessageText" Theme="{DynamicResource Text.Body}" Margin="0,0,18,0" TextWrapping="Wrap" />
+                </ScrollViewer>
+                <StackPanel x:Name="Commands" Margin="0,8,0,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                    <Button x:Name="SecondaryButton" Theme="{DynamicResource Button.Ghost}" Margin="0,0,8,0" Click="OnSecondary" IsCancel="True" />
+                    <Button x:Name="PrimaryButton" Theme="{DynamicResource Button.Primary}" Click="OnPrimary" IsDefault="True" />
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </Border>

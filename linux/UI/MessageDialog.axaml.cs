@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
 using BloxCode.Core;
 
 namespace BloxCode.Linux.UI;
@@ -24,8 +22,8 @@ public partial class MessageDialog : Window
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
         if (danger)
         {
-            PrimaryButton.Classes.Remove("primary");
-            PrimaryButton.Classes.Add("danger-fill");
+            PrimaryButton.Theme = Res.Theme("Button.Danger");
+            PrimaryButton.IsDefault = false;   // Enter must not be enough to lose something.
         }
 
         if (secondary is null)
@@ -35,8 +33,8 @@ public partial class MessageDialog : Window
 
         foreach (string command in commands)
             Commands.Children.Add(UI.CommandRow.Create(command));
+        Commands.IsVisible = commands.Length > 0;
 
-        Chrome.MakeDragArea(this, Body, maximizeOnDoubleClick: false);
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Escape)

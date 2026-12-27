@@ -16,11 +16,10 @@ public partial class LaunchMenuWindow : Window
     public LaunchMenuWindow()
     {
         InitializeComponent();
-        VersionText.Text = $"v{Updater.Current}";
+        VersionText.Text = $"Version {Updater.Current}";
         LaunchSummary.Text = LaunchMenu.Summary();
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
         SourceButton.IsVisible = Updater.Homepage is not null;
-        Chrome.MakeDragArea(this, Body, maximizeOnDoubleClick: false);
+        Chrome.MakeDragArea(this, Root, maximizeOnDoubleClick: false);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -53,12 +52,10 @@ public partial class LaunchMenuWindow : Window
 
     private void OnConfigure(object? sender, RoutedEventArgs e) => Finish(LaunchMenuChoice.Configure);
 
-    private void OnClose(object? sender, RoutedEventArgs e) => Close();
-
     private async void OnWhatsNew(object? sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        await MessageDialog.ShowAsync(this, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $" — {n.Title}" : ""),
+        await MessageDialog.ShowAsync(this, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
             notes?.Body ?? "This build has no notes.");
     }
 

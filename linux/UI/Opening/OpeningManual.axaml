@@ -1,0 +1,33 @@
+<ui:OpeningView xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+                x:Class="BloxCode.Linux.UI.OpeningManual">
+    <!-- Bit is put together from the feet up as Roblox gets ready -->
+    <Grid Background="{DynamicResource Brush.Bg}" RowDefinitions="40,*" ColumnDefinitions="248,*">
+        <Border x:Name="Header" Grid.ColumnSpan="2" Background="{DynamicResource Brush.Frame}">
+            <TextBlock Text="Blox Code" Theme="{DynamicResource Text.Brand}" Margin="18,0,0,0" />
+        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource Brush.AccentSoft}">
+            <ui:BitModel x:Name="Model" Unit="8.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,6" />
+        </Border>
+        <DockPanel Grid.Row="1" Grid.Column="1" Margin="28,24,28,24">
+            <DockPanel x:Name="Foot" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button x:Name="CancelButton" DockPanel.Dock="Right" Theme="{DynamicResource Button.Secondary}" Content="Cancel" MinHeight="38" Padding="20,0" />
+                <TextBlock x:Name="Version" Theme="{DynamicResource Text.Muted}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+            </DockPanel>
+            <DockPanel>
+                <ui:TightText x:Name="Figure" DockPanel.Dock="Top" Theme="{DynamicResource Text.Display}" FontSize="88" LineHeight="66" Margin="-4,2,0,14" IsVisible="False" />
+                <Path x:Name="Tick" DockPanel.Dock="Top" Data="M4,21 L15,32 L36,9" Stroke="{DynamicResource Brush.Success}" StrokeThickness="7" Width="40" Height="40"
+                      HorizontalAlignment="Left" Margin="0,4,0,8" IsVisible="False" />
+                <DockPanel DockPanel.Dock="Top">
+                    <Path x:Name="Cross" DockPanel.Dock="Left" Data="M1,1 L15,15 M15,1 L1,15" Stroke="{DynamicResource Brush.Danger}" StrokeThickness="4" Width="16" Height="16"
+                          VerticalAlignment="Top" Margin="0,6,12,0" IsVisible="False" />
+                    <TextBlock x:Name="Heading" Theme="{DynamicResource Text.H1}" Margin="0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+                <ScrollViewer Margin="0,4,-14,0">
+                    <TextBlock x:Name="Detail" Theme="{DynamicResource Text.Body}" FontSize="15" Margin="0,0,14,0" />
+                </ScrollViewer>
+            </DockPanel>
+        </DockPanel>
+    </Grid>
+</ui:OpeningView>

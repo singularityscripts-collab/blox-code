@@ -11,19 +11,17 @@ using BloxCode.Linux.Runtime;
 namespace BloxCode.Linux.UI;
 
 /// <summary>
-/// The launch screen: Bit walks along the progress bar while Blox Code gets Sober ready. Also used
-/// for self-updates, for installing Sober, and as a preview from the Appearance page.
+/// The launch screen: what Blox Code is doing while it gets Sober ready, drawn by an <see cref="OpeningView"/>.
+/// Also used for self-updates, for installing Sober, and as a preview from the Appearance page.
 /// </summary>
 public partial class LaunchWindow : Window
 {
     private readonly CancellationTokenSource _cts = new();
-    private readonly Stopwatch _elapsed = Stopwatch.StartNew();
     private readonly DispatcherTimer _ticker = new() { Interval = TimeSpan.FromMilliseconds(130) };
+    private readonly Stopwatch _still = Stopwatch.StartNew();   // Since what is shown last changed.
+    private readonly OpeningView _view = OpeningView.ForStyle();
 
-    private double? _fraction;      // null = indeterminate, Bit paces back and forth
-    private double _paceX;
-    private int _paceDir = 1;
-    private string _sizeText = "";
+    private OpeningState _state = new("Getting ready");
     private bool _finished;
     private bool _closed;
     private string[]? _continueArgs;
@@ -31,9 +29,11 @@ public partial class LaunchWindow : Window
     public LaunchWindow()
     {
         InitializeComponent();
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
-        VersionText.Text = $"sober · blox code {Updater.Current}";
-        Chrome.MakeDragArea(this, TitleBar, maximizeOnDoubleClick: false);
+        ViewHost.Content = _view;
+        _view.Cancel.Click += OnCancel;
+        _view.SetVersion($"Blox Code {Updater.Current}");
+        Present(_state);
+        Chrome.MakeDragArea(this, _view.Bar, maximizeOnDoubleClick: false);
 
         _ticker.Tick += (_, _) => Tick();
         _ticker.Start();
@@ -43,7 +43,6 @@ public partial class LaunchWindow : Window
             if (e.Key == Key.Escape)
                 OnCancel(this, new RoutedEventArgs());
         };
-        Stage.SizeChanged += (_, _) => PlaceMascot();
     }
 
     /// <summary>A real launch: Fast Flags and mods into Sober, then Sober itself.</summary>
@@ -66,7 +65,7 @@ public partial class LaunchWindow : Window
     public static LaunchWindow ForUpdate(UpdateInfo update, string[] forwardArgs)
     {
         var window = new LaunchWindow();
-        window.VersionText.Text = $"blox code {Updater.Current} → {update.Version}";
+        window._view.SetVersion($"Blox Code {Updater.Current} → {update.Version}");
         window.Opened += async (_, _) => await window.RunUpdateAsync(update, forwardArgs);
         return window;
     }
@@ -75,7 +74,7 @@ public partial class LaunchWindow : Window
     public static LaunchWindow ForSoberInstall(Action done)
     {
         var window = new LaunchWindow { WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        window.VersionText.Text = $"flathub · {Sober.AppId}";
+        window._view.SetVersion("From Flathub, for your user");
         window.Opened += async (_, _) => await window.RunSoberInstallAsync(done);
         return window;
     }
@@ -91,10 +90,9 @@ public partial class LaunchWindow : Window
             gate?.Dispose();
 
             if (launcher.SoberVersion is { } version)
-                VersionText.Text = $"sober {version} · blox code {Updater.Current}";
-            Succeed(launch.NoLaunch ? "Sober is ready" : "Roblox is running");
-            if (launcher.FailedMods.Count > 0)
-                DetailText.Text = $"({launcher.FailedMods.Count} mod(s) couldn't be applied — see the log)";
+                _view.SetVersion($"Sober {version}, Blox Code {Updater.Current}");
+            Succeed(launch.NoLaunch ? "Sober is ready" : "Roblox is running",
+                launcher.FailedMods.Count switch { 0 => "", 1 => "One mod couldn't be applied; the log says which.", var n => $"{n} mods couldn't be applied; the log says which." });
             if (launcher.LaunchedAt is { } launchedAt && SoberActivity.IsWanted)
                 WatchSober(launchedAt);
             await Task.Delay(1400);
@@ -107,11 +105,11 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunLaunch", ex);
-            Fail(Describe(ex));
             if (ex is SoberMissingException)
-                MenuButton.IsVisible = true;
-            if (ex is SoberLaunchException { Output: { Length: > 0 } output })
-                DetailText.Text = output.Split('\n').Last();
+                Fail("Sober isn't ready", ex.Message, "Open Blox Code", OpenMenu);
+            else
+                Fail(Describe(ex), ex is SoberLaunchException { Output: { Length: > 0 } output } ? output.Split('\n').Last() : "The log has the details.",
+                    "Try again", () => Again(launch));
         }
     }
 
@@ -135,15 +133,15 @@ public partial class LaunchWindow : Window
         try
         {
             var progress = new Progress<(long Done, long Total)>(p =>
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, $"Updating Blox Code to v{update.Version}",
-                    p.Total > 0 ? (double)p.Done / p.Total : null, $"{p.Done / 1048576.0:0.0} MB / {p.Total / 1048576.0:0.0} MB")));
+                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, "Updating Blox Code",
+                    p.Total > 0 ? (double)p.Done / p.Total : null, $"{p.Done / 1048576.0:0.0} MB of {p.Total / 1048576.0:0} MB")));
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, $"Updating Blox Code to v{update.Version}"));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, "Updating Blox Code"));
             string file = await Updater.DownloadAsync(App.Http, update, progress, _cts.Token);
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, "Reinstalling Blox Code", 1));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, "Updating Blox Code"));
             Updater.LaunchUpgrade(file, forwardArgs);
-            Succeed($"Updated to v{update.Version} — restarting");
+            Succeed($"Updated to v{update.Version}", "Opening it again...");
             await Task.Delay(900);
             App.Exit();
         }
@@ -154,10 +152,9 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunUpdate", ex);
-            Fail($"Couldn't update Blox Code. {Updater.Explain(ex)}");
-            DetailText.Text = "(you can keep going on this version — it'll try again next time)";
-            CancelButton.Content = "Continue";
             _continueArgs = forwardArgs;
+            Fail($"Couldn't update Blox Code. {Updater.Explain(ex)}", "You can keep going on this version; it'll try again next time.",
+                "Continue", () => OnCancel(this, new RoutedEventArgs()), close: false);
         }
     }
 
@@ -178,7 +175,7 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunSoberInstall", ex);
-            Fail(Describe(ex));
+            Fail("Couldn't install Sober", Describe(ex), "Close", SafeClose, close: false);
         }
     }
 
@@ -194,12 +191,12 @@ public partial class LaunchWindow : Window
             for (int i = 0; i <= 100; i++)
             {
                 string step = i < 55 ? "Applying your Fast Flags" : "Syncing mods";
-                OnProgress(new BootstrapProgress(i < 55 ? BootstrapPhase.Downloading : BootstrapPhase.Installing, step, i / 100.0, $"{i}%"));
+                OnProgress(new BootstrapProgress(i < 55 ? BootstrapPhase.Downloading : BootstrapPhase.Installing, step, i / 100.0));
                 await Task.Delay(45, _cts.Token);
             }
             OnProgress(new BootstrapProgress(BootstrapPhase.Launching, "Starting Sober", 1));
             await Task.Delay(900, _cts.Token);
-            Succeed("Preview finished — nothing was launched");
+            Succeed("That was the preview", "Nothing was opened.");
         }
         catch (OperationCanceledException)
         {
@@ -210,96 +207,66 @@ public partial class LaunchWindow : Window
     {
         if (_finished || _closed)
             return;
+        Present(new OpeningState(p.Status, p.Detail ?? "",
+            // From here on it is quick, and 100% would say that it is over.
+            p.Phase is BootstrapPhase.Launching or BootstrapPhase.Done ? null : p.Fraction,
+            p.Phase switch
+            {
+                BootstrapPhase.Installing => MascotMood.Work,
+                BootstrapPhase.Launching or BootstrapPhase.Done => MascotMood.Happy,
+                _ => MascotMood.Walk,
+            }));
+    }
 
-        StatusText.Text = p.Status + "…";
-        _sizeText = p.Detail ?? "";
-        _fraction = p.Fraction;
-
-        Progress.Value = p.Fraction ?? 0;
-        PercentText.Text = p.Fraction is { } f ? $"{(int)Math.Round(f * 100)}%" : "";
-        Progress.Opacity = p.Fraction is null ? 0.5 : 1;
-
-        Mascot.Mood = p.Phase switch
-        {
-            BootstrapPhase.Downloading => MascotMood.Walk,
-            BootstrapPhase.Installing => MascotMood.Work,
-            BootstrapPhase.Launching => MascotMood.Happy,
-            _ => MascotMood.Walk,
-        };
+    private void Present(OpeningState state)
+    {
+        if (state != _state)
+            _still.Restart();
+        _state = state;
+        _view.Show(state);
     }
 
     private void Tick()
     {
-        if (!_finished)
-        {
-            string size = _sizeText.Length > 0 ? $" · {_sizeText}" : "";
-            DetailText.Text = $"({(int)_elapsed.Elapsed.TotalSeconds}s{size} · esc to cancel)";
-        }
-        PlaceMascot();
+        if (Store.Settings.AnimateMascot && WindowState != WindowState.Minimized)
+            _view.Step();
+        // A minute without anything new to show: say that it is still at it.
+        if (!_finished && _still.Elapsed > TimeSpan.FromMinutes(1))
+            _view.Show(_state with { Detail = "It is taking longer than usual. You can leave it open." });
     }
 
-    private void PlaceMascot()
-    {
-        double track = Math.Max(0, Stage.Bounds.Width - Mascot.Bounds.Width);
-        double x;
-
-        if (_fraction is double f && !_finished)
-        {
-            x = f * track;
-            _paceX = x;
-        }
-        else if (!_finished && Mascot.IsAnimated)
-        {
-            // Indeterminate: pace back and forth, one "pixel" per tick.
-            _paceX += _paceDir * Mascot.Unit;
-            if (_paceX >= track) { _paceX = track; _paceDir = -1; }
-            if (_paceX <= 0) { _paceX = 0; _paceDir = 1; }
-            x = _paceX;
-        }
-        else
-        {
-            x = _paceX;
-        }
-
-        Canvas.SetLeft(Mascot, x);
-    }
-
-    private void Succeed(string message)
+    private void Succeed(string message, string detail = "")
     {
         _finished = true;
-        _fraction = 1;
-        Progress.Value = 1;
-        PercentText.Text = "100%";
-        Progress.Opacity = 1;
-        StatusText.Text = message;
-        DetailText.Text = $"({(int)_elapsed.Elapsed.TotalSeconds}s · done)";
-        ShowGlyph("✓", "Brush.Success");
-        CancelButton.Content = "Close";
-        Mascot.Celebrate();
+        Present(new OpeningState(message, detail, 1, MascotMood.Happy, OpeningStage.Done));
+        _view.Cancel.Content = "Close";
     }
 
-    private void Fail(string message)
+    /// <summary>What went wrong, what to do about it, and the first choice, on Enter.</summary>
+    private void Fail(string message, string fix, string first, Action act, bool close = true)
     {
         _finished = true;
-        StatusText.Text = message;
-        StatusText.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-        StatusText.TextTrimming = Avalonia.Media.TextTrimming.None;
-        DetailText.Text = "(Bit tripped — the log has the details)";
-        ShowGlyph("✗", "Brush.Danger");
-        Progress.Classes.Add("failed");
-        Mascot.Mood = MascotMood.Sad;
-        CancelButton.Content = "Close";
-        LogButton.IsVisible = true;
-        // The failure message may need more room than the status line has.
-        Height = 340;
+        Present(new OpeningState(message, fix, _state.Fraction, MascotMood.Sad, OpeningStage.Failed));
+        FirstButton.Content = first;
+        FirstButton.Click += (_, _) => act();
+        FirstButton.IsDefault = true;
+        CloseButton.IsVisible = close;
+        Failure.IsVisible = true;
+
+        // What went wrong and what to do may need more lines than the window has room for; past 520 they scroll.
+        Root.Measure(new Size(Width, double.PositiveInfinity));
+        Height = Math.Clamp(Math.Ceiling(Root.DesiredSize.Height), 300, 520);
+        Root.InvalidateMeasure();
+        FirstButton.Focus();
     }
 
-    private void ShowGlyph(string glyph, string brushKey)
+    /// <summary>The same launch from the start, in a window of its own.</summary>
+    private void Again(LaunchSettings launch)
     {
-        Spinner.IsVisible = false;
-        ResultGlyph.Text = glyph;
-        ResultGlyph[!TextBlock.ForegroundProperty] = this.GetResourceObservable(brushKey).ToBinding();
-        ResultGlyph.IsVisible = true;
+        Logger.Info("LaunchWindow::Again", "Trying the launch again");
+        Store.Load();   // Settings may have been the problem, and may have been changed in the meantime.
+        App.Show(ForLaunch(launch));
+        SafeClose();
     }
 
     private static string Describe(Exception ex) => ex switch
@@ -308,7 +275,7 @@ public partial class LaunchWindow : Window
         HttpRequestException http => $"Network error: {http.Message}",
         TimeoutException timeout => timeout.Message,
         OperationCanceledException => "The connection took too long. Check it and try again.",
-        IOException io => $"File error: {io.Message}",
+        IOException io => $"A file couldn't be written or read: {io.Message}",
         _ => ex.Message,
     };
 
@@ -337,7 +304,7 @@ public partial class LaunchWindow : Window
             Shell.Open(Logger.FilePath, this);
     }
 
-    private void OnOpenMenu(object? sender, RoutedEventArgs e)
+    private void OpenMenu()
     {
         App.OpenMenu();
         SafeClose();

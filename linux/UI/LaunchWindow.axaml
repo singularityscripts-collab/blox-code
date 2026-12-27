@@ -4,48 +4,24 @@
         x:Class="BloxCode.Linux.UI.LaunchWindow"
         Title="Blox Code" Width="560" Height="300" CanResize="False"
         SystemDecorations="None" WindowStartupLocation="CenterScreen">
-    <Border Classes="frame">
-        <Grid RowDefinitions="40,*,Auto,*,60" Background="{DynamicResource Brush.Sidebar}">
-            <!-- Title bar -->
-            <DockPanel x:Name="TitleBar" Background="Transparent" Margin="18,0,0,0">
-                <Button DockPanel.Dock="Right" Classes="caption close" Click="OnCancel" ToolTip.Tip="Cancel" VerticalAlignment="Top">
-                    <ui:IconView Data="{StaticResource Icon.Close}" Width="14" Height="14" StrokeThickness="1.4" />
-                </Button>
-                <TextBlock FontFamily="{StaticResource Font.Mono}" FontWeight="Medium" FontSize="13" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Brush.TextMuted}"><Run Text="blox code" /><Run Text="_" Foreground="{DynamicResource Brush.Accent}" /></TextBlock>
-            </DockPanel>
+    <Border Classes="edge">
+        <Grid x:Name="Root" RowDefinitions="*,Auto">
+            <ContentControl x:Name="ViewHost" Focusable="False" />
 
-            <!-- Bit walks along the progress bar; the block sits centred between title bar and footer -->
-            <StackPanel Grid.Row="2" Margin="60,0,60,0">
-                <Canvas x:Name="Stage" Height="60" Margin="0,0,0,4" ClipToBounds="False">
-                    <ui:BitMascot x:Name="Mascot" Unit="3.2" Mood="Walk" Canvas.Bottom="0" Canvas.Left="0"
-                                  Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                </Canvas>
-                <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Value="0" />
-
-                <!-- Status line: "▖ Doing the thing…" with the percentage on the right -->
-                <DockPanel Margin="0,18,0,0">
-                    <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontFamily="{StaticResource Font.Mono}" FontSize="13"
-                               Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                    <Panel DockPanel.Dock="Left" Width="20" VerticalAlignment="Center">
-                        <ui:BlockSpinner x:Name="Spinner" FontSize="16" FontFamily="{StaticResource Font.Mono}" Foreground="{DynamicResource Brush.Accent}" />
-                        <TextBlock x:Name="ResultGlyph" FontSize="15" IsVisible="False" />
-                    </Panel>
-                    <TextBlock x:Name="StatusText" FontSize="15" FontWeight="Medium" Text="Waking up Bit…" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </DockPanel>
-                <TextBlock x:Name="DetailText" Classes="mono" Margin="20,5,0,0" Text="(0s · esc to cancel)" TextWrapping="Wrap" MaxHeight="48" />
-            </StackPanel>
-
-            <!-- Footer: Sober and version, then Cancel -->
-            <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.Border}" />
-            <DockPanel Grid.Row="4" Margin="18,0,18,0">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-                    <Button x:Name="LogButton" Content="Open log" IsVisible="False" Click="OnOpenLog" />
-                    <Button x:Name="MenuButton" Content="Open Blox Code" Classes="primary" IsVisible="False" Click="OnOpenMenu" />
-                    <Button x:Name="CancelButton" Classes="secondary" Content="Cancel" Click="OnCancel" />
+            <!-- When something failed: what can be done, across the whole window -->
+            <Border x:Name="Failure" Grid.Row="1" BorderThickness="0,1.5,0,0" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.Depth1}" Padding="20,12"
+                    IsVisible="False">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="LogButton" Theme="{DynamicResource Button.Ghost}" Content="See the log" Padding="12,0" Margin="0,0,8,0" Click="OnOpenLog" />
+                    <Button x:Name="CloseButton" Theme="{DynamicResource Button.Secondary}" Content="Close" MinHeight="38" Margin="0,0,8,0" Click="OnCancel" />
+                    <Button x:Name="FirstButton" Theme="{DynamicResource Button.Primary}" Content="Try again" MinHeight="38" />
                 </StackPanel>
-                <TextBlock x:Name="VersionText" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
+            </Border>
+
+            <Button Theme="{DynamicResource Button.CaptionClose}" Height="40" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnCancel" ToolTip.Tip="Cancel"
+                    AutomationProperties.Name="Close">
+                <ui:IconView Data="{StaticResource Icon.Close}" />
+            </Button>
         </Grid>
     </Border>
 </Window>
