@@ -87,9 +87,10 @@
             <StackPanel>
                 <Label Content="Have the link of a game?" Target="{Binding ElementName=LinkInput}" Padding="0" Margin="0,0,0,10" FontFamily="{StaticResource Font.Label}" FontSize="24"
                        FontWeight="Normal" Foreground="{DynamicResource Brush.Text}" TextOptions.TextRenderingMode="Grayscale" />
-                <DockPanel>
-                    <Button x:Name="LinkButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Open" Height="44" Margin="8,0,0,0" Click="OnOpenLink" />
-                    <TextBox x:Name="LinkInput" Style="{StaticResource Input}" Height="44" Tag="Paste it here" AutomationProperties.Name="Game link" />
+                <!-- Tab goes the way one reads: the field, then its button -->
+                <DockPanel KeyboardNavigation.TabNavigation="Local">
+                    <Button x:Name="LinkButton" TabIndex="1" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Open" Height="44" Margin="8,0,0,0" Click="OnOpenLink" />
+                    <TextBox x:Name="LinkInput" TabIndex="0" Style="{StaticResource Input}" Height="44" Tag="Paste it here" AutomationProperties.Name="Game link" />
                 </DockPanel>
                 <Grid Height="26">
                     <TextBlock x:Name="LinkText" Style="{StaticResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" Visibility="Collapsed"
@@ -98,15 +99,15 @@
                             HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed" />
                 </Grid>
             </StackPanel>
-            <DockPanel x:Name="Notice" Grid.Column="2" VerticalAlignment="Top">
+            <DockPanel x:Name="Notice" KeyboardNavigation.TabNavigation="Local" Grid.Column="2" VerticalAlignment="Top">
                 <TextBlock x:Name="NoticeTitle" DockPanel.Dock="Top" Style="{StaticResource Text.Group}" FontSize="24" LineHeight="28" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
                 <StackPanel x:Name="NoticeButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button x:Name="NoticeAction" Style="{StaticResource Button.Secondary}" Height="44" Click="OnNoticeAction" />
-                    <Button x:Name="NoticeLater" Style="{StaticResource Button.Ghost}" Content="Not now" Height="44" Padding="12,0" Margin="8,0,0,0" Click="OnNoticeLater" />
+                    <Button x:Name="NoticeAction" TabIndex="1" Style="{StaticResource Button.Secondary}" Height="44" Click="OnNoticeAction" />
+                    <Button x:Name="NoticeLater" TabIndex="2" Style="{StaticResource Button.Ghost}" Content="Not now" Height="44" Padding="12,0" Margin="8,0,0,0" Click="OnNoticeLater" />
                 </StackPanel>
                 <StackPanel>
                     <TextBlock x:Name="NoticeText" TextWrapping="Wrap" LineHeight="20" MaxHeight="40" TextTrimming="CharacterEllipsis" />
-                    <CheckBox x:Name="IconCheck" Style="{StaticResource Check}" Content="Create a desktop icon" IsChecked="True" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    <CheckBox x:Name="IconCheck" TabIndex="0" Style="{StaticResource Check}" Content="Create a desktop icon" IsChecked="True" HorizontalAlignment="Left" Margin="0,8,0,0" />
                 </StackPanel>
             </DockPanel>
         </Grid>
