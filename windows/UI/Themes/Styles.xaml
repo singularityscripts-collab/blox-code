@@ -261,7 +261,7 @@
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.OnSurface}" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.OnSurface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderStrong}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.InputLine}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Brush.AccentFill}" />
         <Setter Property="SelectionOpacity" Value="0.4" />
         <Setter Property="MinHeight" Value="40" />

@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="Brush.NavSelected" Color="#FFF3E3" />
     <SolidColorBrush x:Key="Brush.Border" Color="#6B3527" />
     <SolidColorBrush x:Key="Brush.BorderStrong" Color="#B0705C" />
+    <SolidColorBrush x:Key="Brush.InputLine" Color="#B0705C" />
     <SolidColorBrush x:Key="Brush.Text" Color="#FFEEDD" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#F0D3C0" />
     <SolidColorBrush x:Key="Brush.TextMuted" Color="#E2BCA8" />

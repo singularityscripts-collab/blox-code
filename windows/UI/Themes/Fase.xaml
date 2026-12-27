@@ -176,6 +176,8 @@
     </Style>
     <Style x:Key="Check" TargetType="CheckBox" BasedOn="{StaticResource Base.Check}" />
     <Style x:Key="Input" TargetType="TextBox" BasedOn="{StaticResource Base.Input}">
+        <!-- In the dark the box is as deep as the third layer of soil: a line keeps it in sight there -->
+        <Setter Property="ui:Look.Line" Value="1" />
         <Setter Property="ui:Look.Outside" Value="Visible" />
     </Style>
 
