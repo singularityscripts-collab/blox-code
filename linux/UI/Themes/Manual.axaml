@@ -1,0 +1,235 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:ui="clr-namespace:BloxCode.Linux.UI">
+    <!-- "Manual de montar": printed instructions. Square pages, heavy sans type, blue blocks with a
+         4 px corner, and a 1.5 px rule between sections. Colours: Manual.Palette.axaml.
+         Fase.axaml holds the same keys. -->
+
+    <!-- ===== Fonts: all in shared/Fonts. The lightest Archivo is Medium. ===== -->
+    <FontFamily x:Key="Font.Sans">avares://BloxCode/Assets/Fonts#Archivo, fonts:Inter#Inter, Noto Sans, DejaVu Sans</FontFamily>
+    <FontFamily x:Key="Font.Display">avares://BloxCode/Assets/Fonts#Archivo, fonts:Inter#Inter, Noto Sans, DejaVu Sans</FontFamily>
+    <FontFamily x:Key="Font.Label">avares://BloxCode/Assets/Fonts#Archivo, fonts:Inter#Inter, Noto Sans, DejaVu Sans</FontFamily>
+    <!-- What a window's plain text is in -->
+    <FontWeight x:Key="Font.Weight">Medium</FontWeight>
+    <FontWeight x:Key="Font.LabelWeight">Bold</FontWeight>
+    <sys:Double x:Key="Font.LabelSize">14</sys:Double>
+
+    <CornerRadius x:Key="Radius.Small">4</CornerRadius>
+    <!-- The side margin of a page's content -->
+    <Thickness x:Key="Page.Margin">32,0</Thickness>
+    <!-- Around a page's PagePanel: what is left under its last section -->
+    <Thickness x:Key="Page.End">0,0,0,32</Thickness>
+    <!-- The corners a tick box misses -->
+    <sys:Double x:Key="Check.Notch">0</sys:Double>
+    <!-- Fluent's right-click menu -->
+    <CornerRadius x:Key="OverlayCornerRadius">4</CornerRadius>
+
+    <!-- ===== Text ===== -->
+    <!-- Page title -->
+    <ControlTheme x:Key="Text.Display" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontWeight" Value="Black" />
+        <Setter Property="FontSize" Value="34" />
+        <Setter Property="LineHeight" Value="38" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </ControlTheme>
+    <ControlTheme x:Key="Text.H1" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="Margin" Value="0,8" />
+    </ControlTheme>
+    <ControlTheme x:Key="Text.DialogTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.H1}">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0" />
+    </ControlTheme>
+    <!-- Section title -->
+    <ControlTheme x:Key="Text.Group" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="LineHeight" Value="24" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="Margin" Value="0,28,0,8" />
+    </ControlTheme>
+    <!-- Row title -->
+    <ControlTheme x:Key="Text.H2" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </ControlTheme>
+    <ControlTheme x:Key="Text.Body" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="LineHeight" Value="21" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    </ControlTheme>
+    <!-- Description under a row's title -->
+    <ControlTheme x:Key="Text.Muted" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="LineHeight" Value="18" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+    </ControlTheme>
+    <!-- Table headers -->
+    <ControlTheme x:Key="Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </ControlTheme>
+    <!-- "Blox Code" along the top of a small window -->
+    <ControlTheme x:Key="Text.Brand" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Black" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnFrame}" />
+    </ControlTheme>
+    <!-- The big numeral of a step -->
+    <ControlTheme x:Key="Text.Step" TargetType="TextBlock" BasedOn="{StaticResource Text.Display}">
+        <Setter Property="FontSize" Value="92" />
+        <Setter Property="LineHeight" Value="68" />
+    </ControlTheme>
+
+    <!-- ===== Buttons ===== -->
+    <ControlTheme x:Key="Button.Base" TargetType="Button" BasedOn="{StaticResource Base.Button}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </ControlTheme>
+    <ControlTheme x:Key="Button.Primary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Background" Value="{DynamicResource Brush.AccentFill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.AccentHover}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.AccentShade}" />
+    </ControlTheme>
+    <!-- What the page is for: one per page at most -->
+    <ControlTheme x:Key="Button.Main" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="24,0" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+    </ControlTheme>
+    <ControlTheme x:Key="Button.Play" TargetType="Button" BasedOn="{StaticResource Button.Main}">
+        <Setter Property="MinHeight" Value="64" />
+        <Setter Property="FontSize" Value="22" />
+    </ControlTheme>
+    <ControlTheme x:Key="Button.Secondary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Background" Value="{DynamicResource Brush.Button2}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnButton2}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.Button2Hover}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.Button2Shade}" />
+    </ControlTheme>
+    <ControlTheme x:Key="Button.Chip" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,0" />
+    </ControlTheme>
+    <!-- Quiet: coloured words, a box only under the pointer -->
+    <ControlTheme x:Key="Button.Ghost" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    </ControlTheme>
+    <ControlTheme x:Key="Button.Danger" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Line" Value="1.5" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Hover" Value="{DynamicResource Brush.Danger}" />
+        <Setter Property="ui:Look.Pressed" Value="{DynamicResource Brush.Danger}" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Bg}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ===== Choices, checks, inputs ===== -->
+    <ControlTheme x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Base.Segment}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Label}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Bold" />
+    </ControlTheme>
+    <ControlTheme x:Key="Check" TargetType="CheckBox" BasedOn="{StaticResource Base.Check}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </ControlTheme>
+    <ControlTheme x:Key="Input" TargetType="TextBox" BasedOn="{StaticResource Base.Input}">
+        <Setter Property="ui:Look.Line" Value="1.5" />
+        <Style Selector="^:focus, ^[(ui|Look.Error)=True]">
+            <Setter Property="ui:Look.Line" Value="2" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ===== Scrollbar ===== -->
+    <ControlTheme x:Key="Scroll.Thumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent">
+                    <Border x:Name="Bar" Width="6" CornerRadius="3" HorizontalAlignment="Left" Background="{DynamicResource Brush.BorderStrong}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Bar, ^:pressed /template/ Border#Bar">
+            <Setter Property="Background" Value="{DynamicResource Brush.Text}" />
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="Scroll.ThumbAcross" TargetType="Thumb">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Background="Transparent">
+                    <Border x:Name="Bar" Height="6" CornerRadius="3" VerticalAlignment="Top" Background="{DynamicResource Brush.BorderStrong}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Bar, ^:pressed /template/ Border#Bar">
+            <Setter Property="Background" Value="{DynamicResource Brush.Text}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- ===== Pieces of a page ===== -->
+    <ControlTheme x:Key="{x:Type ui:PageBand}" TargetType="ui:PageBand">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ui:BandLayout Margin="32,18,32,12">
+                    <ui:TightText Text="{TemplateBinding Title}" Theme="{StaticResource Text.Display}" />
+                    <TextBlock Text="{TemplateBinding Description}" Theme="{StaticResource Text.Muted}" FontSize="15" LineHeight="21" />
+                    <ContentPresenter Content="{TemplateBinding Actions}" />
+                </ui:BandLayout>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type ui:Section}" TargetType="ui:Section">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Margin="{StaticResource Page.Margin}">
+                    <Rectangle x:Name="Rule" Height="1.5" Fill="{DynamicResource Brush.Text}" Margin="0,28,0,10" />
+                    <DockPanel x:Name="Head" MinHeight="36">
+                        <ContentPresenter Content="{TemplateBinding Actions}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                        <TextBlock Text="{TemplateBinding Title}" Theme="{StaticResource Text.Group}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock x:Name="Under" Text="{TemplateBinding Description}" Theme="{StaticResource Text.Muted}" />
+                    <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^[Index=0] /template/ Rectangle#Rule">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:untitled /template/ DockPanel#Head">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:undescribed /template/ TextBlock#Under">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type ui:DialogBar}" TargetType="ui:DialogBar">
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <DockPanel Background="{DynamicResource Brush.Frame}">
+                    <Button x:Name="PART_Close" DockPanel.Dock="Right" Theme="{StaticResource Button.CaptionClose}">
+                        <ui:IconView Data="{StaticResource Icon.Close}" />
+                    </Button>
+                    <TextBlock Text="Blox Code" Theme="{StaticResource Text.Brand}" Margin="24,0,0,0" />
+                </DockPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

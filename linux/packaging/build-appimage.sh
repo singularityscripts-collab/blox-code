@@ -24,6 +24,11 @@ for size in 48 64 128 256; do
   install -D -m 644 "linux/Assets/bloxcode-$size.png" "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/bloxcode.png"
 done
 
+# The fonts travel with their licenses.
+for font in Archivo Jersey Rubik JetBrainsMono; do
+  install -D -m 644 "shared/Fonts/$font-OFL.txt" "$appdir/usr/share/doc/bloxcode/$font-OFL.txt"
+done
+
 # appimagetool embeds the static type2 runtime: the AppImage needs fusermount (fuse2 or fuse3) but
 # not libfuse2 itself.
 if [ ! -x "$tools/appimagetool" ]; then

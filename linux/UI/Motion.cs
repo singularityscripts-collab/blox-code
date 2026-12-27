@@ -63,7 +63,7 @@ public static class Motion
         }, DispatcherPriority.Loaded);
     }
 
-    /// <summary>The panel holding a page's cards: the first panel inside its scroll viewer.</summary>
+    /// <summary>The panel holding a page's sections: the first panel inside its scroll viewer.</summary>
     private static Panel? Blocks(Control page)
     {
         object? content = page is UserControl { Content: ScrollViewer scroll } ? scroll.Content : (page as UserControl)?.Content;
