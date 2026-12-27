@@ -70,6 +70,20 @@ public static class SelfTest
                 Store.SaveSettings();
             });
 
+            Check("interface style: the manual by default, and the choice is kept", () =>
+            {
+                Expect(new Settings().Style == AppStyle.Manual, "Manual de montar is the default");
+                Store.Settings.Style = AppStyle.Fase;
+                Store.Settings.Accent = AccentColor.Sky;
+                Store.SaveSettings();
+                Store.Load();
+                Expect(Store.Settings.Style == AppStyle.Fase, "Fase do Bit survived");
+                Expect(Store.Settings.Accent == AccentColor.Sky, "button colour survived");
+                Store.Settings.Style = AppStyle.Manual;
+                Store.Settings.Accent = AccentColor.Mint;
+                Store.SaveSettings();
+            });
+
             Check("graphics presets use only allow-listed flags and read back", () =>
             {
                 Store.Settings.FastFlags.Clear();

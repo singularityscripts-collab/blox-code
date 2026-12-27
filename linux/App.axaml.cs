@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using BloxCode.Core;
 using BloxCode.Linux.Platform;
@@ -18,6 +17,7 @@ public partial class App : Application
 
     private static MenuInstance? _menu;
     private static bool _reportingError;
+    private static bool _testing;   // A UI self-test is running: an error ends it instead of asking anyone.
     private static DispatcherTimer? _flagSync;
 
     private static IClassicDesktopStyleApplicationLifetime? Desktop =>
@@ -66,7 +66,7 @@ public partial class App : Application
     private static async Task StartAsync(string[] args)
     {
         Store.Load();
-        ApplyTheme(Store.Settings.Theme);
+        ThemeManager.Apply(Store.Settings.Theme);
         Updater.AfterUpgrade = () => DesktopIntegration.RefreshAfterUpgrade(Icon);
         Store.SettingsSaved += ScheduleFlagSync;
 
@@ -74,13 +74,7 @@ public partial class App : Application
 
         if (args.Contains("--self-test"))
         {
-            // CI's UI smoke test: open the real menu, let it render, quit cleanly.
-            var window = new MainWindow();
-            window.Show();
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            Logger.Info("App::SelfTest", $"Menu rendered at {window.Bounds.Width}x{window.Bounds.Height}");
-            Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}");
-            Exit(0);
+            await TestUiAsync();
             return;
         }
 
@@ -162,6 +156,38 @@ public partial class App : Application
         }
     }
 
+    /// <summary>CI's UI smoke test: every page of the real menu in both styles, light and dark, then a clean exit. An error on any of them fails it.</summary>
+    private static async Task TestUiAsync()
+    {
+        _testing = true;
+        var (style, theme) = (Store.Settings.Style, Store.Settings.Theme);
+        var window = new MainWindow();
+        window.Show();
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        int pages = 0;
+        foreach (var (nextStyle, nextTheme) in new[] { (AppStyle.Manual, AppTheme.Light), (AppStyle.Manual, AppTheme.Dark), (AppStyle.Fase, AppTheme.Dark), (AppStyle.Fase, AppTheme.Light) })
+        {
+            Store.Settings.Style = nextStyle;
+            if (ThemeManager.Apply(nextTheme))
+                window = window.Reopen("Home");
+            foreach (var tab in window.Shell.Tabs)
+            {
+                tab.IsChecked = true;
+                await Task.Delay(120);
+                if (window.Shell.PageHost.Content is not Control { Bounds.Height: > 100 })
+                    throw new InvalidOperationException($"{tab.Tag} didn't render in {nextStyle}, {nextTheme}");
+                pages++;
+            }
+            window.ShowPage(new UI.Pages.FastFlagEditorPage(window));
+            await Task.Delay(120);
+        }
+        (Store.Settings.Style, Store.Settings.Theme) = (style, theme);
+        Store.SaveSettings();
+        Logger.Info("App::SelfTest", $"Menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages");
+        Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 2 styles, light and dark");
+        Exit(0);
+    }
+
     /// <summary>Opens the menu unless one is already open (that one is brought forward instead).</summary>
     public static bool OpenMenu()
     {
@@ -208,17 +234,6 @@ public partial class App : Application
             desktop.Shutdown(code);
         else
             Environment.Exit(code);
-    }
-
-    public static void ApplyTheme(AppTheme theme)
-    {
-        if (Current is not null)
-            Current.RequestedThemeVariant = theme switch
-            {
-                AppTheme.Light => ThemeVariant.Light,
-                AppTheme.Dark => ThemeVariant.Dark,
-                _ => ThemeVariant.Default,
-            };
     }
 
     /// <summary>The Bit icon as PNG bytes, for the hicolor theme.</summary>
@@ -302,6 +317,12 @@ public partial class App : Application
     {
         Logger.Error("App::OnUnhandledException", e.Exception);
         e.Handled = true;
+        if (_testing)
+        {
+            Console.Error.WriteLine($"ui FAILED: {e.Exception}");
+            Exit(1);
+            return;
+        }
 
         // If showing the dialog itself fails, don't recurse into this handler forever.
         if (_reportingError)
