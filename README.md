@@ -31,7 +31,7 @@ No admin rights needed. What changed in each version is in the [changelog](CHANG
 
 ## What it does
 
-### Two looks (Windows)
+### Two looks
 
 Like the instructions of a building toy, or like a level of a pixel game. Change it in **Look → Style**; both
 come in light and dark.

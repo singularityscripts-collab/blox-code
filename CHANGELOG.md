@@ -3,6 +3,28 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.17.0 — O visual novo chegou ao Linux
+
+### Visual novo (Linux)
+
+- **O Blox Code do Linux foi redesenhado inteiro, com os mesmos dois estilos do Windows.** Você troca em
+  **Look → Style**, na hora, e os dois têm versão clara e escura:
+  - **Manual de montar** (o padrão): tudo em passos, como a folha de instruções de um brinquedo de encaixar.
+  - **Fase do Bit**: uma fase de jogo em pixel, com o Bit, a árvore e os seus jogos em ilhas no céu.
+- **A janela que abre o Roblox também mudou**, com uma animação para cada estilo.
+- **Início mais simples:** escolha o jogo e aperte Play, ou cole o link de um jogo.
+- **A página Flags agora se chama Graphics**, e as outras páginas ganharam menos texto e palavras mais fáceis.
+- **A cor dos botões** agora pode ser escolhida em Look.
+
+No Linux o app continua só em inglês por enquanto. Suas configurações, flags e mods continuam como estavam.
+Se algo aparecer errado no seu Linux, conte em **Issues**, dizendo qual é a distribuição.
+
+### Consertos (Windows)
+
+- **Os campos de texto não somem mais no fundo** da Fase do Bit no tema escuro: agora têm um contorno.
+- **Teclado e leitor de tela:** na Fase do Bit, a tecla Tab chega ao campo do link na ordem certa, e botões que não
+  tinham nome agora têm.
+
 ## 1.16.0 — Visual novo, com dois estilos para escolher
 
 ### Visual novo (Windows)
