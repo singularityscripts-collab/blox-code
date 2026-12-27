@@ -1,0 +1,95 @@
+<pages:HomePage xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+                xmlns:pages="clr-namespace:BloxCode.Linux.UI.Pages"
+                x:Class="BloxCode.Linux.UI.Pages.HomeFase">
+    <!-- The start of a level: a sign to play, the games on islands in the air, and the rest underground -->
+    <pages:HomePage.Resources>
+        <ControlTheme x:Key="Sign" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Display}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentFill}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+            <Setter Property="FocusAdorner" Value="{StaticResource Focus.RingOnFrame}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ui:StyleBox x:Name="Box" Notch="8" Lip="8" LipBrush="{DynamicResource Brush.AccentShade}" Background="{TemplateBinding Background}" IsPressed="{TemplateBinding IsPressed}">
+                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </ui:StyleBox>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentHover}" />
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="{x:Type pages:GameIsle}" TargetType="pages:GameIsle">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{StaticResource Focus.RingOnFrame}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Background="Transparent">
+                        <pages:IsleArt x:Name="PART_Art" />
+                        <ui:TightText x:Name="PART_Letter" FontFamily="{DynamicResource Font.Display}" FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource Brush.Text}" />
+                        <Rectangle x:Name="PART_Picture" HorizontalAlignment="Center" VerticalAlignment="Top" />
+                        <TextBlock x:Name="PART_Name" FontFamily="{DynamicResource Font.Label}" FontWeight="Normal" VerticalAlignment="Top" TextAlignment="Center"
+                                   Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ pages|IsleArt#PART_Art">
+                <Setter Property="IsLit" Value="True" />
+            </Style>
+        </ControlTheme>
+    </pages:HomePage.Resources>
+
+    <Panel ClipToBounds="True">
+        <ui:SceneView x:Name="Scene" Kind="Home" />
+        <Canvas x:Name="Level">
+            <TextBlock x:Name="Week" Canvas.Left="40" Canvas.Top="16" FontSize="15" LineHeight="20" FontWeight="Medium" Foreground="{DynamicResource Brush.OnFrame}" />
+            <!-- The sign's posts -->
+            <Rectangle x:Name="Post1" Width="16" Height="56" Fill="{DynamicResource Scene.Trunk}" />
+            <Rectangle x:Name="Post1Shade" Width="4" Height="56" Fill="{DynamicResource Scene.TrunkShade}" />
+            <Rectangle x:Name="Post2" Width="16" Height="56" Fill="{DynamicResource Scene.Trunk}" />
+            <Rectangle x:Name="Post2Shade" Width="4" Height="56" Fill="{DynamicResource Scene.TrunkShade}" />
+            <ui:BitMascot x:Name="Bit" Mood="Happy" IsAnimated="False" Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" IsHitTestVisible="False" />
+            <Button x:Name="PlayButton" Theme="{StaticResource Sign}" Click="OnPlay" PointerEntered="OnSignEnter" PointerExited="OnSignLeave" AutomationProperties.Name="Play, opens Roblox">
+                <StackPanel>
+                    <ui:TightText x:Name="PlayText" Text="Play" HorizontalAlignment="Center" />
+                    <TextBlock Text="opens Roblox" FontFamily="{DynamicResource Font.Sans}" FontSize="15" LineHeight="20" FontWeight="Medium" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Canvas>
+        <Canvas x:Name="Isles" />
+
+        <!-- Underground -->
+        <Grid x:Name="Under" VerticalAlignment="Top" Margin="40,0" ColumnDefinitions="*,80,*">
+            <StackPanel>
+                <TextBlock Text="Have the link of a game?" Margin="0,0,0,10" FontFamily="{DynamicResource Font.Label}" FontSize="24" FontWeight="Normal" Foreground="{DynamicResource Brush.Text}" />
+                <DockPanel KeyboardNavigation.TabNavigation="Local">
+                    <Button x:Name="LinkButton" DockPanel.Dock="Right" Theme="{DynamicResource Button.Primary}" Content="Open" Height="44" Margin="8,0,0,0" Click="OnOpenLink" />
+                    <TextBox x:Name="LinkInput" TabIndex="0" Theme="{DynamicResource Input}" Height="44" Watermark="Paste it here" AutomationProperties.Name="Game link" />
+                </DockPanel>
+                <Panel Height="26">
+                    <TextBlock x:Name="LinkText" Text="That doesn't look like the link of a Roblox game." Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+                </Panel>
+            </StackPanel>
+            <StackPanel x:Name="Notice" Grid.Column="2" VerticalAlignment="Top">
+                <DockPanel Margin="0,0,0,8">
+                    <Button x:Name="NoticeNext" DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" MinHeight="28" Height="28" Padding="8,0" ToolTip.Tip="Show the next notice" Click="OnNoticeNext" />
+                    <TextBlock x:Name="NoticeTitle" Theme="{DynamicResource Text.Group}" FontSize="24" LineHeight="28" Margin="0" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel>
+                    <Button x:Name="NoticeAction" DockPanel.Dock="Right" Theme="{DynamicResource Button.Secondary}" Height="44" Margin="16,2,0,0" VerticalAlignment="Top" Click="OnNoticeAction" />
+                    <TextBlock x:Name="NoticeText" TextWrapping="Wrap" LineHeight="20" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel x:Name="NoticeRun" Margin="0,6,0,0">
+                    <Button x:Name="NoticeCopy" DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Content="Copy" MinHeight="28" Height="28" Padding="8,0" Click="OnNoticeCopy" />
+                    <SelectableTextBlock x:Name="NoticeCommand" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </StackPanel>
+        </Grid>
+    </Panel>
+</pages:HomePage>

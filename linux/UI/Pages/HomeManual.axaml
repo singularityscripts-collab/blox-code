@@ -1,0 +1,129 @@
+<pages:HomePage xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+                xmlns:pages="clr-namespace:BloxCode.Linux.UI.Pages"
+                x:Class="BloxCode.Linux.UI.Pages.HomeManual">
+    <!-- Two steps, like a page of instructions: choose the game, play it -->
+    <pages:HomePage.Resources>
+        <ControlTheme x:Key="{x:Type pages:GameTile}" TargetType="pages:GameTile">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <StackPanel>
+                            <Panel Width="{TemplateBinding Side}" Height="{TemplateBinding Side}" HorizontalAlignment="Left">
+                                <Rectangle Fill="{DynamicResource Brush.SurfaceAlt}" />
+                                <ui:TightText Text="{TemplateBinding Letter}" Theme="{DynamicResource Text.Display}" FontSize="40" LineHeight="40" Margin="12,8,0,0" />
+                                <Rectangle Fill="{TemplateBinding Art}" />
+                                <Rectangle x:Name="Ring" Margin="-8" Stroke="{DynamicResource Brush.AccentLine}" StrokeThickness="4" IsVisible="False" />
+                                <Button x:Name="PART_Play" Theme="{DynamicResource Button.Primary}" Width="{TemplateBinding Mark}" Height="{TemplateBinding Mark}" MinHeight="0"
+                                        Padding="0" Margin="0,0,8,8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False" IsVisible="False">
+                                    <Path Data="M0,0 L16,9 L0,18 Z" Fill="{DynamicResource Brush.OnAccent}" Margin="3,0,0,0" />
+                                </Button>
+                            </Panel>
+                            <!-- When it was played is in the tooltip -->
+                            <DockPanel Margin="0,12,0,0" HorizontalAlignment="Left">
+                                <Panel x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="False">
+                                    <Ellipse Fill="{DynamicResource Brush.AccentFill}" />
+                                    <Path Data="M5.5,10.5 L8.7,13.5 L14.5,7" Stroke="{DynamicResource Brush.OnAccent}" StrokeThickness="2.2" />
+                                </Panel>
+                                <TextBlock x:Name="Called" Text="{TemplateBinding GameName}" Theme="{DynamicResource Text.H2}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Button#PART_Play">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:selected /template/ Rectangle#Ring, ^:focus-visible /template/ Rectangle#Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^:focus-visible /template/ Rectangle#Ring">
+                <Setter Property="Stroke" Value="{DynamicResource Brush.Focus}" />
+            </Style>
+            <Style Selector="^:selected /template/ Panel#Tick">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^[IsSmall=True] /template/ TextBlock#Called">
+                <Setter Property="FontSize" Value="13.5" />
+            </Style>
+            <Style Selector="^[IsSmall=True] /template/ Panel#Tick">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+        </ControlTheme>
+    </pages:HomePage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <Grid x:Name="Steps" Margin="32,32,32,0" ColumnDefinitions="*,60,332">
+            <!-- 1 -->
+            <Grid VerticalAlignment="Top" RowDefinitions="80,Auto,Auto,Auto">
+                <ui:TightText Text="1" Theme="{DynamicResource Text.Step}" Margin="-7,10,0,-10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                <StackPanel Margin="62,0,0,0">
+                    <TextBlock x:Name="ChooseTitle" Text="Choose the game" Theme="{DynamicResource Text.H1}" Margin="0,2,0,0" />
+                    <TextBlock x:Name="Week" Theme="{DynamicResource Text.Muted}" FontSize="14.5" LineHeight="20" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <ListBox x:Name="Games" Grid.Row="1" Background="Transparent" SelectionChanged="OnSelect" AutomationProperties.Name="Games">
+                    <ListBox.Theme>
+                        <ControlTheme TargetType="ListBox">
+                            <Setter Property="Template">
+                                <ControlTemplate>
+                                    <ScrollViewer x:Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="{TemplateBinding Padding}" />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </Setter>
+                        </ControlTheme>
+                    </ListBox.Theme>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <StackPanel x:Name="LinkArea" Grid.Row="2" Margin="0,20,0,0">
+                    <TextBlock x:Name="LinkLabel" Text="Not here? Paste the game's link" Margin="0,0,0,7" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                    <TextBox x:Name="LinkInput" Theme="{DynamicResource Input}" Height="44" Watermark="https://www.roblox.com/games/..." AutomationProperties.Name="Game link" />
+                    <!-- Always there, so that a message moves nothing -->
+                    <Panel Height="24">
+                        <TextBlock x:Name="LinkText" Text="That doesn't look like the link of a Roblox game." Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+                    </Panel>
+                </StackPanel>
+                <TextBlock x:Name="NoGames" Grid.Row="3" Theme="{DynamicResource Text.Body}" Margin="0,8,0,0" Text="The games you open show up here." IsVisible="False" />
+            </Grid>
+
+            <Rectangle Grid.Column="1" Width="1.5" Fill="{DynamicResource Brush.Ink}" HorizontalAlignment="Left" Margin="32,0,0,32" />
+
+            <!-- 2 -->
+            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                <Panel Height="68">
+                    <ui:TightText Text="2" Theme="{DynamicResource Text.Step}" Margin="-6,10,0,-10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    <TextBlock Text="Play it" Theme="{DynamicResource Text.H1}" Margin="62,2,0,0" VerticalAlignment="Top" />
+                </Panel>
+                <ui:BitModel x:Name="Model" Plate="Wide" Mood="Happy" Margin="-4,-14,-20,20" HorizontalAlignment="Left" />
+                <Button x:Name="PlayButton" Theme="{DynamicResource Button.Play}" Height="64" Padding="16,0" HorizontalAlignment="Stretch" Click="OnPlay" />
+                <Button x:Name="OnlyRoblox" Theme="{DynamicResource Button.Ghost}" Content="Just open Roblox" HorizontalAlignment="Center" Margin="0,4,0,0" Click="OnOnlyRoblox" />
+            </StackPanel>
+        </Grid>
+
+        <!-- What there is to do: Sober, installing, taking over the links -->
+        <Border x:Name="Strip" Grid.Row="1" Background="{DynamicResource Brush.AccentSoft}" Padding="32,0" IsVisible="False">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <Button x:Name="StripNext" Theme="{DynamicResource Button.Ghost}" MinHeight="40" Margin="0,0,8,0" ToolTip.Tip="Show the next notice" Click="OnStripNext" />
+                    <Button x:Name="StripCopy" Theme="{DynamicResource Button.Ghost}" Content="Copy command" MinHeight="40" Margin="0,0,8,0" Click="OnStripCopy" />
+                    <Button x:Name="StripAction" Theme="{DynamicResource Button.Primary}" MinHeight="40" Padding="22,0" Click="OnStripAction" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="StripTitle" Theme="{DynamicResource Text.H2}" FontSize="16" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="StripText" Theme="{DynamicResource Text.Muted}" FontSize="14" LineHeight="18" MaxLines="2" Foreground="{DynamicResource Brush.TextSecondary}"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                    <SelectableTextBlock x:Name="StripCommand" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" FontWeight="Normal" Margin="0,3,0,0" Foreground="{DynamicResource Brush.Text}"
+                                         TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</pages:HomePage>

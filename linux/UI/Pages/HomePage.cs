@@ -1,0 +1,270 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using BloxCode.Core;
+using BloxCode.Linux.Platform;
+using BloxCode.Linux.Runtime;
+
+namespace BloxCode.Linux.UI.Pages;
+
+/// <summary>
+/// What Home does: the games, the pasted link, Sober's state and the notices. Each style draws it its own
+/// way (<see cref="HomeManual"/>, <see cref="HomeFase"/>).
+/// </summary>
+public abstract class HomePage : UserControl
+{
+    private const int MostGames = 8;
+    private readonly MainWindow _window;
+
+    protected HomePage(MainWindow window)
+    {
+        _window = window;
+        Focusable = false;
+        AddHandler(KeyDownEvent, OnPasteAnywhere, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>The page for the style on screen.</summary>
+    public static HomePage For(MainWindow window) => ThemeManager.Style == AppStyle.Fase ? new HomeFase(window) : new HomeManual(window);
+
+    /// <summary>The whole window's, for a page that lays itself out from the bottom of it.</summary>
+    protected double WindowHeight => _window.Shell?.Bounds.Height ?? 0;
+
+    /// <summary>Called by the style's page once its XAML is loaded.</summary>
+    protected void Start()
+    {
+        // Shown once, the first time the menu opens after a self-update.
+        if (Store.State.JustUpdatedTo is { } version)
+        {
+            _updatedNotice = version;
+            Store.State.JustUpdatedTo = null;
+            Store.SaveState();
+        }
+        LinkBox.TextChanged += (_, _) => RefreshLink();
+        LinkBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+                OnLinkEnter();
+        };
+        RefreshBanners();
+        RefreshGames();
+        RefreshLink();
+        Loaded += async (_, _) =>
+        {
+            FirstFocus.Focus();
+            await RefreshAsync();
+        };
+    }
+
+    // ===== What a style's page provides =====
+
+    protected abstract TextBox LinkBox { get; }
+    /// <summary>The line that says a link is wrong.</summary>
+    protected abstract TextBlock LinkNote { get; }
+    protected abstract Control FirstFocus { get; }
+
+    protected abstract void ShowGames(IReadOnlyList<HomeGame> games, string week);
+
+    /// <summary>This week's play time without the game's name, for when all of it doesn't fit.</summary>
+    protected string WeekShort { get; private set; } = "";
+    /// <summary>One notice at a time; <paramref name="more"/> is how many others wait.</summary>
+    protected abstract void ShowBanner(HomeBanner? banner, int more);
+    /// <summary>The link changed: see <see cref="Link"/>.</summary>
+    protected abstract void ShowLink();
+    protected abstract void OnLinkEnter();
+
+    // ===== The link =====
+
+    protected enum LinkState { Empty, Valid, Wrong }
+
+    protected LinkState Link { get; private set; }
+
+    private void RefreshLink()
+    {
+        string text = LinkBox.Text ?? "";
+        Link = text.Trim().Length == 0 ? LinkState.Empty : RobloxLink.ToLaunchArgs(text) is not null ? LinkState.Valid : LinkState.Wrong;
+        Look.SetError(LinkBox, Link == LinkState.Wrong);
+        LinkNote.IsVisible = Link == LinkState.Wrong;
+        ShowLink();
+    }
+
+    /// <summary>Ctrl+V outside the field, with the link of a game copied, fills the field.</summary>
+    private async void OnPasteAnywhere(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V || e.KeyModifiers != KeyModifiers.Control || LinkBox.IsKeyboardFocusWithin || _window.Clipboard is not { } clipboard)
+            return;
+        try
+        {
+            string text = (await clipboard.TryGetTextAsync())?.Trim() ?? "";
+            if (text.Length is 0 or > 2000 || RobloxLink.ToLaunchArgs(text) is null)
+                return;
+            LinkBox.Text = text;
+            LinkBox.CaretIndex = text.Length;
+            LinkBox.Focus();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("HomePage::Paste", ex.Message);   // Another program is holding the clipboard, or there is none.
+        }
+    }
+
+    // ===== Playing =====
+
+    protected void OpenRoblox() => _window.LaunchRoblox();
+
+    protected void Play(HomeGame game) => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.Info.PlaceId}");
+
+    /// <summary>Opens the game of the link in the field, if it is one.</summary>
+    protected void PlayLink()
+    {
+        if (RobloxLink.ToLaunchArgs(LinkBox.Text ?? "") is { Length: > 0 } args)
+            _window.LaunchRoblox(args);
+    }
+
+    // ===== The games =====
+
+    /// <summary>The last games played (read from Sober's log while it ran), and this week's play time.</summary>
+    private void RefreshGames()
+    {
+        // The games are a nicety: whatever is wrong with them must never keep the menu from opening.
+        try
+        {
+            var history = Store.Settings.RememberGames ? GameHistory.Load() : new();
+            var games = GameHistory.Recent(MostGames, history).Select(g => new HomeGame(g)).ToList();
+            var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
+            WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : $"{GameHistory.Duration(week.Total)} this week";
+            ShowGames(games, WeekShort.Length > 0 && week.TopGame is { } top && games.Count > 1 ? $"{WeekShort}, mostly {Trim(HomeGame.ShortName(top), 22)}" : WeekShort);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("HomePage::RefreshGames", ex);
+            ShowGames(Array.Empty<HomeGame>(), "");
+        }
+    }
+
+    private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
+    // ===== The notices =====
+
+    private string? _updatedNotice;
+    private SoberStatus? _sober;
+    private string? _nvidiaWarning;
+    private bool _isDefault = true;
+    private int _shown;   // Which of the notices.
+
+    /// <summary>Looks at Sober, the link handler and the GPU again, then says what there is to do.</summary>
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            _sober = await Sober.DetectAsync();
+            _isDefault = !DesktopIntegration.IsInstalled || await DesktopIntegration.IsDefaultAsync();
+            _nvidiaWarning = _sober.State == SoberState.Installed ? await Sober.CheckNvidiaAsync() : null;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("HomePage::Refresh", ex);
+        }
+        _window.ShowSober(_sober);
+        _shown = 0;
+        RefreshBanners();
+    }
+
+    private void RefreshBanners()
+    {
+        var banners = Banners().ToList();
+        ShowBanner(banners.Count == 0 ? null : banners[_shown % banners.Count], Math.Max(0, banners.Count - 1));
+    }
+
+    /// <summary>What there is to say, what matters most first.</summary>
+    private IEnumerable<HomeBanner> Banners()
+    {
+        if (_sober?.State == SoberState.NoFlatpak)
+            yield return new("Sober needs Flatpak", $"Roblox runs on Linux through Sober, which comes from Flathub. Install Flatpak on {Distro.Current.Name} first; this asks for your password.",
+                "Check again", () => _ = RefreshAsync(), Distro.Current.InstallFlatpakCommand);
+        else if (_sober?.State == SoberState.NotInstalled)
+            yield return new("Install Sober to play", "It runs Roblox on Linux. Blox Code gets it from Flathub, for your user, without a password. About 1 GB the first time.",
+                "Install Sober", InstallSober);
+
+        if (_updatedNotice is { } version)
+            yield return new($"Updated to v{version}", "You're on the new version.", NotesFor(version) is null ? "Got it" : "What's new", async () =>
+            {
+                _updatedNotice = null;
+                RefreshBanners();
+                if (NotesFor(version) is { } notes)
+                    await MessageDialog.ShowAsync(_window, $"What's new in v{version}" + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
+            });
+
+        if (_nvidiaWarning is { } nvidia)
+            yield return new("Sober may run without your NVIDIA GPU", nvidia + " Updating Flatpak installs the matching extension.", Command: "flatpak update");
+
+        if (!DesktopIntegration.IsInstalled)
+            yield return DesktopIntegration.CanInstall
+                ? new("Install Blox Code on this PC", "Then Roblox links open here, with an app menu entry and automatic updates.", "Install", () => _ = InstallAsync())
+                : new("Running from a build folder", "Install from BloxCode-x86_64.AppImage to get the app menu entry, Roblox links and updates.");
+        else if (!_isDefault)
+            yield return new("Roblox links don't open here", "Something else opens them, usually Sober itself, so Fast Flags and mods only apply when you start from here.",
+                "Use Blox Code", () => _ = RegisterAsync());
+    }
+
+    /// <summary>The next one of the notices that wait.</summary>
+    protected void NextBanner()
+    {
+        _shown++;
+        RefreshBanners();
+    }
+
+    /// <summary>Copies the command a notice shows, and says so on the button.</summary>
+    protected async void CopyCommand(Button button, string command) =>
+        button.Content = await Shell.CopyAsync(_window, command) ? "Copied" : "Copy failed";
+
+    private static (string Title, string Body)? NotesFor(string version) =>
+        Version.TryParse(version, out var v) ? ReleaseNotes.For(v) : null;
+
+    private async void InstallSober()
+    {
+        if (!await MessageDialog.AskAsync(_window, "Install Sober?",
+                $"Blox Code will run:\n\n{Sober.InstallCommand}\n\nfor your user (no sudo). Sober's runtime is a large download the first time.",
+                "Install", "Cancel"))
+            return;
+
+        var window = LaunchWindow.ForSoberInstall(() => _ = RefreshAsync());
+        await window.ShowDialog(_window);
+        await RefreshAsync();
+    }
+
+    private async Task InstallAsync()
+    {
+        try
+        {
+            await DesktopIntegration.InstallAsync(App.Icon);
+            await MessageDialog.ShowAsync(_window, "Installed",
+                "Blox Code is in your app menu now and opens Roblox links. You can delete the AppImage you downloaded.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("HomePage::Install", ex);
+            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+        }
+        _window.RefreshFooter();
+        await RefreshAsync();
+    }
+
+    private async Task RegisterAsync()
+    {
+        try
+        {
+            await DesktopIntegration.RegisterSchemesAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("HomePage::Register", ex);
+            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+        }
+        await RefreshAsync();
+    }
+}
+
+/// <summary>A notice on Home: what happened or can be done, and the button or the shell command that does it.</summary>
+public sealed record HomeBanner(string Title, string Text, string? Action = null, Action? Act = null, string? Command = null);
