@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -25,7 +24,6 @@ public partial class AddFlagDialog : Window
     {
         _existing = existing;
         InitializeComponent();
-        Chrome.MakeDragArea(this, TitleBar, maximizeOnDoubleClick: false);
 
         foreach (string prefix in QuickPrefixes)
         {
@@ -33,10 +31,9 @@ public partial class AddFlagDialog : Window
             {
                 Content = prefix,
                 FontFamily = Res.Mono,
-                FontSize = 12,
-                Padding = new Thickness(9, 3),
-                Margin = new Thickness(0, 0, 6, 0),
-                Classes = { "chip" },
+                FontSize = 12.5,
+                FontWeight = Avalonia.Media.FontWeight.Normal,
+                Theme = Res.Theme("Button.Chip"),
             };
             chip.Click += (_, _) =>
             {
@@ -106,7 +103,7 @@ public partial class AddFlagDialog : Window
         if (nameError is null && _existing.Contains(name))
             nameError = "An entry for this flag name already exists.";
 
-        SetHint(NameHint, nameError, name.Length == 0
+        SetHint(NameHint, NameBox, nameError, name.Length == 0
             ? "Pick a prefix above or type the full name."
             : $"{FastFlagValidator.Describe(kind)} flag{(filtered ? " with a place filter" : "")}.");
 
@@ -114,7 +111,7 @@ public partial class AddFlagDialog : Window
         string? valueError = name.Length == 0 || nameError is not null || (value.Length == 0 && !boolValue)
             ? null
             : FastFlagValidator.ValidateValue(name, value);
-        SetHint(ValueHint, valueError, "");
+        SetHint(ValueHint, ValueBox, valueError, "");
 
         ConfirmButton.Content = "Add flag";
         ConfirmButton.IsEnabled = name.Length > 0 && nameError is null && valueError is null && (boolValue || value.Length > 0);
@@ -148,7 +145,7 @@ public partial class AddFlagDialog : Window
 
         if (text.Length == 0)
         {
-            SetHint(JsonHint, null, "A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines.");
+            SetHint(JsonHint, JsonBox, null, "A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines.");
         }
         else
         {
@@ -160,11 +157,11 @@ public partial class AddFlagDialog : Window
                 var parts = new List<string> { _parsed.Count == 1 ? "1 flag found" : $"{_parsed.Count} flags found" };
                 if (conflicts > 0) parts.Add($"{conflicts} already set");
                 if (bad > 0) parts.Add($"{bad} with an invalid name will be skipped");
-                SetHint(JsonHint, null, string.Join(" · ", parts) + ".");
+                SetHint(JsonHint, JsonBox, null, string.Join(", ", parts) + ".");
             }
             catch (JsonException ex)
             {
-                SetHint(JsonHint, $"That isn't valid JSON yet — {ex.Message.Split('.')[0].ToLowerInvariant()}.", "");
+                SetHint(JsonHint, JsonBox, $"That isn't valid JSON yet: {ex.Message.Split('.')[0].ToLowerInvariant()}.", "");
             }
         }
 
@@ -179,7 +176,7 @@ public partial class AddFlagDialog : Window
         {
             if (!StorageProvider.CanOpen)
             {
-                SetHint(JsonHint, "This desktop has no file picker; paste the JSON instead.", "");
+                SetHint(JsonHint, JsonBox, "This desktop has no file picker; paste the JSON instead.", "");
                 return;
             }
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -196,7 +193,7 @@ public partial class AddFlagDialog : Window
             var props = await file.GetBasicPropertiesAsync();
             if (props.Size > 2 * 1024 * 1024)
             {
-                SetHint(JsonHint, "That file is too big to be a Fast Flags config (over 2 MB).", "");
+                SetHint(JsonHint, JsonBox, "That file is too big to be a Fast Flags config (over 2 MB).", "");
                 return;
             }
             await using var stream = await file.OpenReadAsync();
@@ -206,16 +203,20 @@ public partial class AddFlagDialog : Window
         catch (Exception ex)
         {
             Logger.Warn("AddFlagDialog::LoadFile", ex.Message);
-            SetHint(JsonHint, $"Couldn't read that file: {ex.Message}", "");
+            SetHint(JsonHint, JsonBox, $"Couldn't read that file: {ex.Message}", "");
         }
     }
 
     // ===== Shared =====
 
-    private static void SetHint(TextBlock hint, string? error, string normal)
+    private static void SetHint(TextBlock hint, TextBox box, string? error, string normal)
     {
         hint.Text = error ?? normal;
-        hint.Classes.Set("error", error is not null);
+        Look.SetError(box, error is not null);
+        if (error is null)
+            hint.ClearValue(TextBlock.ForegroundProperty);   // Its theme's.
+        else
+            Res.BindBrush(hint, TextBlock.ForegroundProperty, "Brush.Danger");
         hint.IsVisible = hint.Text.Length > 0;
     }
 

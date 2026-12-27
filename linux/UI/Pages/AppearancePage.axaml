@@ -2,48 +2,86 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              x:Class="BloxCode.Linux.UI.Pages.AppearancePage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Look" Classes="h1" />
-            <TextBlock Classes="muted" Margin="0,0,0,20" Text="Theme, colour and motion. System follows your desktop's light or dark setting." />
-
-            <Border Classes="card">
-                <StackPanel>
-                    <TextBlock Text="Theme" Classes="h2" Margin="0,0,0,10" />
-                    <Border Classes="segmented">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="ThemeSystem" Theme="{StaticResource Segment}" GroupName="theme" Content="System" IsCheckedChanged="OnThemeChanged" />
-                            <RadioButton x:Name="ThemeLight" Theme="{StaticResource Segment}" GroupName="theme" Content="Light" IsCheckedChanged="OnThemeChanged" />
-                            <RadioButton x:Name="ThemeDark" Theme="{StaticResource Segment}" GroupName="theme" Content="Dark" IsCheckedChanged="OnThemeChanged" />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="divider" />
-                    <DockPanel>
-                        <CheckBox x:Name="Animations" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnAnimationsChanged" />
-                        <StackPanel>
-                            <TextBlock Text="Interface animations" Classes="h2" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" Text="Pages slide in and cards follow one after another." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Classes="card">
-                <DockPanel>
-                    <ui:BitMascot x:Name="Mascot" DockPanel.Dock="Left" Unit="3" Margin="0,0,20,0" VerticalAlignment="Center"
-                                  Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                    <StackPanel VerticalAlignment="Center">
-                        <DockPanel>
-                            <CheckBox x:Name="AnimateMascot" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnAnimateChanged" />
-                            <StackPanel>
-                                <TextBlock Text="Animate Bit" Classes="h2" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Bit breathes, blinks, walks the progress bar and hops when Roblox starts." />
+    <UserControl.Resources>
+        <!-- A style to pick: its picture over its name -->
+        <ControlTheme x:Key="StyleChoice" TargetType="RadioButton">
+            <Setter Property="Width" Value="232" />
+            <Setter Property="Height" Value="150" />
+            <Setter Property="GroupName" Value="Style" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Label}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Font.LabelWeight}" />
+            <Setter Property="FontSize" Value="{DynamicResource Font.LabelSize}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+            <Setter Property="FocusAdorner" Value="{StaticResource Focus.Ring}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <ui:StyleBox x:Name="Ring" Background="{DynamicResource Brush.AccentLine}" IsVisible="False" />
+                        <ui:StyleBox x:Name="Box" Margin="3" Background="{DynamicResource Brush.SurfaceAlt}">
+                            <StackPanel VerticalAlignment="Center">
+                                <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{TemplateBinding AutomationProperties.Name}" HorizontalAlignment="Center" Margin="0,10,0,0" />
                             </StackPanel>
-                        </DockPanel>
-                        <Button Classes="secondary" Content="Preview the launch screen" HorizontalAlignment="Left" Margin="0,14,0,0" Click="OnPreview" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-        </StackPanel>
+                        </ui:StyleBox>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ ui|StyleBox#Box">
+                <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+            </Style>
+            <Style Selector="^:checked /template/ ui|StyleBox#Ring">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <ScrollViewer>
+        <ui:PagePanel Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Look" Description="Style, colours and motion." />
+
+            <ui:Section Title="Style">
+                <ui:RowsPanel>
+                    <ui:Flow ui:RowsPanel.Wide="True" Gap="12">
+                        <RadioButton x:Name="StyleManual" Theme="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" IsCheckedChanged="OnStyleChanged" />
+                        <RadioButton x:Name="StyleFase" Theme="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" IsCheckedChanged="OnStyleChanged" />
+                    </ui:Flow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Theme" Description="System follows your desktop's light or dark setting.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <RadioButton x:Name="ThemeSystem" Theme="{DynamicResource Segment}" GroupName="Theme" Content="System" IsCheckedChanged="OnThemeChanged" />
+                                <RadioButton x:Name="ThemeLight" Theme="{DynamicResource Segment}" GroupName="Theme" Content="Light" IsCheckedChanged="OnThemeChanged" />
+                                <RadioButton x:Name="ThemeDark" Theme="{DynamicResource Segment}" GroupName="Theme" Content="Dark" IsCheckedChanged="OnThemeChanged" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Button colour" Description="Buttons and switches. The first one is the style's own.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow x:Name="AccentSwatches" Gap="4" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Bit and motion">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Animate Bit" Description="Walking, blinking and the little victory hop. Turn off for a calmer screen.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="AnimateMascot" IsCheckedChanged="OnAnimateChanged" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Interface animations" Description="Pages slide in when you change tabs.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Animations" IsCheckedChanged="OnAnimationsChanged" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Launch window" Description="Bit keeps you company while Sober gets ready. The preview opens nothing.">
+                <ui:Section.Actions>
+                    <Button Theme="{DynamicResource Button.Secondary}" Content="See how it looks" Click="OnPreview" />
+                </ui:Section.Actions>
+            </ui:Section>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

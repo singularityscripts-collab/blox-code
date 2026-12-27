@@ -64,8 +64,10 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
 
     public string? NameError { get; set; }
     public string? ValueError { get; set; }
-    public string? Error => NameError is not null ? $"Not saved — {NameError}" : ValueError;
+    public string? Error => NameError is not null ? $"Not saved: {NameError}" : ValueError;
     public bool HasError => Error is not null;
+    public bool HasNameError => NameError is not null;
+    public bool HasValueError => ValueError is not null;
     /// <summary>Valid but pointless: Roblox drops local flags that aren't on its allow-list.</summary>
     public bool IsIgnored => !HasError && !FastFlagPresets.IsAllowlisted(Name);
 
@@ -76,7 +78,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     /// <summary>Refreshes everything derived from the name and value.</summary>
     public void RaiseAll()
     {
-        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError) })
+        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError), nameof(HasNameError), nameof(HasValueError), nameof(IsIgnored) })
             Raise(property);
     }
 }
@@ -100,7 +102,6 @@ public partial class FastFlagEditorPage : UserControl
             _entries.Add(NewEntry(name, value));
 
         FlagList.ItemsSource = _visible;
-        EmptyMascot.IsAnimated = Store.Settings.AnimateMascot;
         _toastTimer.Tick += (_, _) => { Toast.Text = ""; _toastTimer.Stop(); };
         DetachedFromVisualTree += (_, _) => _toastTimer.Stop();
 
@@ -177,19 +178,18 @@ public partial class FastFlagEditorPage : UserControl
         int problems = _entries.Count(e => e.HasError);
 
         DeleteButton.IsEnabled = selected > 0;
-        DeleteText.Text = selected > 0 ? $"Delete {selected}" : "Delete selected";
+        DeleteButton.Content = selected > 0 ? $"Delete {selected}" : "Delete";
         SelectAll.IsChecked = visible.Count > 0 && selected == visible.Count ? true : selected == 0 ? false : null;
 
         bool searching = (SearchBox.Text ?? "").Trim().Length > 0;
         EmptyState.IsVisible = visible.Count == 0;
-        EmptyTitle.Text = searching ? "Nothing matches your search" : "No custom flags yet";
+        EmptyTitle.Text = searching ? "Nothing matches your search" : "No flags of your own yet";
         EmptyText.Text = searching ? "Try part of the name or the value." : "Add one by name, or paste a whole JSON config.";
-        EmptyButton.IsVisible = !searching;
 
         var parts = new List<string> { _entries.Count == 1 ? "1 flag" : $"{_entries.Count} flags" };
-        if (hiddenPresets > 0) parts.Add($"{hiddenPresets} preset hidden");
+        if (hiddenPresets > 0) parts.Add($"{hiddenPresets} from the Graphics page hidden");
         if (problems > 0) parts.Add(problems == 1 ? "1 needs attention" : $"{problems} need attention");
-        Summary.Text = string.Join(" · ", parts);
+        Summary.Text = string.Join(", ", parts);
     }
 
     private void ShowToast(string text)
@@ -232,8 +232,8 @@ public partial class FastFlagEditorPage : UserControl
         Revalidate();
         Save();
         ApplyFilter();
-        if (last is not null && FlagList.ContainerFromItem(last) is { } row)
-            row.BringIntoView();
+        if (last is not null)
+            FlagList.ScrollIntoView(last);
 
         ShowToast(dialog.Result.Count == 1 ? "Flag added." : $"{dialog.Result.Count} flags imported.");
     }
@@ -281,7 +281,7 @@ public partial class FastFlagEditorPage : UserControl
     private async void OnExport(object? sender, RoutedEventArgs e)
     {
         string json = JsonSerializer.Serialize(Store.Settings.FastFlags, new JsonSerializerOptions { WriteIndented = true });
-        ShowToast(await Shell.CopyAsync(_window, json) ? "Copied to clipboard." : "The clipboard isn't available — try again.");
+        ShowToast(await Shell.CopyAsync(_window, json) ? "Copied to clipboard." : "The clipboard isn't available. Try again.");
     }
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e)
@@ -290,7 +290,11 @@ public partial class FastFlagEditorPage : UserControl
             ApplyFilter();
     }
 
-    private void OnShowPresetsChanged(object? sender, RoutedEventArgs e) => ApplyFilter();
+    private void OnShowPresetsChanged(object? sender, RoutedEventArgs e)
+    {
+        if (FlagList is not null)
+            ApplyFilter();
+    }
 
     private void OnBack(object? sender, RoutedEventArgs e) => _window.ShowPage(new FastFlagsPage(_window));
 

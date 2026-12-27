@@ -2,26 +2,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              x:Class="BloxCode.Linux.UI.Pages.AboutPage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="620" Margin="40,24,40,40">
-            <ui:BitMascot x:Name="Mascot" Unit="6.5" HorizontalAlignment="Center" Cursor="Hand"
-                          Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" PointerPressed="OnPoke" />
-            <TextBlock Text="Blox Code" Classes="display" HorizontalAlignment="Center" Margin="0,8,0,0" />
-            <TextBlock x:Name="VersionText" Classes="mono" HorizontalAlignment="Center" Margin="0,6,0,22" />
+    <ScrollViewer>
+        <Panel Margin="{DynamicResource Page.Margin}">
+            <!-- Bit at the left, everything there is to say at the right -->
+            <DockPanel x:Name="Columns" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,40,0,32">
+                <Button x:Name="BitButton" Theme="{DynamicResource Button.Ghost}" Background="Transparent" Width="220" VerticalAlignment="Top" Padding="0,8" Click="OnPoke"
+                        ToolTip.Tip="Hi, I'm Bit" AutomationProperties.Name="Hi, I'm Bit">
+                    <ui:BitStand x:Name="Mascot" Unit="7" />
+                </Button>
+                <StackPanel>
+                    <ui:TightText Text="Blox Code" Theme="{DynamicResource Text.Display}" />
+                    <TextBlock x:Name="VersionText" Theme="{DynamicResource Text.Muted}" HorizontalAlignment="Left" Margin="0,4,0,20" />
 
-            <Border Classes="card">
-                <StackPanel Spacing="10">
-                    <TextBlock Classes="body" Text="Meet Bit: a building block with a terminal for a face. Blox Code is a Roblox launcher with the look of Claude desktop." />
-                    <TextBlock Classes="body" Text="On Linux, Roblox runs through Sober (org.vinegarhq.Sober), which runs the Android version of Roblox natively. Blox Code installs and configures Sober, writes your Fast Flags and mods into it and opens roblox:// links. Sober is made by the VinegarHQ team; Blox Code isn't affiliated with them." />
-                    <TextBlock Classes="muted" Text="Fan project — no affiliation with Roblox Corporation, Anthropic, Bloxstrap or VinegarHQ. MIT licensed." />
+                    <TextBlock Theme="{DynamicResource Text.Body}" Text="Blox Code opens Roblox your way: lighter on a weak PC, with your graphics, your mods and Bit." />
+                    <TextBlock Theme="{DynamicResource Text.Muted}" Margin="0,14,0,0"
+                               Text="On Linux, Roblox runs through Sober, made by the VinegarHQ team. Blox Code installs it, writes your Fast Flags and mods into it and opens Roblox links." />
+                    <TextBlock Theme="{DynamicResource Text.Muted}" Margin="0,8,0,0"
+                               Text="Blox Code is a fan project and isn't affiliated with Roblox Corporation, Anthropic, Bloxstrap or VinegarHQ. MIT licensed." />
+
+                    <ui:Flow Margin="0,24,0,0" Gap="8">
+                        <Button x:Name="RepoButton" Theme="{DynamicResource Button.Secondary}" Content="Source code" Click="OnRepo" />
+                        <Button Theme="{DynamicResource Button.Secondary}" Content="What's new" Click="OnChangelog" />
+                        <Button Theme="{DynamicResource Button.Ghost}" Content="Sober's website" Click="OnSober" />
+                    </ui:Flow>
                 </StackPanel>
-            </Border>
-
-            <WrapPanel HorizontalAlignment="Center">
-                <Button x:Name="RepoButton" Classes="chip" Content="Source code" Click="OnRepo" />
-                <Button Classes="chip" Content="What's new" Click="OnChangelog" />
-                <Button Classes="chip" Content="Sober" Click="OnSober" />
-            </WrapPanel>
-        </StackPanel>
+            </DockPanel>
+        </Panel>
     </ScrollViewer>
 </UserControl>

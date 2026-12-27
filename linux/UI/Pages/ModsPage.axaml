@@ -3,104 +3,91 @@
              xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              xmlns:pages="clr-namespace:BloxCode.Linux.UI.Pages"
              x:Class="BloxCode.Linux.UI.Pages.ModsPage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <DockPanel>
-                <Button x:Name="ResetAllButton" DockPanel.Dock="Right" Content="Reset all" VerticalAlignment="Center" Click="OnResetAll" />
-                <TextBlock Text="Mods" Classes="h1" />
-            </DockPanel>
-            <TextBlock Classes="muted" Margin="0,0,0,16"
-                       Text="Swap Roblox's own files for yours. They go into Sober's asset overlay right away; Reset brings the originals back." />
+    <ScrollViewer>
+        <ui:PagePanel x:Name="Body" Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Mods" Description="Swap Roblox's own files for yours.">
+                <ui:PageBand.Actions>
+                    <ui:Flow>
+                        <Button Theme="{DynamicResource Button.Secondary}" Content="Open folder" Click="OnOpenFolder" />
+                        <Button x:Name="ResetAllButton" Theme="{DynamicResource Button.Ghost}" Content="Reset all" Click="OnResetAll" />
+                    </ui:Flow>
+                </ui:PageBand.Actions>
+            </ui:PageBand>
 
-            <!-- Tabs: everything, one group, or the advanced lists -->
-            <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,0,14">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" />
-            </Border>
+            <!-- Everything, one group, or the lists of files -->
+            <ui:Section>
+                <ui:Flow x:Name="Tabs" Margin="0,6,0,0" />
+            </ui:Section>
 
             <!-- Bloxstrap's ready-made presets (ModPresets), built in code -->
-            <StackPanel x:Name="PresetsHost" />
+            <ui:Section x:Name="PresetsHost" Title="Ready-made" Description="Made by Bloxstrap">
+                <ui:RowsPanel x:Name="PresetRows" />
+            </ui:Section>
 
-            <!-- One card per group (Cursor, Sounds, Font), built from ModCatalog -->
-            <StackPanel x:Name="Groups" />
+            <!-- One section per group (Cursor, Sounds, Font) goes here, built from ModCatalog -->
 
-            <!-- Roblox's own files, from the APK Sober downloaded -->
-            <Border x:Name="AssetsCard" Classes="card">
+            <!-- What is in the Mods folder now, including what the rows above put there -->
+            <ui:Section x:Name="AppliedCard">
+                <ui:Section.Actions>
+                    <Button x:Name="RemoveAllButton" Theme="{DynamicResource Button.Danger}" Content="Remove all" Click="OnRemoveAll" />
+                </ui:Section.Actions>
                 <StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Click="OnReloadAssets" ToolTip.Tip="Read Roblox's files again">
-                            <ui:IconView Data="{StaticResource Icon.Refresh}" Width="14" Height="14" />
-                        </Button>
-                        <StackPanel>
-                            <TextBlock Text="Advanced: any of Roblox's files" Classes="h2" />
-                            <TextBlock x:Name="AssetStatus" Classes="muted" Margin="0,3,0,0" Text="Reading Roblox's files…" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <DockPanel Margin="0,12,0,8">
-                        <TextBox x:Name="AssetSearch" DockPanel.Dock="Right" Width="220" Watermark="Search files…" TextChanged="OnAssetSearch" />
-                        <WrapPanel x:Name="CategoryChips" VerticalAlignment="Center" />
-                    </DockPanel>
-
-                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="10" Height="300" ClipToBounds="True">
-                        <ListBox x:Name="AssetList" SelectionMode="Single" SelectionChanged="OnAssetSelected">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="pages:AssetRow">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Classes="mono" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                        <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding IsModded}" Margin="10,0,0,0"
-                                                Background="{DynamicResource Brush.AccentSoft}" BorderBrush="Transparent">
-                                            <TextBlock Text="modded" FontSize="11" Foreground="{DynamicResource Brush.Accent}" />
-                                        </Border>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Folder}" Classes="mono" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-
-                    <DockPanel Margin="0,10,0,0">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                            <Button x:Name="RestoreButton" Classes="secondary" Content="Restore original" IsEnabled="False" Click="OnRestoreSelected" />
-                            <Button x:Name="ReplaceButton" Classes="primary" Content="Replace with file…" IsEnabled="False" Click="OnReplace" />
-                        </StackPanel>
-                        <TextBlock x:Name="SelectedText" Classes="mono" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Pick a file to replace" />
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- What's applied now -->
-            <Border x:Name="AppliedCard" Classes="card">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                            <Button Content="Open folder" Click="OnOpenFolder" />
-                            <Button x:Name="RemoveAllButton" Classes="danger" Content="Remove all" Click="OnRemoveAll" />
-                        </StackPanel>
-                        <StackPanel>
-                            <TextBlock x:Name="CountText" Classes="h2" />
-                            <TextBlock x:Name="FolderPath" Classes="mono" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </DockPanel>
+                    <!-- In a panel: what doesn't fit goes from the path's middle -->
+                    <Panel Margin="0,4,0,10">
+                        <TextBlock x:Name="FolderPath" Theme="{StaticResource Text.Mono}" />
+                    </Panel>
+                    <TextBlock x:Name="EmptyText" Theme="{DynamicResource Text.Muted}" MaxWidth="720" HorizontalAlignment="Left"
+                               Text="Nothing here yet. Turn on something ready-made, pick a file above, or put files in this folder with the same paths Roblox uses." />
                     <ItemsControl x:Name="ModList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <DockPanel Margin="0,2">
-                                    <Button DockPanel.Dock="Right" Padding="8,4" Click="OnRemoveMod" Tag="{Binding}" ToolTip.Tip="Remove this mod">
-                                        <ui:IconView Data="{StaticResource Icon.Trash}" Width="13" Height="13" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" Click="OnRemoveMod" Tag="{Binding}" ToolTip.Tip="Remove this mod"
+                                            AutomationProperties.Name="Remove this mod">
+                                        <ui:IconView Data="{StaticResource Icon.Trash}" />
                                     </Button>
-                                    <TextBlock Text="■" FontSize="9" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,8,0" />
-                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding}" Theme="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="EmptyText" Classes="muted" Text="No mods yet — replace a file above, or drop files into the folder with the same layout." />
-                    <TextBlock x:Name="SyncText" Classes="muted" Margin="0,8,0,0" />
+                    <TextBlock x:Name="SyncText" Theme="{DynamicResource Text.Muted}" Margin="0,8,0,0" IsVisible="False" />
                 </StackPanel>
-            </Border>
-        </StackPanel>
+            </ui:Section>
+
+            <!-- Roblox's own files, from the APK Sober downloaded -->
+            <ui:Section x:Name="AssetsCard" Title="Any of Roblox's files">
+                <ui:Section.Actions>
+                    <Button Theme="{DynamicResource Button.Ghost}" Margin="0,0,-16,0" Content="Refresh" ToolTip.Tip="Read Roblox's files again" Click="OnReloadAssets" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="AssetsBody" Margin="0,8,0,0">
+                    <ui:Flow x:Name="CategoryChips" />
+                    <TextBox x:Name="AssetSearch" Theme="{DynamicResource Input}" Margin="0,10,0,6" Watermark="Search files..." AutomationProperties.Name="Search files" TextChanged="OnAssetSearch" />
+                    <ListBox x:Name="AssetList" Height="300" Background="Transparent" SelectionMode="Single" SelectionChanged="OnAssetSelected" AutomationProperties.Name="Roblox's files">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="pages:AssetRow">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Theme="{DynamicResource Text.Muted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="Yours" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
+                                               Margin="12,0,0,0" IsVisible="{Binding IsModded}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Theme="{StaticResource Text.Mono}" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Folder}" Theme="{StaticResource Text.Mono}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ui:SettingRow x:Name="SelectedRow" Margin="0,10,0,0">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="ReplaceButton" Theme="{DynamicResource Button.Primary}" Content="Change..." IsEnabled="False" Click="OnReplace" />
+                                <Button x:Name="RestoreButton" Theme="{DynamicResource Button.Ghost}" Content="Reset" IsEnabled="False" Click="OnRestoreSelected" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </StackPanel>
+            </ui:Section>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

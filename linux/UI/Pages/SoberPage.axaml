@@ -1,129 +1,95 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              x:Class="BloxCode.Linux.UI.Pages.SoberPage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Sober" Classes="h1" />
-            <TextBlock Classes="muted" Margin="0,0,0,20"
-                       Text="Sober runs Roblox on Linux and keeps it updated. These are its own settings, explained; Blox Code saves them straight into Sober's config.json and they apply the next time Roblox starts." />
+    <ScrollViewer>
+        <ui:PagePanel Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Sober" Description="It runs Roblox on Linux. What you change here counts the next time Roblox opens.">
+                <ui:PageBand.Actions>
+                    <Button Theme="{DynamicResource Button.Secondary}" Content="Open Sober's settings" Click="OnOpenSoberSettings" />
+                </ui:PageBand.Actions>
+            </ui:PageBand>
 
-            <Border x:Name="ErrorCard" Classes="card banner" IsVisible="False">
-                <StackPanel>
-                    <TextBlock Text="Sober's settings file can't be read" Classes="h2" />
-                    <TextBlock x:Name="ErrorText" Classes="muted" Margin="0,3,0,0" />
-                </StackPanel>
-            </Border>
+            <ui:Section x:Name="ErrorSection" IsVisible="False">
+                <ui:Callout x:Name="ErrorCard" Margin="0,8,0,0" Title="Sober's settings can't be changed" />
+            </ui:Section>
 
-            <StackPanel x:Name="Options">
-                <Border Classes="card">
-                    <StackPanel>
-                        <TextBlock Text="Graphics" Classes="h2" />
-                        <TextBlock Classes="muted" Margin="0,3,0,10" Text="Quality looks like Roblox on a desktop. Performance lowers detail and texture quality for more frames — a good pick for older or 2 GB GPUs." />
-                        <Border Classes="segmented">
-                            <StackPanel x:Name="GraphicsSegments" Orientation="Horizontal" />
-                        </Border>
+            <ui:Section x:Name="GraphicsOptions" Title="Picture">
+                <ui:RowsPanel>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Graphics" Description="Performance lowers detail and textures for more FPS: good for older or 2 GB cards.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow x:Name="GraphicsSegments" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="OpenGL instead of Vulkan" Description="If Roblox crashes, stays black or says &quot;OutOfMemory&quot;.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="UseOpenGl" Tag="use_opengl" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Sharp on high-resolution screens" Description="Follows your screen's scaling. Leave it off on a regular 1080p monitor.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="HiDpi" Tag="enable_hidpi" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="GameMode" Description="More speed while you play, when Feral GameMode is installed.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="GameMode" Tag="enable_gamemode" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="UseOpenGl" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="use_opengl" />
-                            <StackPanel>
-                                <TextBlock Text="Use OpenGL instead of Vulkan" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Try this if Roblox crashes, shows a black screen or reports &quot;OutOfMemory&quot;." />
-                            </StackPanel>
-                        </DockPanel>
+            <ui:Section x:Name="PlayOptions" Title="While you play">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Close when leaving a game" Description="Off keeps Sober open on Roblox's home screen.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="CloseOnLeave" Tag="close_on_leave" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Show the server location" Description="Sober's own popup, with where the server is when you join.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="ServerLocation" Tag="server_location_indicator_enabled" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Controllers" Description="Lets Roblox use gamepads.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Gamepad" Tag="allow_gamepad_permission" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Break="True" Title="Show the game on Discord" Description="The game you're playing, on your Discord profile.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Discord" Tag="discord_rpc_enabled" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Let friends join from Discord" Description="A button to join your game, on your Discord profile.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="DiscordJoin" Tag="discord_rpc_show_join_button" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="HiDpi" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="enable_hidpi" />
-                            <StackPanel>
-                                <TextBlock Text="Sharp on high-resolution screens" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Scales the game to your screen's pixel density (HiDPI). Leave off on regular 1080p monitors." />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="GameMode" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="enable_gamemode" />
-                            <StackPanel>
-                                <TextBlock Text="GameMode" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Lets Feral GameMode boost performance while you play, when it's installed." />
-                            </StackPanel>
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
-
-                <Border Classes="card">
-                    <StackPanel>
-                        <DockPanel>
-                            <CheckBox x:Name="CloseOnLeave" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="close_on_leave" />
-                            <StackPanel>
-                                <TextBlock Text="Close when leaving a game" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Off keeps Sober open on the Roblox home screen after a game." />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="ServerLocation" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="server_location_indicator_enabled" />
-                            <StackPanel>
-                                <TextBlock Text="Show the server location" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="A short popup with where the game server is when you join." />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="Discord" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="discord_rpc_enabled" />
-                            <StackPanel>
-                                <TextBlock Text="Discord activity" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Shows the game you're playing on your Discord profile." />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="DiscordJoin" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="discord_rpc_show_join_button" />
-                            <StackPanel>
-                                <TextBlock Text="Discord join button" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Lets friends join your game from your Discord profile." />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <Border Classes="divider" />
-                        <DockPanel>
-                            <CheckBox x:Name="Gamepad" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" Tag="allow_gamepad_permission" />
-                            <StackPanel>
-                                <TextBlock Text="Controllers" Classes="h2" FontWeight="Normal" />
-                                <TextBlock Classes="muted" Margin="0,2,0,0" Text="Lets Roblox use gamepads." />
-                            </StackPanel>
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-
-            <Border Classes="card">
-                <StackPanel>
-                    <TextBlock Text="Restore" Classes="h2" />
-                    <TextBlock x:Name="RestoreText" Classes="muted" Margin="0,3,0,12" />
-                    <WrapPanel>
-                        <Button x:Name="RestoreButton" Classes="secondary" Content="Restore Sober's original settings" Margin="0,0,8,8" Click="OnRestore" />
-                        <Button Classes="secondary" Content="Reset Sober to defaults" Margin="0,0,8,8" Click="OnReset" />
-                        <Button Classes="danger" Content="Take Blox Code's mods out of Sober" Margin="0,0,8,8" Click="OnClearOverlay" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Classes="card">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Open Sober's settings" VerticalAlignment="Center" Click="OnOpenSoberSettings" />
-                    <StackPanel>
-                        <TextBlock Text="Everything else" Classes="h2" />
-                        <TextBlock x:Name="ConfigPath" Classes="mono" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-
-            <TextBlock x:Name="SavedText" Classes="muted ok" />
-        </StackPanel>
+            <ui:Section Title="Put things back">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="RestoreRow" ui:RowsPanel.Wide="True" Title="Sober's settings">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="RestoreButton" Theme="{DynamicResource Button.Secondary}" Content="Restore" ToolTip.Tip="Sober's settings from before Blox Code first changed them" Click="OnRestore" />
+                                <Button Theme="{DynamicResource Button.Secondary}" Content="Reset to defaults" Click="OnReset" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                        <!-- In a panel: what doesn't fit goes from the path's middle -->
+                        <Panel>
+                            <TextBlock x:Name="ConfigPath" Theme="{StaticResource Text.Mono}" />
+                        </Panel>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Mods in Sober" Description="Brings back Roblox's own files. Your mods stay in Blox Code.">
+                        <ui:SettingRow.Actions>
+                            <Button Theme="{DynamicResource Button.Danger}" Content="Take the mods out" Click="OnClearOverlay" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

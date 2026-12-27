@@ -20,14 +20,15 @@ public partial class BehaviourPage : UserControl
         Remember.IsChecked = Store.Settings.RememberGames;
         CheckNowButton.IsEnabled = Updater.IsConfigured;
         _syncing = false;
+        UpdateRow.Description = $"This is version {Updater.Current}.";
         RefreshInstall();
     }
 
     private void RefreshInstall()
     {
         bool installed = DesktopIntegration.IsInstalled;
-        InstallText.Text = installed
-            ? $"Installed at {Paths.Application}, with a menu entry and the roblox:// link handler."
+        InstallRow.Description = installed
+            ? $"Installed at {Paths.Application}, with a menu entry. Roblox links open here."
             : DesktopIntegration.CanInstall
                 ? "Not installed. Installing copies this AppImage to ~/.local/bin/bloxcode and adds the menu entry."
                 : "This is a build folder, not the AppImage; install from BloxCode-x86_64.AppImage.";
@@ -57,17 +58,17 @@ public partial class BehaviourPage : UserControl
     private async void OnCheckNow(object? sender, RoutedEventArgs e)
     {
         CheckNowButton.IsEnabled = false;
-        UpdateText.Text = "Checking…";
+        UpdateRow.Description = "Checking...";
         try
         {
             var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
             if (update is null)
             {
-                UpdateText.Text = $"You're on the latest version (v{Updater.Current}).";
+                UpdateRow.Description = $"You're on the latest version (v{Updater.Current}).";
             }
             else if (!Paths.IsRunningInstalled)
             {
-                UpdateText.Text = $"v{update.Version} is out. Install Blox Code first; the installed copy updates itself.";
+                UpdateRow.Description = $"v{update.Version} is out. Install Blox Code first; the installed copy updates itself.";
             }
             else if (await MessageDialog.AskAsync(_window, $"Update to v{update.Version}?", "Blox Code downloads the new AppImage, replaces itself and opens the menu again.", "Update", "Later"))
             {
@@ -79,7 +80,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("BehaviourPage::CheckNow", ex.Message);
-            UpdateText.Text = $"Couldn't check. {Updater.Explain(ex)}";
+            UpdateRow.Description = $"Couldn't check. {Updater.Explain(ex)}";
         }
         CheckNowButton.IsEnabled = true;
     }
@@ -89,7 +90,7 @@ public partial class BehaviourPage : UserControl
         try
         {
             await DesktopIntegration.RegisterSchemesAsync();
-            await MessageDialog.ShowAsync(_window, "Done", "roblox:// links open Blox Code now.");
+            await MessageDialog.ShowAsync(_window, "Done", "Roblox links open here now.");
         }
         catch (Exception ex)
         {
@@ -135,17 +136,17 @@ public partial class BehaviourPage : UserControl
 
     private async void OnExportDiagnostics(object? sender, RoutedEventArgs e)
     {
-        DiagnosticsText.Text = "Collecting…";
+        ReportRow.Description = "Collecting...";
         try
         {
             string path = await Diagnostics.ExportAsync();
-            DiagnosticsText.Text = $"Saved {path}";
+            ReportRow.Description = $"Saved {path}";
             Shell.Open(Path.GetDirectoryName(path)!, _window);
         }
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::ExportDiagnostics", ex);
-            DiagnosticsText.Text = $"Couldn't export: {ex.Message}";
+            ReportRow.Description = $"Couldn't export: {ex.Message}";
         }
     }
 

@@ -1,81 +1,70 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              x:Class="BloxCode.Linux.UI.Pages.BehaviourPage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Settings" Classes="h1" />
-            <TextBlock Classes="muted" Margin="0,0,0,20" Text="How Blox Code starts Roblox, keeps itself updated and fits into your desktop." />
+    <ScrollViewer>
+        <ui:PagePanel Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Settings" Description="How Roblox opens and what happens while you play." />
 
-            <Border Classes="card">
-                <StackPanel>
-                    <DockPanel>
-                        <CheckBox x:Name="ConfirmLaunches" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
-                        <StackPanel>
-                            <TextBlock Text="Ask before launching from a link" Classes="h2" FontWeight="Normal" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" Text="A confirmation when a website or app opens a roblox:// link." />
-                        </StackPanel>
-                    </DockPanel>
+            <ui:Section Title="While you play">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Ask before launching" Description="When a website or another app wants to open Roblox.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="ConfirmLaunches" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Show where the server is" Description="A notice when you join, like &quot;São Paulo, BR&quot;. Looked up on ipinfo.io."
+                                   ToolTip.Tip="A desktop notification after you join. The server's address is looked up on ipinfo.io.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Location" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Remember the games I play" Description="Recent games and play time on Home. They stay only on this PC.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="Remember" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                        <Button x:Name="ClearHistoryButton" Theme="{DynamicResource Button.Ghost}" HorizontalAlignment="Left" Margin="-16,-8,0,-8" Content="Clear" Click="OnClearHistory" />
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-                    <Border Classes="divider" />
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
-                            <Button x:Name="CheckNowButton" Content="Check now" Click="OnCheckNow" />
-                            <CheckBox x:Name="AutoUpdate" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
-                        </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="Update Blox Code automatically" Classes="h2" FontWeight="Normal" />
-                            <TextBlock x:Name="UpdateText" Classes="muted" Margin="0,2,0,0" Text="Each start checks GitHub for a newer AppImage and installs it. Sober updates Roblox on its own." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Blox Code">
+                <ui:RowsPanel>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Update by itself" Description="Looks for a new version every time it opens. Sober updates Roblox on its own.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="AutoUpdate" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="UpdateRow" ui:RowsPanel.Wide="True" Title="Blox Code updates">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="CheckNowButton" Theme="{DynamicResource Button.Secondary}" Content="Check now" Click="OnCheckNow" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="InstallRow" ui:RowsPanel.Wide="True" Title="On this desktop">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="RegisterButton" Theme="{DynamicResource Button.Secondary}" Content="Open Roblox links here" Click="OnRegister" />
+                                <Button x:Name="ReinstallButton" Theme="{DynamicResource Button.Secondary}" Content="Reinstall" Click="OnReinstall" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="ReportRow" ui:RowsPanel.Wide="True" Title="When something goes wrong" Description="A zip with versions, settings and logs, to send to whoever helps you."
+                                   ToolTip.Tip="Versions of your distro, Flatpak, Sober and NVIDIA driver, Blox Code's and Sober's settings and recent logs. No passwords or Roblox account data.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button Theme="{DynamicResource Button.Secondary}" Content="Save a report" Click="OnExportDiagnostics" />
+                                <Button Theme="{DynamicResource Button.Ghost}" Content="Open logs" Click="OnOpenLogs" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <Border Classes="card">
-                <StackPanel>
-                    <DockPanel>
-                        <CheckBox x:Name="Location" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Show where the server is" Classes="h2" FontWeight="Normal" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" TextWrapping="Wrap" Text="A desktop notification after you join, e.g. &quot;São Paulo, BR&quot;. The server's address is looked up on ipinfo.io." />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Border Classes="divider" />
-                    <DockPanel>
-                        <CheckBox x:Name="Remember" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnToggle" />
-                        <Button x:Name="ClearHistoryButton" DockPanel.Dock="Right" Content="Clear" Margin="0,0,10,0" VerticalAlignment="Center" Click="OnClearHistory" />
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="Remember the games I play" Classes="h2" FontWeight="Normal" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" TextWrapping="Wrap" Text="Recent games on Home. Kept only on this computer; clear it any time." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Classes="card">
-                <StackPanel>
-                    <TextBlock Text="Desktop" Classes="h2" />
-                    <TextBlock x:Name="InstallText" Classes="muted" Margin="0,3,0,12" />
-                    <WrapPanel>
-                        <Button x:Name="RegisterButton" Classes="secondary" Content="Open roblox:// links with Blox Code" Margin="0,0,8,8" Click="OnRegister" />
-                        <Button x:Name="ReinstallButton" Classes="secondary" Content="Reinstall" Margin="0,0,8,8" Click="OnReinstall" />
-                        <Button x:Name="UninstallButton" Classes="danger" Content="Uninstall Blox Code" Margin="0,0,8,8" Click="OnUninstall" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-
-            <Border Classes="card">
-                <StackPanel>
-                    <TextBlock Text="When something goes wrong" Classes="h2" />
-                    <TextBlock Classes="muted" Margin="0,3,0,12"
-                               Text="Export a zip with versions (distro, Flatpak, Sober, NVIDIA driver), Blox Code's and Sober's settings and recent logs to send to whoever is helping you. No passwords or Roblox account data." />
-                    <WrapPanel>
-                        <Button Classes="secondary" Content="Export diagnostics" Margin="0,0,8,8" Click="OnExportDiagnostics" />
-                        <Button Content="Open logs" Margin="0,0,8,8" Click="OnOpenLogs" />
-                    </WrapPanel>
-                    <TextBlock x:Name="DiagnosticsText" Classes="mono" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-        </StackPanel>
+            <ui:Section x:Name="UninstallSection" Title="Uninstall Blox Code" Description="Removes the app, its menu entry, its settings and its mods from Sober. Sober itself and your Fast Flags in it stay.">
+                <ui:Section.Actions>
+                    <Button x:Name="UninstallButton" Theme="{DynamicResource Button.Danger}" Content="Uninstall" Click="OnUninstall" />
+                </ui:Section.Actions>
+            </ui:Section>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

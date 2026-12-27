@@ -56,19 +56,18 @@ public partial class FastFlagsPage : UserControl
         if (GraphicsAdvisor.Recommended is { } recommended && GraphicsAdvisor.Gpu is { } gpu)
         {
             bool current = graphics == recommended;
-            RecommendRow.IsVisible = true;
-            RecommendText.Text = current
-                ? $"{recommended} is the preset suggested for your {gpu.Describe()}."
-                : $"Suggested for your {gpu.Describe()}: {recommended}";
-            RecommendButton.IsVisible = !current;
+            RecommendRow.Title = $"For your {gpu.Describe()}, the best is {GraphicsPresetText.Name(recommended)}.";
+            RecommendRow.IsVisible = !current;
+            if (current)
+                GraphicsHint.Text += $" It's the best one for your {gpu.Describe()}.";
         }
 
         int custom = Store.Settings.FastFlags.Keys.Count(k => !FastFlagPresets.PresetFlags.Contains(k));
-        EditorSummary.Text = custom switch
+        EditorSection.Description = custom switch
         {
-            0 => "Add your own flags one by one or paste a JSON config.",
-            1 => "1 custom flag set · add, edit, import or export",
-            _ => $"{custom} custom flags set · add, edit, import or export",
+            0 => "For those who already know Fast Flags: add your own or paste a JSON.",
+            1 => "You have 1 flag of your own.",
+            _ => $"You have {custom} flags of your own.",
         };
     }
 

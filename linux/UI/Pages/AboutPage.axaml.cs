@@ -1,5 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Interactivity;
 using BloxCode.Core;
 using BloxCode.Linux.Platform;
@@ -11,18 +12,19 @@ public partial class AboutPage : UserControl
     public AboutPage()
     {
         InitializeComponent();
-        Mascot.IsAnimated = Store.Settings.AnimateMascot;
-        VersionText.Text = $"v{Updater.Current} · {Distro.Current.Name}";
+        VersionText.Text = $"Version {Updater.Current}, on {Distro.Current.Name}";
+        // Bit beside the words, or over them when the window is narrow.
+        Columns.SizeChanged += (_, _) =>
+        {
+            bool narrow = Columns.Bounds.Width < 620;
+            DockPanel.SetDock(BitButton, narrow ? Dock.Top : Dock.Left);
+            BitButton.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 28, 0);
+            BitButton.HorizontalAlignment = HorizontalAlignment.Left;
+        };
         RepoButton.IsVisible = Updater.Homepage is not null;
     }
 
-    private async void OnPoke(object? sender, PointerPressedEventArgs e)
-    {
-        // One hop, then back to idle, like the Windows About page.
-        Mascot.Celebrate();
-        await Task.Delay(1050);
-        Mascot.Mood = MascotMood.Idle;
-    }
+    private void OnPoke(object? sender, RoutedEventArgs e) => Mascot.Hop();
 
     private Window? Owner => TopLevel.GetTopLevel(this) as Window;
 
@@ -36,7 +38,7 @@ public partial class AboutPage : UserControl
     private async void OnChangelog(object? sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        await MessageDialog.ShowAsync(Owner, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $" — {n.Title}" : ""),
+        await MessageDialog.ShowAsync(Owner, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
             notes?.Body ?? "This build has no notes.");
     }
 

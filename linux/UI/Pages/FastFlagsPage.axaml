@@ -2,77 +2,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              x:Class="BloxCode.Linux.UI.Pages.FastFlagsPage">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="640" Margin="40,8,40,40">
-            <TextBlock Text="Fast Flags" Classes="h1" />
-            <TextBlock Classes="muted" Margin="0,0,0,20"
-                       Text="Engine switches, written into Sober's config as soon as you change them. Only flags on Roblox's allow-list." />
+    <ScrollViewer>
+        <ui:PagePanel Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Graphics" Description="Prettier or faster: you choose." />
 
-            <!-- One-click graphics presets, built only from allow-listed flags -->
-            <Border Classes="card">
+            <!-- One-click quality, built only from allow-listed flags -->
+            <ui:Section Title="Quality">
+                <ui:Section.Actions>
+                    <ui:Flow x:Name="GraphicsSegments" />
+                </ui:Section.Actions>
                 <StackPanel>
-                    <TextBlock Text="Graphics preset" Classes="h2" />
-                    <TextBlock Classes="muted" Margin="0,3,0,10" Text="Quality, grass and detail in one go." />
-                    <Border Classes="segmented">
-                        <StackPanel x:Name="GraphicsSegments" Orientation="Horizontal" />
-                    </Border>
-                    <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Medium}" Padding="12,9" Margin="0,12,0,0">
-                        <TextBlock x:Name="GraphicsHint" Classes="muted" Foreground="{DynamicResource Brush.TextSecondary}" />
-                    </Border>
-
+                    <TextBlock x:Name="GraphicsHint" Theme="{DynamicResource Text.Muted}" MaxWidth="720" HorizontalAlignment="Left" Margin="0,8,0,0" />
                     <!-- Suggestion from the graphics card -->
-                    <Border x:Name="RecommendRow" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="{StaticResource Radius.Medium}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
-                        <DockPanel>
-                            <Button x:Name="RecommendButton" DockPanel.Dock="Right" Classes="primary" Padding="12,5" Content="Use it" Click="OnUseRecommended" />
-                            <TextBlock x:Name="RecommendText" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource Brush.Text}" Margin="0,0,10,0" />
-                        </DockPanel>
-                    </Border>
+                    <ui:Callout x:Name="RecommendRow" Margin="0,14,0,0" IsVisible="False">
+                        <ui:Callout.Actions>
+                            <Button x:Name="RecommendButton" Theme="{DynamicResource Button.Primary}" Content="Use it" Click="OnUseRecommended" />
+                        </ui:Callout.Actions>
+                    </ui:Callout>
                 </StackPanel>
-            </Border>
+            </ui:Section>
 
-            <Border Classes="card">
-                <StackPanel Spacing="4">
-                    <DockPanel>
-                        <CheckBox x:Name="PauseLighting" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnExtraChanged" />
-                        <StackPanel>
-                            <TextBlock Text="Pause lighting updates" Classes="h2" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" Text="More FPS on weak graphics cards. Light and shadows from moving things stop updating." />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border Classes="divider" />
-                    <DockPanel>
-                        <CheckBox x:Name="PlainSky" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" IsCheckedChanged="OnExtraChanged" />
-                        <StackPanel>
-                            <TextBlock Text="Plain gray sky" Classes="h2" />
-                            <TextBlock Classes="muted" Margin="0,2,0,0" Text="Skips drawing the skybox for a few extra frames." />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+            <ui:Section Title="Fine tuning">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="Plain gray sky" Description="Skips drawing the sky for a few extra frames.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="PlainSky" IsCheckedChanged="OnExtraChanged" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Pause lighting" Description="More FPS on a weak card. Shadows of moving things stop."
+                                   ToolTip.Tip="More FPS on weak graphics cards. Light and shadows from moving things stop updating.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="PauseLighting" IsCheckedChanged="OnExtraChanged" Theme="{StaticResource Toggle}" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Smooth edges (MSAA)" Description="Smoother edges, fewer FPS.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow x:Name="MsaaSegments" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
 
-            <Border Classes="card">
-                <StackPanel>
-                    <TextBlock Text="Anti-aliasing (MSAA)" Classes="h2" />
-                    <TextBlock Classes="muted" Margin="0,3,0,10" Text="Smooths jagged edges. Higher costs more GPU time." />
-                    <Border Classes="segmented">
-                        <StackPanel x:Name="MsaaSegments" Orientation="Horizontal" />
-                    </Border>
-
-                </StackPanel>
-            </Border>
-
-            <!-- Entry to the editor, like Bloxstrap's "Fast Flag Editor" button -->
-            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Click="OnOpenEditor" CornerRadius="14">
-                <Border Classes="card" Margin="0">
-                    <DockPanel>
-                        <ui:IconView DockPanel.Dock="Right" Data="{StaticResource Icon.Back}" Width="16" Height="16" RenderTransform="rotate(180deg)" />
-                        <StackPanel>
-                            <TextBlock Text="Fast Flag Editor" Classes="h2" />
-                            <TextBlock x:Name="EditorSummary" Classes="muted" Margin="0,3,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-            </Button>
-        </StackPanel>
+            <ui:Section x:Name="EditorSection" Title="Fast Flag Editor">
+                <ui:Section.Actions>
+                    <Button Theme="{DynamicResource Button.Secondary}" Content="Open the editor" Click="OnOpenEditor" />
+                </ui:Section.Actions>
+            </ui:Section>
+        </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

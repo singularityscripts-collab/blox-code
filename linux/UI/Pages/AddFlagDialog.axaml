@@ -4,67 +4,56 @@
         x:Class="BloxCode.Linux.UI.Pages.AddFlagDialog"
         Title="Add Fast Flag" Width="540" SizeToContent="Height" CanResize="False"
         SystemDecorations="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-    <Border Classes="frame">
+    <Border Classes="edge">
         <StackPanel>
-            <DockPanel x:Name="TitleBar" Height="48" Margin="24,0,0,0" Background="Transparent">
-                <Button DockPanel.Dock="Right" Classes="caption close" Click="OnCancel" VerticalAlignment="Top">
-                    <ui:IconView Data="{StaticResource Icon.Close}" Width="14" Height="14" StrokeThickness="1.4" />
-                </Button>
-                <TextBlock Text="Add Fast Flag" FontFamily="{StaticResource Font.Display}" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center" />
-            </DockPanel>
+            <ui:DialogBar />
 
-            <StackPanel Margin="24,4,24,20">
-                <Border Classes="segmented" Margin="0,0,0,16">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="SingleTab" Theme="{StaticResource Segment}" GroupName="AddMode" Content="Add single" IsChecked="True" IsCheckedChanged="OnTabChanged" />
-                        <RadioButton x:Name="ImportTab" Theme="{StaticResource Segment}" GroupName="AddMode" Content="Import JSON" IsCheckedChanged="OnTabChanged" />
-                    </StackPanel>
-                </Border>
+            <StackPanel Margin="24,18,24,24">
+                <TextBlock Text="Add Fast Flag" Theme="{DynamicResource Text.DialogTitle}" Margin="0,0,0,14" />
+                <ui:Flow Margin="0,0,0,16">
+                    <RadioButton x:Name="SingleTab" Theme="{DynamicResource Segment}" GroupName="AddMode" Content="Add single" IsChecked="True" IsCheckedChanged="OnTabChanged" />
+                    <RadioButton x:Name="ImportTab" Theme="{DynamicResource Segment}" GroupName="AddMode" Content="Import JSON" IsCheckedChanged="OnTabChanged" />
+                </ui:Flow>
 
                 <!-- ===== Add single ===== -->
                 <StackPanel x:Name="SinglePanel">
-                    <TextBlock Text="Name" Classes="h2" FontSize="13" Margin="0,0,0,6" />
-                    <TextBox x:Name="NameBox" Classes="mono" Watermark="e.g. FFlagDebugGraphicsPreferVulkan" TextChanged="OnNameChanged" />
+                    <TextBlock Text="Name" Theme="{DynamicResource Text.H2}" Margin="0,0,0,6" />
+                    <TextBox x:Name="NameBox" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" Watermark="e.g. FFlagDebugGraphicsPreferVulkan"
+                             AutomationProperties.Name="Name" TextChanged="OnNameChanged" />
 
                     <!-- Quick prefixes: one click starts the name with the right type -->
-                    <WrapPanel x:Name="PrefixChips" Margin="0,8,0,0" />
+                    <ui:Flow x:Name="PrefixChips" Margin="0,8,0,0" />
 
-                    <TextBlock x:Name="NameHint" Classes="muted" Margin="0,6,0,0" />
+                    <TextBlock x:Name="NameHint" Theme="{DynamicResource Text.Muted}" Margin="0,6,0,0" />
 
-                    <TextBlock Text="Value" Classes="h2" FontSize="13" Margin="0,16,0,6" />
-                    <Border x:Name="BoolValueHost" Classes="segmented" IsVisible="False">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="ValueTrue" Theme="{StaticResource Segment}" GroupName="BoolValue" Content="True" IsChecked="True" IsCheckedChanged="OnValueToggled" />
-                            <RadioButton x:Name="ValueFalse" Theme="{StaticResource Segment}" GroupName="BoolValue" Content="False" IsCheckedChanged="OnValueToggled" />
-                        </StackPanel>
-                    </Border>
-                    <TextBox x:Name="ValueBox" Classes="mono" Watermark="value" TextChanged="OnNameChanged" />
-                    <TextBlock x:Name="ValueHint" Classes="muted" Margin="0,6,0,0" />
+                    <TextBlock Text="Value" Theme="{DynamicResource Text.H2}" Margin="0,16,0,6" />
+                    <ui:Flow x:Name="BoolValueHost" IsVisible="False">
+                        <RadioButton x:Name="ValueTrue" Theme="{DynamicResource Segment}" GroupName="BoolValue" Content="True" IsChecked="True" IsCheckedChanged="OnValueToggled" />
+                        <RadioButton x:Name="ValueFalse" Theme="{DynamicResource Segment}" GroupName="BoolValue" Content="False" IsCheckedChanged="OnValueToggled" />
+                    </ui:Flow>
+                    <TextBox x:Name="ValueBox" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" Watermark="value"
+                             AutomationProperties.Name="Value" TextChanged="OnNameChanged" />
+                    <TextBlock x:Name="ValueHint" Theme="{DynamicResource Text.Muted}" Margin="0,6,0,0" />
                 </StackPanel>
 
                 <!-- ===== Import JSON ===== -->
                 <StackPanel x:Name="ImportPanel" IsVisible="False">
                     <DockPanel Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Padding="8,4" Click="OnLoadFile">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                <ui:IconView Data="{StaticResource Icon.File}" Width="14" Height="14" />
-                                <TextBlock Text="Open .json file…" />
-                            </StackPanel>
-                        </Button>
-                        <TextBlock Text="Paste your flags" Classes="h2" FontSize="13" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Margin="0,0,-16,0" Content="Open .json file..." Click="OnLoadFile" />
+                        <TextBlock Text="Paste your flags" Theme="{DynamicResource Text.H2}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <TextBox x:Name="JsonBox" Classes="mono" Height="220" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
-                             VerticalContentAlignment="Top"
+                    <TextBox x:Name="JsonBox" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" Height="220"
+                             AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" VerticalContentAlignment="Top"
                              ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                             Watermark="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;FIntDebugForceMSAASamples&quot;: 2 }"
-                             TextChanged="OnJsonChanged" />
-                    <TextBlock x:Name="JsonHint" Classes="muted" Margin="0,6,0,0"
+                             Watermark="{}{&#10;  &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;,&#10;  &quot;FIntDebugForceMSAASamples&quot;: 2&#10;}"
+                             AutomationProperties.Name="Paste your flags" TextChanged="OnJsonChanged" />
+                    <TextBlock x:Name="JsonHint" Theme="{DynamicResource Text.Muted}" Margin="0,6,0,0"
                                Text="A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few &quot;Name&quot;: value lines." />
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0" Spacing="8">
-                    <Button Content="Cancel" Click="OnCancel" />
-                    <Button x:Name="ConfirmButton" Classes="primary" Content="Add flag" Click="OnConfirm" IsEnabled="False" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                    <Button Theme="{DynamicResource Button.Ghost}" Content="Cancel" Margin="0,0,8,0" Click="OnCancel" />
+                    <Button x:Name="ConfirmButton" Theme="{DynamicResource Button.Primary}" Content="Add flag" Click="OnConfirm" IsEnabled="False" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>

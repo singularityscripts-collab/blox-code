@@ -20,7 +20,7 @@ public partial class SoberPage : UserControl
     {
         _window = window;
         InitializeComponent();
-        ConfigPath.Text = Sober.ConfigFile;
+        RowTexts.ShowPath(ConfigPath, Sober.ConfigFile);
 
         var defaults = SoberConfig.Defaults();
         _toggles = new[] { UseOpenGl, HiDpi, GameMode, CloseOnLeave, ServerLocation, Discord, DiscordJoin, Gamepad }
@@ -55,14 +55,14 @@ public partial class SoberPage : UserControl
         try
         {
             root = SoberConfig.Load();
-            ErrorCard.IsVisible = false;
-            Options.IsEnabled = true;
+            ErrorSection.IsVisible = false;
+            GraphicsOptions.IsEnabled = PlayOptions.IsEnabled = true;
         }
         catch (SoberConfigException ex)
         {
-            ErrorText.Text = ex.Message;
-            ErrorCard.IsVisible = true;
-            Options.IsEnabled = false;
+            ErrorCard.Description = ex.Message;
+            ErrorSection.IsVisible = true;
+            GraphicsOptions.IsEnabled = PlayOptions.IsEnabled = false;
             root = SoberConfig.Defaults();
         }
 
@@ -76,9 +76,9 @@ public partial class SoberPage : UserControl
         _syncing = false;
 
         RestoreButton.IsEnabled = SoberConfig.HasBackup;
-        RestoreText.Text = SoberConfig.HasBackup
-            ? "Blox Code saved Sober's settings before its first change. Restoring puts that file back; your Fast Flags stay in Blox Code and are written again on the next launch."
-            : "Blox Code hasn't changed Sober's settings yet, so there is no backup. Resetting deletes config.json so Sober recreates its defaults.";
+        RestoreRow.Description = SoberConfig.HasBackup
+            ? "Restore brings back what Sober had before Blox Code first changed it. Your Fast Flags are written again on the next launch."
+            : "Blox Code hasn't changed them yet. Reset lets Sober make its defaults again.";
     }
 
     private void Save(Action<JsonObject> edit)
@@ -86,14 +86,13 @@ public partial class SoberPage : UserControl
         try
         {
             SoberConfig.Update(edit);
-            SavedText.Text = Sober.IsRunning ? "Saved. Sober is open: restart it to see the change." : "Saved.";
+            _window.Say(Sober.IsRunning ? "Saved. Sober is open: restart it to see the change." : "Saved. It counts the next time Roblox opens.");
         }
         catch (Exception ex)
         {
             Logger.Error("SoberPage::Save", ex);
-            SavedText.Text = "";
-            ErrorText.Text = ex.Message;
-            ErrorCard.IsVisible = true;
+            ErrorCard.Description = ex.Message;
+            ErrorSection.IsVisible = true;
         }
     }
 
@@ -118,11 +117,11 @@ public partial class SoberPage : UserControl
     private async void OnClearOverlay(object? sender, RoutedEventArgs e)
     {
         if (!await MessageDialog.AskAsync(_window, "Take the mods out of Sober?",
-                "Roblox's original files come back. Your mods stay in Blox Code's Modifications folder and are applied again on the next launch through Blox Code — remove them on the Mods page to keep them out.",
+                "Roblox's original files come back. Your mods stay in Blox Code's Modifications folder and are applied again on the next launch through Blox Code; remove them on the Mods page to keep them out.",
                 "Take them out", "Cancel", danger: true))
             return;
         await Guard(() => ModSync.RemoveAllFromSober());
-        SavedText.Text = "Blox Code's mods are out of Sober.";
+        _window.Say("Blox Code's mods are out of Sober.");
     }
 
     private async Task Guard(Action action)

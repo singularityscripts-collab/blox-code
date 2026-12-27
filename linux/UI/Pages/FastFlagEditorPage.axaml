@@ -3,130 +3,120 @@
              xmlns:ui="clr-namespace:BloxCode.Linux.UI"
              xmlns:pages="clr-namespace:BloxCode.Linux.UI.Pages"
              x:Class="BloxCode.Linux.UI.Pages.FastFlagEditorPage">
-    <Grid MaxWidth="900" Margin="40,0,40,24" RowDefinitions="Auto,Auto,Auto,*,Auto">
-        <!-- Header -->
-        <StackPanel>
-            <Button HorizontalAlignment="Left" Padding="8,5" Margin="-8,0,0,4" Click="OnBack">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <ui:IconView Data="{StaticResource Icon.Back}" Width="14" Height="14" />
-                    <TextBlock Text="Fast Flags" />
-                </StackPanel>
-            </Button>
-            <TextBlock Text="Fast Flag Editor" Classes="h1" />
-            <TextBlock Classes="muted" Text="Manage your own Fast Flags. Changes save as you go and go straight into Sober's config.json (booleans and numbers as real JSON values)." />
-        </StackPanel>
+    <!-- The list scrolls, not the page: what acts on it stays in sight -->
+    <DockPanel Background="{DynamicResource Brush.Depth1}">
+        <ui:PageBand DockPanel.Dock="Top" Title="Fast Flag Editor" Description="It saves by itself and counts the next time Roblox opens.">
+            <ui:PageBand.Actions>
+                <Button Theme="{DynamicResource Button.Ghost}" Margin="-16,0" Click="OnBack" AutomationProperties.Name="Back to Graphics">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:IconView Data="{StaticResource Icon.Back}" Margin="0,0,8,0" />
+                        <TextBlock Text="Graphics" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </ui:PageBand.Actions>
+        </ui:PageBand>
 
-        <!-- Allow-list notice (Bloxstrap shows the same warning) -->
-        <Border Grid.Row="1" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="14,10" Margin="0,14,0,0">
-            <DockPanel>
-                <ui:IconView DockPanel.Dock="Left" Data="{StaticResource Icon.Info}" Foreground="{DynamicResource Brush.Accent}" Margin="0,1,10,0" VerticalAlignment="Top" />
-                <WrapPanel>
-                    <TextBlock Classes="muted" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,6,0"
-                               Text="Roblox only reads Fast Flags on its allow-list (in Sober too), so most custom flags have no effect." />
-                    <Button Classes="link" Content="Read the announcement" FontSize="12.5" Click="OnAllowlistLink" />
-                </WrapPanel>
+        <Grid Margin="{DynamicResource Page.Margin}" MaxWidth="1000" RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <!-- Allow-list notice (Bloxstrap shows the same warning) -->
+            <ui:Callout Margin="0,8,0,0" Description="Roblox only follows the flags on its own list. The others do nothing.">
+                <ui:Callout.Actions>
+                    <Button Theme="{DynamicResource Button.Ghost}" Margin="0,0,-16,0" Content="Read the announcement" Click="OnAllowlistLink" />
+                </ui:Callout.Actions>
+            </ui:Callout>
+
+            <DockPanel Grid.Row="1" Margin="0,12,0,6">
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Theme="{DynamicResource Input}" Width="220" Watermark="Search flags..." AutomationProperties.Name="Search flags" TextChanged="OnSearchChanged" />
+                <ui:Flow VerticalAlignment="Center">
+                    <Button Theme="{DynamicResource Button.Primary}" Content="Add new" Click="OnAddNew" />
+                    <Button x:Name="DeleteButton" Theme="{DynamicResource Button.Secondary}" Content="Delete" Click="OnDeleteSelected" IsEnabled="False" />
+                    <Button Theme="{DynamicResource Button.Ghost}" Content="Copy JSON" Click="OnExport" ToolTip.Tip="Copy every flag as JSON" />
+                </ui:Flow>
             </DockPanel>
-        </Border>
 
-        <!-- Toolbar -->
-        <DockPanel Grid.Row="2" Margin="0,16,0,10">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-                <Button Classes="primary" Click="OnAddNew">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ui:IconView Data="{StaticResource Icon.Plus}" Width="14" Height="14" StrokeThickness="2" />
-                        <TextBlock Text="Add new" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="DeleteButton" Classes="secondary" Click="OnDeleteSelected" IsEnabled="False">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ui:IconView Data="{StaticResource Icon.Trash}" Width="14" Height="14" />
-                        <TextBlock x:Name="DeleteText" Text="Delete selected" />
-                    </StackPanel>
-                </Button>
-                <Button Click="OnExport" ToolTip.Tip="Copy every flag as JSON">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ui:IconView Data="{StaticResource Icon.Copy}" Width="14" Height="14" />
-                        <TextBlock Text="Export JSON" />
-                    </StackPanel>
-                </Button>
-                <TextBlock x:Name="Toast" Classes="muted ok" VerticalAlignment="Center" Margin="2,0,0,0" />
+            <!-- Column headers -->
+            <Border Grid.Row="2" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="0,0,0,1.5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="2*" MinWidth="140" />
+                        <ColumnDefinition Width="104" />
+                        <ColumnDefinition Width="40" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="SelectAll" Theme="{DynamicResource Check}" Margin="-6,0,0,0" Click="OnSelectAll" ToolTip.Tip="Select all shown" AutomationProperties.Name="Select all shown" />
+                    <TextBlock Grid.Column="1" Text="Name" Theme="{DynamicResource Text.Section}" Margin="0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="Value" Theme="{DynamicResource Text.Section}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Text="Type" Theme="{DynamicResource Text.Section}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Its bar goes in the margin, so that the columns stay under their names -->
+            <ScrollViewer Grid.Row="3" Margin="0,0,-16,0">
+                <ItemsControl x:Name="FlagList" Margin="0,0,16,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="pages:FlagEntry">
+                            <Border Classes="row" Classes.selected="{Binding IsChecked}" MinHeight="46" Padding="0,4" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+                                <Grid RowDefinitions="Auto,Auto">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="3*" />
+                                        <ColumnDefinition Width="2*" MinWidth="140" />
+                                        <ColumnDefinition Width="104" />
+                                        <ColumnDefinition Width="40" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <CheckBox Theme="{DynamicResource Check}" Margin="-6,0,0,0" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Name}" />
+
+                                    <TextBox Grid.Column="1" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" MinHeight="36" Padding="10,0"
+                                             Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Watermark="FFlagName" ui:Look.Error="{Binding HasNameError}" AutomationProperties.Name="Name" />
+
+                                    <!-- Value: a switch for booleans, a text box for everything else -->
+                                    <Panel Grid.Column="2" Margin="12,0,0,0">
+                                        <TextBox Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" MinHeight="36" Padding="10,0" IsVisible="{Binding !IsBool}"
+                                                 Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="value" ui:Look.Error="{Binding HasValueError}" AutomationProperties.Name="Value" />
+                                        <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBool}" Margin="-4,0,0,0">
+                                            <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="Value" />
+                                            <TextBlock Text="{Binding Value}" Theme="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Panel>
+
+                                    <TextBlock Grid.Column="3" Text="{Binding KindText}" Theme="{DynamicResource Text.Muted}" Margin="12,0,0,0" VerticalAlignment="Center" />
+
+                                    <Button Grid.Column="4" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="Delete" AutomationProperties.Name="Delete">
+                                        <ui:IconView Data="{StaticResource Icon.Trash}" />
+                                    </Button>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Error}" Theme="{DynamicResource Text.Muted}"
+                                               Foreground="{DynamicResource Brush.Danger}" Margin="0,4,0,2" IsVisible="{Binding HasError}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Theme="{DynamicResource Text.Muted}" Margin="0,4,0,2" IsVisible="{Binding IsIgnored}"
+                                               Text="Not on Roblox's list, so Roblox ignores it." />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Nothing to list -->
+            <StackPanel x:Name="EmptyState" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:BitStand Unit="3" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyTitle" Theme="{DynamicResource Text.H2}" HorizontalAlignment="Center" Margin="0,10,0,2" />
+                <TextBlock x:Name="EmptyText" Theme="{DynamicResource Text.Muted}" HorizontalAlignment="Center" TextAlignment="Center" />
             </StackPanel>
-            <TextBox x:Name="SearchBox" Width="220" HorizontalAlignment="Right" Watermark="Search flags…" TextChanged="OnSearchChanged" />
-        </DockPanel>
 
-        <!-- List -->
-        <Border Grid.Row="3" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="14" ClipToBounds="True">
-            <Grid RowDefinitions="Auto,*">
-                <!-- Column headers -->
-                <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,10,14,10">
-                    <Grid ColumnDefinitions="30,3*,2*,96,40">
-                        <CheckBox x:Name="SelectAll" Theme="{StaticResource Check}" Click="OnSelectAll" ToolTip.Tip="Select all shown" />
-                        <TextBlock Grid.Column="1" Text="Name" Classes="section" Margin="2,0,0,0" />
-                        <TextBlock Grid.Column="2" Text="Value" Classes="section" Margin="10,0,0,0" />
-                        <TextBlock Grid.Column="3" Text="Type" Classes="section" Margin="10,0,0,0" />
-                    </Grid>
-                </Border>
-
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="FlagList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="pages:FlagEntry">
-                                <Border Classes="row" Classes.selected="{Binding IsChecked}" Padding="14,6"
-                                        BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
-                                    <Grid ColumnDefinitions="30,3*,2*,96,40" RowDefinitions="Auto,Auto">
-                                        <CheckBox Theme="{StaticResource Check}" IsChecked="{Binding IsChecked}" />
-
-                                        <TextBox Grid.Column="1" Classes="mono" Padding="8,5"
-                                                 Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Watermark="FFlagName" />
-
-                                        <!-- Value: a switch for booleans, a text box for everything else -->
-                                        <Panel Grid.Column="2" Margin="10,0,0,0">
-                                            <TextBox Classes="mono" Padding="8,5" IsVisible="{Binding !IsBool}"
-                                                     Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="value" />
-                                            <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBool}" Margin="2,0,0,0">
-                                                <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" />
-                                                <TextBlock Text="{Binding Value}" FontFamily="{StaticResource Font.Mono}" FontSize="12.5" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Panel>
-
-                                        <Border Grid.Column="3" Classes="badge" Margin="10,0,0,0">
-                                            <TextBlock Text="{Binding KindText}" FontSize="11.5" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                        </Border>
-
-                                        <Button Grid.Column="4" Padding="8,6" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="Delete">
-                                            <ui:IconView Data="{StaticResource Icon.Trash}" Width="14" Height="14" />
-                                        </Button>
-
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Error}" Classes="muted error"
-                                                   Margin="2,4,0,0" IsVisible="{Binding HasError}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Classes="muted" Margin="2,4,0,0" IsVisible="{Binding IsIgnored}"
-                                                   Text="Not on Roblox's allow-list, so Roblox ignores this flag." />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <!-- Empty state -->
-                <StackPanel x:Name="EmptyState" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40">
-                    <ui:BitMascot x:Name="EmptyMascot" Unit="3" HorizontalAlignment="Center"
-                                  Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
-                    <TextBlock x:Name="EmptyTitle" Text="No custom flags yet" Classes="h2" HorizontalAlignment="Center" Margin="0,14,0,4" />
-                    <TextBlock x:Name="EmptyText" Classes="muted" HorizontalAlignment="Center" TextAlignment="Center"
-                               Text="Add one by name, or paste a whole JSON config." />
-                    <Button x:Name="EmptyButton" Classes="secondary" Content="Add new" HorizontalAlignment="Center" Margin="0,14,0,0" Click="OnAddNew" />
+            <DockPanel Grid.Row="4" Margin="0,6,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <TextBlock Text="Show the ones from the Graphics page" Theme="{DynamicResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <CheckBox x:Name="ShowPresets" Theme="{StaticResource Toggle}" IsCheckedChanged="OnShowPresetsChanged" AutomationProperties.Name="Show the ones from the Graphics page" />
                 </StackPanel>
-            </Grid>
-        </Border>
-
-        <DockPanel Grid.Row="4" Margin="4,10,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <TextBlock Text="Show preset flags" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <CheckBox x:Name="ShowPresets" Theme="{StaticResource Toggle}" Click="OnShowPresetsChanged"
-                          ToolTip.Tip="Flags managed by the toggles on the Fast Flags page" />
-            </StackPanel>
-            <TextBlock x:Name="Summary" Classes="mono" VerticalAlignment="Center" />
-        </DockPanel>
-    </Grid>
+                <TextBlock x:Name="Summary" DockPanel.Dock="Left" Theme="{DynamicResource Text.Muted}" TextWrapping="NoWrap" VerticalAlignment="Center" />
+                <TextBlock x:Name="Toast" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Success}" VerticalAlignment="Center" Margin="14,0,0,0" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
 </UserControl>
