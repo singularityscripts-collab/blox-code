@@ -18,19 +18,19 @@
             <TextBlock Text="Blox Code" Style="{StaticResource Text.H1}" HorizontalAlignment="Center" />
             <TextBlock x:Name="VersionText" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,2,0,18" />
 
-            <Button x:Name="LaunchButton" Style="{StaticResource Button.Main}" HorizontalContentAlignment="Left" MinHeight="64" Padding="18,10" Click="OnLaunch" IsDefault="True">
+            <Button x:Name="LaunchButton" AutomationProperties.Name="Open Roblox" Style="{StaticResource Button.Main}" HorizontalContentAlignment="Left" MinHeight="64" Padding="18,10" Click="OnLaunch" IsDefault="True">
                 <StackPanel>
                     <TextBlock Text="Open Roblox" />
                     <TextBlock x:Name="LaunchSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnStudio">
+            <Button AutomationProperties.Name="Open Studio" Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnStudio">
                 <StackPanel>
                     <TextBlock Text="Open Studio" />
                     <TextBlock x:Name="StudioSummary" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnConfigure">
+            <Button AutomationProperties.Name="Set up Blox Code" Style="{StaticResource Button.Secondary}" HorizontalContentAlignment="Left" MinHeight="56" Padding="18,8" Margin="0,8,0,0" Click="OnConfigure">
                 <StackPanel>
                     <TextBlock Text="Set up Blox Code" />
                     <TextBlock Text="Graphics, mods, look and more" FontFamily="{StaticResource Font.Sans}" FontSize="13.5" FontWeight="Normal" Margin="0,1,0,0" />

@@ -23,7 +23,10 @@ public sealed record RobloxGameSettings(
 /// </summary>
 public static class RobloxSettingsFile
 {
-    public static string DefaultPath => Path.Combine(Paths.LocalAppData, "Roblox", "GlobalBasicSettings_13.xml");
+    /// <summary>For tests, in a throwaway folder only: a copy of the file to work on instead of Roblox's own.</summary>
+    private static readonly string? TestCopy = Paths.IsXdg && Environment.GetEnvironmentVariable("BLOXCODE_ROBLOX_SETTINGS") is { Length: > 0 } copy ? copy : null;
+
+    public static string DefaultPath => TestCopy ?? Path.Combine(Paths.LocalAppData, "Roblox", "GlobalBasicSettings_13.xml");
 
     /// <summary>The frame rate limit: -1 is Roblox's default, otherwise one of its menu's values. Null when it isn't known.</summary>
     public static int? ReadFrameCap(string? path = null)
@@ -90,7 +93,7 @@ public static class RobloxSettingsFile
     private static bool Change(string? path, Action<Action<string, string>> change, string what)
     {
         // A run in a throwaway folder must not reach the real Roblox.
-        if (path is null && Paths.IsXdg)
+        if (path is null && Paths.IsXdg && TestCopy is null)
             return false;
         path ??= DefaultPath;
         if (!File.Exists(path))

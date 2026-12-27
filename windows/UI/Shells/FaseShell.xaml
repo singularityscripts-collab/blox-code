@@ -80,7 +80,7 @@
                     <Button x:Name="MaximizeButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximize" ToolTip="Maximize" AutomationProperties.Name="Maximize" />
                     <Button Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" Click="OnClose" ToolTip="Close" AutomationProperties.Name="Close" />
                 </StackPanel>
-                <Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource MoreButton}" VerticalAlignment="Center" Margin="0,0,12,0" Click="OnMore">
+                <Button x:Name="More" DockPanel.Dock="Right" AutomationProperties.Name="{Binding Text, ElementName=MoreText}" Style="{StaticResource MoreButton}" VerticalAlignment="Center" Margin="0,0,12,0" Click="OnMore">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="M0,2 H12 V4 H0 Z M0,8 H12 V10 H0 Z M7,0 H11 V6 H7 Z M1,6 H5 V12 H1 Z" Fill="{Binding Foreground, ElementName=More}" Width="12" Height="12"
                               VerticalAlignment="Center" Margin="0,0,8,0" RenderOptions.EdgeMode="Aliased" />
