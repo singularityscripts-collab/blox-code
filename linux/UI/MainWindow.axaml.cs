@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Avalonia.Input;
+using Avalonia.Threading;
 using BloxCode.Core;
 using BloxCode.Linux.Platform;
+using BloxCode.Linux.Runtime;
 using BloxCode.Linux.UI.Pages;
 
 namespace BloxCode.Linux.UI;
@@ -10,12 +12,20 @@ namespace BloxCode.Linux.UI;
 public partial class MainWindow : Window
 {
     private readonly Dictionary<string, Func<Control>> _pages;
+    private readonly bool _ready;
+    private string _page;
+    private bool _reopening;
 
-    public MainWindow()
+    /// <summary>The frame of the style on screen, with the menu.</summary>
+    public ShellFrame Shell { get; }
+
+    public MainWindow() : this("Home") { }
+
+    public MainWindow(string page)
     {
         _pages = new()
         {
-            ["Home"] = () => new HomePage(this),
+            ["Home"] = () => HomePage.For(this),
             ["FastFlags"] = () => new FastFlagsPage(this),
             ["Mods"] = () => new ModsPage(this),
             ["Sober"] = () => new SoberPage(this),
@@ -25,43 +35,106 @@ public partial class MainWindow : Window
         };
 
         InitializeComponent();
-        Chrome.MakeDragArea(this, Brand);
-        Chrome.MakeDragArea(this, TitleBar);
+        Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
+        Root.Children.Insert(0, Shell);
         Chrome.AddResizeGrips(this, Root);
 
-        NavHome.IsChecked = true;
+        // The first page is just there; the ones opened from now on come in with the entrance.
+        _page = page;
+        Navigate(page);
+        Shell.Show(_pages[page]());
+        _ready = true;
+
         RefreshMascots();
         RefreshFooter();
         Closing += (_, _) => Store.SaveSettings();
-        Closed += (_, _) => App.MenuClosed();
-        this.GetObservable(WindowStateProperty).Subscribe(new StateObserver(this));
+        Closed += (_, _) =>
+        {
+            _said?.Stop();
+            if (!_reopening)
+                App.MenuClosed();
+        };
+        AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
+    /// <summary>Opens a page as if its tab was clicked.</summary>
     public void Navigate(string page)
     {
-        foreach (var item in Nav.Children.OfType<RadioButton>())
-            if ((string?)item.Tag == page)
-                item.IsChecked = true;
+        if (Shell.Tabs.FirstOrDefault(t => (string?)t.Tag == page) is { } tab)
+            tab.IsChecked = true;
+    }
+
+    /// <summary>Puts a page of the menu on screen; its tab is the one selected.</summary>
+    internal void Open(string page)
+    {
+        if (!_ready || !_pages.TryGetValue(page, out var create))
+            return;
+        _page = page;
+        ShowPage(create());
+    }
+
+    /// <summary>The same window made again on the given page: how another style reaches everything in it.</summary>
+    public MainWindow Reopen(string page)
+    {
+        var next = new MainWindow(page) { WindowStartupLocation = WindowStartupLocation.Manual, Position = Position };
+        if (WindowState == WindowState.Normal)
+            (next.Width, next.Height) = (Bounds.Width, Bounds.Height);
+        next.WindowState = WindowState;
+        _reopening = true;   // The menu is still open, only in another window.
+        next.ShowSober(_sober);
+        next.Show();         // Before closing this one: the app ends with its last window.
+        Close();
+        return next;
     }
 
     /// <summary>Shows a sub-page (e.g. the Fast Flag editor) without changing the selected tab.</summary>
     public void ShowPage(Control page)
     {
         Store.SaveSettings();
-        PageHost.Content = page;
+        Shell.Show(page);
         Motion.EnterPage(page);
+    }
+
+    private SoberStatus? _sober;
+    private DispatcherTimer? _said;
+
+    /// <summary>What Home found out about Sober, for the line at the bottom.</summary>
+    public void ShowSober(SoberStatus? sober)
+    {
+        _sober = sober;
+        RefreshFooter();
     }
 
     public void RefreshFooter()
     {
         bool installed = DesktopIntegration.IsInstalled;
-        FooterTitle.Text = installed ? "Opens roblox:// links" : "Not installed yet";
-        FooterSubtitle.Text = $"{Distro.Current.Name} · Sober";
-        FooterVersion.Text = $"Blox Code v{Updater.Current}" + (installed ? "" : " · portable");
-        Res.BindBrush(FooterDot, Avalonia.Controls.Shapes.Shape.FillProperty, installed ? "Brush.Success" : "Brush.Warning");
+        int flags = Store.Settings.FastFlags.Count, mods = ModSync.ListMods().Count;
+        string sober = _sober?.State switch
+        {
+            SoberState.Installed => $" Sober {_sober.Version ?? "is ready"} on {Distro.Current.Name}, with {flags} Fast Flag{(flags == 1 ? "" : "s")} and {mods} mod{(mods == 1 ? "" : "s")}.",
+            SoberState.NotInstalled => $" Sober isn't installed on {Distro.Current.Name} yet.",
+            SoberState.NoFlatpak => $" Flatpak isn't installed on {Distro.Current.Name}.",
+            _ => $" Running on {Distro.Current.Name}.",
+        };
+        Shell.SetStatus((installed ? "Blox Code opens Roblox links." : "Blox Code isn't installed yet.") + sober,
+            $"Version {Updater.Current}" + (installed ? "" : ", portable"));
     }
 
-    public void RefreshMascots() => BrandMascot.IsAnimated = Store.Settings.AnimateMascot;
+    /// <summary>Says something in the line at the bottom for a while: that a change was saved.</summary>
+    public void Say(string text)
+    {
+        Shell.SetStatus(text, $"Version {Updater.Current}");
+        _said?.Stop();
+        _said = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _said.Tick += (_, _) =>
+        {
+            _said.Stop();
+            RefreshFooter();
+        };
+        _said.Start();
+    }
+
+    public void RefreshMascots() => Shell.RefreshMascot();
 
     /// <summary>Hides the menu, runs the launch window and closes once Sober has started.</summary>
     public void LaunchRoblox(string robloxArgs = "")
@@ -71,32 +144,23 @@ public partial class MainWindow : Window
         Close();
     }
 
-    private void OnNavigate(object? sender, RoutedEventArgs e)
+    /// <summary>Ctrl+1 to Ctrl+7 open the pages in the menu's order.</summary>
+    private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (sender is RadioButton { IsChecked: true, Tag: string key } && _pages.TryGetValue(key, out var create))
-        {
-            ShowPage(create());
-        }
+        int index = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
+        if (e.KeyModifiers != KeyModifiers.Control || index < 0 || index >= Shell.Tabs.Count)
+            return;
+        Shell.Tabs[index].IsChecked = true;
+        e.Handled = true;
     }
 
-    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void OnMaximize(object? sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    private void OnClose(object? sender, RoutedEventArgs e) => Close();
-
-    private sealed class StateObserver(MainWindow window) : IObserver<WindowState>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        public void OnCompleted() { }
-        public void OnError(Exception error) { }
-
-        public void OnNext(WindowState state)
-        {
-            bool maximized = state == WindowState.Maximized;
-            window.Frame.BorderThickness = new Thickness(maximized ? 0 : 1);
-            window.MaximizeIcon.Data = Res.Get<Avalonia.Media.Geometry>(maximized ? "Icon.Restore" : "Icon.Maximize");
-            ToolTip.SetTip(window.MaximizeButton, maximized ? "Restore" : "Maximize");
-        }
+        base.OnPropertyChanged(change);
+        if (change.Property != WindowStateProperty || Shell is null)
+            return;
+        bool maximized = WindowState == WindowState.Maximized;
+        Edge.IsVisible = !maximized;
+        Shell.SetMaximized(maximized);
     }
 }

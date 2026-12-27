@@ -1,0 +1,100 @@
+<ui:ShellFrame xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+               x:Class="BloxCode.Linux.UI.ManualShell">
+    <!-- A booklet on a yellow table: square pages, with index tabs sticking out of their right edge -->
+    <ui:ShellFrame.Resources>
+        <ControlTheme x:Key="Tab" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Nav" />
+            <Setter Property="Width" Value="148" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="FontFamily" Value="{DynamicResource Font.Label}" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Tab}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.OnFrame}" />
+            <Setter Property="FocusAdorner" Value="{StaticResource Focus.RingOnFrame}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="0,6,6,0">
+                        <Panel>
+                            <Border x:Name="Hover" Background="{DynamicResource Brush.OnFrame}" CornerRadius="0,6,6,0" Opacity="0" />
+                            <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" Margin="20,0,8,0" />
+                        </Panel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover:not(:checked) /template/ Border#Hover">
+                <Setter Property="Opacity" Value="0.12" />
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Width" Value="156" />
+                <Setter Property="FontWeight" Value="ExtraBold" />
+                <Setter Property="Background" Value="{DynamicResource Brush.NavSelected}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.OnNav}" />
+            </Style>
+        </ControlTheme>
+        <!-- The app's own pages: words on the frame until one is open -->
+        <ControlTheme x:Key="SmallTab" TargetType="RadioButton" BasedOn="{StaticResource Tab}">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="Transparent" />
+            <Style Selector="^:checked">
+                <Setter Property="Background" Value="{DynamicResource Brush.NavSelected}" />
+            </Style>
+        </ControlTheme>
+    </ui:ShellFrame.Resources>
+
+    <Panel>
+        <!-- The window is dragged by its top -->
+        <Border x:Name="TitleBar" Height="48" VerticalAlignment="Top" Background="Transparent" />
+
+        <!-- Past 1180 of page the booklet stops growing and stays in the middle -->
+        <Grid MaxWidth="1384" ColumnDefinitions="24,*,180" RowDefinitions="48,*,48">
+            <StackPanel x:Name="Brand" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Background="Transparent">
+                <!-- His hop needs room above him, which isn't part of the picture -->
+                <ui:BitMascot x:Name="BrandMascot" Unit="1.75" Margin="0,-5,10,0"
+                              Body="{DynamicResource Brush.Mascot}" Eye="{DynamicResource Brush.MascotEye}" />
+                <TextBlock Text="Blox Code" FontFamily="{DynamicResource Font.Display}" FontSize="17" FontWeight="Black" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Brush.OnFrame}" />
+            </StackPanel>
+
+            <Border Grid.Column="1" Grid.Row="1" Background="{DynamicResource Brush.Bg}">
+                <ContentControl x:Name="Host" Focusable="False" />
+            </Border>
+
+            <StackPanel x:Name="Nav" Grid.Column="2" Grid.Row="1" Margin="0,24,0,0" AutomationProperties.Name="Pages">
+                <RadioButton Theme="{StaticResource Tab}" Tag="Home" IsCheckedChanged="OnNavigate" Content="Home" />
+                <RadioButton Theme="{StaticResource Tab}" Tag="FastFlags" IsCheckedChanged="OnNavigate" Content="Graphics" />
+                <RadioButton Theme="{StaticResource Tab}" Tag="Mods" IsCheckedChanged="OnNavigate" Content="Mods" />
+                <RadioButton Theme="{StaticResource Tab}" Tag="Sober" IsCheckedChanged="OnNavigate" Content="Sober" />
+                <RadioButton Theme="{StaticResource SmallTab}" Margin="0,24,0,4" Tag="Appearance" IsCheckedChanged="OnNavigate" Content="Look" />
+                <RadioButton Theme="{StaticResource SmallTab}" Tag="Behaviour" IsCheckedChanged="OnNavigate" Content="Settings" />
+                <RadioButton Theme="{StaticResource SmallTab}" Tag="About" IsCheckedChanged="OnNavigate" Content="About" />
+            </StackPanel>
+
+            <DockPanel Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,0,24,0">
+                <TextBlock x:Name="Version" DockPanel.Dock="Right" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.OnFrame}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                <TextBlock x:Name="Status" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Brush.OnFrame}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Grid>
+
+        <!-- The window's buttons stay in its corner whatever the booklet does -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Button Theme="{StaticResource Button.Caption}" Click="OnMinimize" ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize">
+                <ui:IconView Data="{StaticResource Icon.Minimize}" />
+            </Button>
+            <Button x:Name="MaximizeButton" Theme="{StaticResource Button.Caption}" Click="OnMaximize" ToolTip.Tip="Maximize" AutomationProperties.Name="Maximize">
+                <ui:IconView x:Name="MaximizeIcon" Data="{StaticResource Icon.Maximize}" />
+            </Button>
+            <Button Theme="{StaticResource Button.CaptionClose}" Click="OnClose" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+                <ui:IconView Data="{StaticResource Icon.Close}" />
+            </Button>
+        </StackPanel>
+    </Panel>
+</ui:ShellFrame>
