@@ -102,8 +102,17 @@ public partial class MainWindow : Window
         next.WindowState = WindowState;
         _reopening = true;   // The menu is still open, only in another window.
         Application.Current.MainWindow = next;
+        // This one stays under it until there is something to see there: no gap between the two.
+        IsHitTestVisible = false;
+        void Leave(Window drawn)
+        {
+            if (drawn != next)
+                return;
+            ThemeManager.Drawn -= Leave;
+            Close();
+        }
+        ThemeManager.Drawn += Leave;
         next.Show();
-        Close();
     }
 
     /// <summary>Shows a sub-page (e.g. the Fast Flag editor) without changing the selected tab.</summary>

@@ -9,12 +9,12 @@ using BloxCode.Core;
 namespace BloxCode.Linux.UI;
 
 /// <summary>
-/// The interface's entrance animations: a page rises and fades in, and its top-level blocks follow
-/// one after another. Off when the user turned animations off in Appearance.
+/// The interface's entrance animations: a page's top-level blocks rise into place, one a little after
+/// another. Nothing fades in: hiding a page to show it again is an empty sheet for a moment, a flash. Off when the user turned animations off in Appearance.
 /// </summary>
 public static class Motion
 {
-    private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(240);
+    private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(220);
 
     public static bool Enabled => Store.Settings.Animations;
 
@@ -24,30 +24,25 @@ public static class Motion
         if (!Enabled)
             return;
 
-        var moving = new List<(Control Control, TimeSpan Delay)> { (page, TimeSpan.Zero) };
-        if (Blocks(page) is { } blocks)
-            moving.AddRange(blocks.Children.Take(8).Select((c, i) => (c, TimeSpan.FromMilliseconds(50 + 35 * i))));
+        var moving = Blocks(page) is { } blocks
+            ? blocks.Children.Take(8).Select((c, i) => (Control: c, Distance: 8 + 3 * i)).ToList()
+            : new List<(Control Control, int Distance)> { (page, 8) };
 
         // Controls with transitions or transforms of their own are left alone.
-        moving.RemoveAll(m => m.Control.Transitions is { Count: > 0 } || (m.Control.RenderTransform is not null && m.Control != page));
+        moving.RemoveAll(m => m.Control.Transitions is { Count: > 0 } || m.Control.RenderTransform is not null);
 
-        foreach (var (control, _) in moving)
-        {
-            control.Opacity = 0;
-            control.RenderTransform = TransformOperations.Parse($"translateY({(control == page ? 10 : 8)}px)");
-        }
+        foreach (var (control, distance) in moving)
+            control.RenderTransform = TransformOperations.Parse($"translateY({distance}px)");
 
         // Once on screen, give them transitions and let them move to where they belong.
         Dispatcher.UIThread.Post(() =>
         {
-            foreach (var (control, delay) in moving)
+            foreach (var (control, _) in moving)
             {
                 control.Transitions = new Transitions
                 {
-                    new DoubleTransition { Property = Visual.OpacityProperty, Duration = Duration, Delay = delay, Easing = new CubicEaseOut() },
-                    new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = Duration, Delay = delay, Easing = new CubicEaseOut() },
+                    new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = Duration, Easing = new CubicEaseOut() },
                 };
-                control.Opacity = 1;
                 control.RenderTransform = TransformOperations.Parse("translateY(0px)");
             }
 
@@ -59,7 +54,7 @@ public static class Motion
                     control.Transitions = null;
                     control.RenderTransform = null;
                 }
-            }, TimeSpan.FromMilliseconds(700));
+            }, TimeSpan.FromMilliseconds(400));
         }, DispatcherPriority.Loaded);
     }
 

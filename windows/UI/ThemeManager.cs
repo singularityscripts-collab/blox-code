@@ -213,9 +213,55 @@ public static class ThemeManager
         {
             window.SourceInitialized -= OnSourceInitialized;
             ApplyChrome(window);
+            HideUntilDrawn(window);
         }
     }
 
+    /// <summary>A window's first picture is on the screen.</summary>
+    public static event Action<Window>? Drawn;
+
+    /// <summary>
+    /// Windows shows a new window before WPF has drawn anything in it: a white flash the size of the window. It stays
+    /// cloaked, which is open but not on the screen, until its first picture is ready.
+    /// </summary>
+    private static void HideUntilDrawn(Window window)
+    {
+        if (window.AllowsTransparency)
+            return;   // Those have nothing white to show.
+        var hwnd = new WindowInteropHelper(window).Handle;
+        int on = 1;
+        DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref on, sizeof(int));
+        bool shown = false;
+        // Whatever happens to the drawing, a window can't stay out of sight.
+        var limit = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        void Show()
+        {
+            limit.Stop();
+            if (shown)
+                return;
+            shown = true;
+            int off = 0;
+            DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref off, sizeof(int));
+            Drawn?.Invoke(window);
+        }
+        limit.Tick += (_, _) => Show();
+        limit.Start();
+        // ContentRendered says the picture was handed over; two frames later it is on the window.
+        window.ContentRendered += (_, _) =>
+        {
+            int frames = 0;
+            void Frame(object? s, EventArgs e)
+            {
+                if (++frames < 3)
+                    return;
+                CompositionTarget.Rendering -= Frame;
+                Show();
+            }
+            CompositionTarget.Rendering += Frame;
+        };
+    }
+
+    private const int DWMWA_CLOAK = 13;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWCP_ROUND = 2;
