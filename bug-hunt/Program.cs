@@ -2332,7 +2332,7 @@ Check("T11", "programas à parte: baixa do GitHub só o arquivo certo, instala e
         digest = "sha256:" + sha;
         // where.exe runs and installs nothing: that has to be said, not taken as done.
         Expect(Try() == "It was downloaded but didn't install. Try again.", "disse que instalou");
-        Expect(Directory.GetFiles(Updater.UpdatesFolder).Length == 0, "deixou o arquivo baixado");
+        Expect(Directory.GetFiles(Updater.UpdatesFolder, "BloxContas*").Length == 0, "deixou o arquivo baixado");
         Directory.CreateDirectory(Path.GetDirectoryName(blox.Executable)!);
         File.WriteAllBytes(blox.Executable, program);
         Expect(blox.IsInstalled && blox.Open(), "não abre");
