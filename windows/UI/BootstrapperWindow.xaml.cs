@@ -180,7 +180,8 @@ public partial class BootstrapperWindow : Window
         // Signing out or shutting down mid-game ends this process without its usual goodbye.
         app.SessionEnding += (_, _) => Optimizer.RestorePlayChanges();
         Task.Run(() => ActivityWatcher.RunAsync(App.Http, launchedAt,
-                (title, body, invite) => dispatcher.BeginInvoke(() => ToastWindow.Show(title, body, copyLabel: L.T("Copy invite link"), copy: invite))))
+                notice => dispatcher.BeginInvoke(() => ToastWindow.Show(notice)),
+                note => dispatcher.BeginInvoke(() => NoteWindow.Show(note, overGame: true))))
             .ContinueWith(_ => dispatcher.BeginInvoke(() => app.Shutdown()));
     }
 

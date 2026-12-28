@@ -1,0 +1,241 @@
+using System.Text.Json;
+
+namespace BloxCode.Core;
+
+/// <summary>A game the Tools page knows about: enough to recognise it when it is joined.</summary>
+public abstract class GameItem
+{
+    public long PlaceId { get; set; }
+    public long? UniverseId { get; set; }
+    /// <summary>The game's name, for the lists.</summary>
+    public string Game { get; set; } = "";
+
+    /// <summary>The same game, even in another of its places (many games are several).</summary>
+    public bool IsFor(long placeId, long? universeId) => PlaceId == placeId || (UniverseId is { } mine && universeId == mine);
+}
+
+/// <summary>"Shop, every 5 minutes": says so while its game is being played.</summary>
+public sealed class GameTimer : GameItem
+{
+    public string Name { get; set; } = "";
+    public int Minutes { get; set; } = 5;
+    /// <summary>Counts from midnight, so every 5 minutes is 15:00, 15:05…; otherwise from the moment the game was joined.</summary>
+    public bool OnTheClock { get; set; }
+    public bool On { get; set; } = true;
+}
+
+/// <summary>That a game has notes. What they say is in a text file of their own (see <see cref="GameNotes"/>).</summary>
+public sealed class GameNote : GameItem
+{
+    /// <summary>Shows by itself, over the game, when the game is joined.</summary>
+    public bool OpenOnJoin { get; set; }
+}
+
+public sealed class ToolsData
+{
+    /// <summary>Explain a lost connection, and offer the way back.</summary>
+    public bool ExplainDrops { get; set; } = true;
+    /// <summary>Say when the server is far and a nearer one would answer much faster.</summary>
+    public bool WarnFarServer { get; set; } = true;
+    public bool TimerSound { get; set; } = true;
+    public List<GameTimer> Timers { get; set; } = new();
+    public List<GameNote> Notes { get; set; } = new();
+}
+
+/// <summary>
+/// What the Tools page keeps, in Tools.json next to Settings.json. A file of its own because the page
+/// changes it while the process that watches Roblox reads it: what is set there works in the game
+/// that is already open.
+/// </summary>
+public static class Tools
+{
+    public const int MaxMinutes = 24 * 60, MaxName = 60;
+    private const string LockName = "BloxCode-Tools";
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static readonly object Sync = new();
+    private static ToolsData _current = new();
+    private static (string Path, DateTime Written) _read;
+
+    public static string FilePath => Path.Combine(Paths.Config, "Tools.json");
+
+    /// <summary>As the file is now; read again only when it changed. Not to be modified: see <see cref="Update"/>.</summary>
+    public static ToolsData Current
+    {
+        get
+        {
+            lock (Sync)
+            {
+                var written = File.GetLastWriteTimeUtc(FilePath);
+                if (_read == (FilePath, written))
+                    return _current;
+                try
+                {
+                    _current = File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : new();
+                    _read = (FilePath, written);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+                {
+                    Logger.Warn("Tools::Current", ex.Message);
+                    if (ex is JsonException)
+                    {
+                        _current = new();
+                        _read = (FilePath, written);
+                    }
+                }
+                return _current;
+            }
+        }
+    }
+
+    /// <summary>Something here only works with Blox Code watching the game.</summary>
+    public static bool NeedsWatcher
+    {
+        get
+        {
+            var data = Current;
+            return data.ExplainDrops || data.WarnFarServer || data.Timers.Any(t => t.On) || data.Notes.Any(n => n.OpenOnJoin);
+        }
+    }
+
+    /// <summary>The file's contents, without what a damaged or hand-edited one can hold.</summary>
+    public static ToolsData Parse(string json)
+    {
+        var data = JsonSerializer.Deserialize<ToolsData>(json, Options) ?? new();
+        data.Timers = (data.Timers ?? new()).Where(t => t is { PlaceId: > 0, Minutes: > 0 and <= MaxMinutes }).ToList();
+        data.Notes = (data.Notes ?? new()).Where(n => n is { PlaceId: > 0 }).GroupBy(n => n.PlaceId).Select(g => g.First()).ToList();
+        foreach (var timer in data.Timers)
+            timer.Name ??= "";
+        foreach (var item in data.Timers.Cast<GameItem>().Concat(data.Notes))
+            if (string.IsNullOrWhiteSpace(item.Game))
+                item.Game = $"Place {item.PlaceId}";
+        return data;
+    }
+
+    /// <summary>Changes the file as it is now, whoever wrote it last. False when it couldn't be read or written.</summary>
+    public static bool Update(Action<ToolsData> change)
+    {
+        using var gate = new Mutex(false, LockName);
+        bool owned = false;
+        try
+        {
+            try { owned = gate.WaitOne(TimeSpan.FromSeconds(5)); }
+            catch (AbandonedMutexException) { owned = true; }
+
+            ToolsData data;
+            try { data = File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : new(); }
+            catch (JsonException ex)
+            {
+                // Kept for the user instead of written over.
+                Logger.Warn("Tools::Update", ex.Message);
+                File.Copy(FilePath, FilePath + ".corrupt", overwrite: true);
+                data = new();
+            }
+            change(data);
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            string temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(data, Options));
+            File.Move(temp, FilePath, overwrite: true);
+            lock (Sync)
+                _read = default;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("Tools::Update", ex.Message);
+            return false;
+        }
+        finally
+        {
+            if (owned)
+                gate.ReleaseMutex();
+        }
+    }
+}
+
+/// <summary>Knows when each timer of the games being played is due. Asked every couple of seconds.</summary>
+public sealed class TimerClock
+{
+    private readonly Dictionary<string, long> _steps = new();
+
+    /// <summary>The timers that came due since the last call. The first time it hears of one, it only starts counting.</summary>
+    public List<GameTimer> Due(IEnumerable<GameTimer> timers, IReadOnlyCollection<GameSession> playing, DateTime now)
+    {
+        var due = new List<GameTimer>();
+        var steps = new Dictionary<string, long>();
+        foreach (var timer in timers)
+            if (timer.On && playing.FirstOrDefault(s => timer.IsFor(s.PlaceId, s.UniverseId)) is { } session)
+            {
+                string key = $"{timer.PlaceId}/{timer.Name}/{timer.Minutes}/{timer.OnTheClock}/{(timer.OnTheClock ? "" : session.JobId)}";
+                long step = Step(timer, session.JoinedAt, now);
+                // The PC may have slept through several: said once.
+                if (_steps.TryGetValue(key, out long last) && step > last && !steps.ContainsKey(key))
+                    due.Add(timer);
+                steps[key] = step;
+            }
+        _steps.Clear();
+        foreach (var (key, step) in steps)
+            _steps[key] = step;
+        return due;
+    }
+
+    private static long Step(GameTimer timer, DateTime joinedAt, DateTime now) =>
+        (long)Math.Floor((now.ToUniversalTime() - Start(timer, joinedAt, now)).TotalMinutes / timer.Minutes) + (timer.OnTheClock ? now.ToLocalTime().Date.Ticks / TimeSpan.TicksPerDay * MostSteps : 0);
+
+    private const long MostSteps = Tools.MaxMinutes + 1;   // In a day, so the steps keep going up past midnight.
+
+    private static DateTime Start(GameTimer timer, DateTime joinedAt, DateTime now) =>
+        timer.OnTheClock ? now.ToLocalTime().Date.ToUniversalTime() : joinedAt.ToUniversalTime();
+
+    /// <summary>When a timer on the clock comes next, in local time.</summary>
+    public static DateTime NextOnTheClock(int minutes, DateTime now)
+    {
+        var local = now.ToLocalTime();
+        var next = local.Date.AddMinutes((Math.Floor((local - local.Date).TotalMinutes / minutes) + 1) * minutes);
+        return next.Date > local.Date ? local.Date.AddDays(1) : next;
+    }
+}
+
+/// <summary>The notes of each game: plain text files, on this PC only.</summary>
+public static class GameNotes
+{
+    public const int MaxLength = 100_000;
+
+    public static string Folder => Path.Combine(Paths.Base, "Notes");
+
+    private static string PathOf(long placeId) => Path.Combine(Folder, placeId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".txt");
+
+    /// <summary>What it says, and when it was written; empty when there is none yet.</summary>
+    /// <exception cref="IOException">It is there and couldn't be read: it must not be taken for empty and written over.</exception>
+    public static (string Text, DateTime Written) Read(long placeId)
+    {
+        string path = PathOf(placeId);
+        if (!File.Exists(path))
+            return ("", default);
+        var written = File.GetLastWriteTimeUtc(path);
+        return (File.ReadAllText(path), written);
+    }
+
+    public static DateTime WrittenAt(long placeId) => File.Exists(PathOf(placeId)) ? File.GetLastWriteTimeUtc(PathOf(placeId)) : default;
+
+    /// <summary>Saves the text; returns when it was written, to notice another window's changes.</summary>
+    public static DateTime Write(long placeId, string text)
+    {
+        Directory.CreateDirectory(Folder);
+        string path = PathOf(placeId), temp = $"{path}.{Environment.ProcessId}.tmp";
+        File.WriteAllText(temp, text);
+        File.Move(temp, path, overwrite: true);
+        return File.GetLastWriteTimeUtc(path);
+    }
+
+    public static void Delete(long placeId) => File.Delete(PathOf(placeId));
+
+    /// <summary>Its first line with something in it, for the list.</summary>
+    public static string FirstLine(long placeId)
+    {
+        try
+        {
+            return File.Exists(PathOf(placeId)) ? File.ReadLines(PathOf(placeId)).Take(50).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "" : "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
+    }
+}

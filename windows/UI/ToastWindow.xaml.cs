@@ -15,22 +15,24 @@ public partial class ToastWindow : Window
     private readonly DispatcherTimer _hide;
 
     private readonly string? _copy;
+    private readonly Action? _run;
 
-    private ToastWindow(string title, string body, TimeSpan duration, string? copyLabel, string? copy)
+    private ToastWindow(Notice notice)
     {
         InitializeComponent();
         Localizer.Apply(this);
-        TitleText.Text = title;
-        BodyText.Text = body;
-        _copy = copy;
-        if (copy is not null)
+        TitleText.Text = notice.Title;
+        BodyText.Text = notice.Body;
+        (_copy, _run) = (notice.Copy, notice.Run);
+        bool acts = _copy is not null || _run is not null;
+        if (acts)
         {
-            ActionButton.Content = copyLabel ?? L.T("Copy");
+            ActionButton.Content = notice.Button ?? L.T("Copy");
             ActionButton.Visibility = Visibility.Visible;
         }
         Mascot.IsAnimated = Store.Settings.AnimateMascot;
 
-        _hide = new DispatcherTimer { Interval = duration };
+        _hide = new DispatcherTimer { Interval = notice.Stay ?? TimeSpan.FromSeconds(acts ? 12 : 7) };
         _hide.Tick += (_, _) => FadeOut();
         SourceInitialized += (_, _) => MakeNonActivating();
         Loaded += (_, _) =>
@@ -42,13 +44,18 @@ public partial class ToastWindow : Window
     }
 
     /// <summary>
-    /// Shows the notice, replacing one that is still on screen. With <paramref name="copy"/>, it
-    /// carries a button that puts that text on the clipboard (and stays a little longer).
+    /// Shows the notice. One still on screen moves up when it waits for an answer (its button does
+    /// something), and is replaced otherwise. With a button, it stays a little longer.
     /// </summary>
-    public static void Show(string title, string body, TimeSpan? duration = null, string? copyLabel = null, string? copy = null)
+    public static void Show(Notice notice)
     {
-        _current?.Close();
-        _current = new ToastWindow(title, body, duration ?? TimeSpan.FromSeconds(copy is null ? 7 : 12), copyLabel, copy);
+        if (_current?._run is not null)
+            _current.Top -= _current.ActualHeight;
+        else
+            _current?.Close();
+        _current = new ToastWindow(notice);
+        if (notice.Sound)
+            System.Media.SystemSounds.Asterisk.Play();
         _current.Closed += (sender, _) => { if (ReferenceEquals(_current, sender)) _current = null; };
         _current.Show();
     }
@@ -74,6 +81,12 @@ public partial class ToastWindow : Window
     {
         e.Handled = true;
         ActionButton.IsEnabled = false;
+        if (_run is not null)
+        {
+            Close();
+            _run();
+            return;
+        }
         bool copied = await CopyAsync(_copy!);
         ActionButton.IsEnabled = true;
         if (!copied)

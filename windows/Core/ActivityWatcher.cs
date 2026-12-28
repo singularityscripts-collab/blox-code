@@ -21,7 +21,7 @@ public static class ActivityWatcher
     public static bool IsWanted =>
         Store.Settings.ShowServerLocation || Store.Settings.RememberGames || Store.Settings.MultiInstance
         || (Store.Settings.DiscordRichPresence && DiscordAvailable) || Integrations.WantsWatcher || Store.Settings.BreakReminderMinutes > 0
-        || Store.Settings.Optimizer.NeedsWatcher || Prefetch.IsWanted;
+        || Store.Settings.Optimizer.NeedsWatcher || Prefetch.IsWanted || Tools.NeedsWatcher;
 
     /// <summary>Some Blox Code process is watching Roblox now (the name exists exactly while one does).</summary>
     public static bool IsRunning
@@ -36,8 +36,9 @@ public static class ActivityWatcher
     }
 
     /// <param name="launchedAt">When Roblox was started; its log is the first one created after this.</param>
-    /// <param name="notify">Shows a notice (title, text, and a server invite link to offer for copying, or null); called from a worker thread.</param>
-    public static async Task RunAsync(HttpClient http, DateTime launchedAt, Action<string, string, string?> notify)
+    /// <param name="notify">Shows a notice; called from a worker thread.</param>
+    /// <param name="openNote">Shows a game's notes over it; called from a worker thread.</param>
+    public static async Task RunAsync(HttpClient http, DateTime launchedAt, Action<Notice> notify, Action<GameNote>? openNote = null)
     {
         const string ident = "ActivityWatcher::Run";
 
@@ -70,7 +71,7 @@ public static class ActivityWatcher
         try
         {
             Logger.Info(ident, $"Watching (Discord: {(discord is null ? "off" : "on")}, server location: {(Store.Settings.ShowServerLocation ? "on" : "off")}, multi-instance: {(MultiInstance.IsHeld ? "on" : "off")})");
-            await new Watch(http, launchedAt, discord, notify, optimizer).RunAsync(cts.Token);
+            await new Watch(http, launchedAt, discord, notify, openNote, optimizer).RunAsync(cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -132,7 +133,7 @@ public static class ActivityWatcher
     }
 
     /// <summary>One run of the watcher: a follower per player log, and the sessions they report.</summary>
-    private sealed class Watch(HttpClient http, DateTime launchedAt, DiscordRpc? discord, Action<string, string, string?> notify, PlaySession optimizer)
+    private sealed class Watch(HttpClient http, DateTime launchedAt, DiscordRpc? discord, Action<Notice> notify, Action<GameNote>? openNote, PlaySession optimizer)
     {
         private readonly Dictionary<string, Follower> _followers = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _sync = new();
@@ -189,6 +190,7 @@ public static class ActivityWatcher
                     EndSessionsOfClosedWindows(players);
                     NoteOpenVisits();
                     RemindOfBreak();
+                    RingTimers();
                     // Roblox's player and updater register roblox: links for themselves as they start or
                     // update; taking them back only at Blox Code's next start left links opening plain Roblox.
                     if (DateTime.UtcNow - _lastReclaim > ReclaimEvery)
@@ -257,8 +259,76 @@ public static class ActivityWatcher
             if (_break.Tick(playing, DateTime.UtcNow, out var played))
             {
                 Logger.Info("ActivityWatcher::Break", $"Reminding of a break after {played}");
-                notify(L.T("Time for a break?"), L.F($"You've been playing for {GameHistory.Duration(played)}. Stretch, drink some water."), null);
+                notify(new(L.T("Time for a break?"), L.F($"You've been playing for {GameHistory.Duration(played)}. Stretch, drink some water.")));
             }
+        }
+
+        private readonly TimerClock _timers = new();
+
+        /// <summary>The Tools page's timers of the games open now.</summary>
+        private void RingTimers()
+        {
+            var data = Tools.Current;
+            if (data.Timers.Count == 0)
+                return;
+            List<GameSession> playing;
+            lock (_sync) playing = _followers.Values.Select(f => f.Session).OfType<GameSession>().ToList();
+            if (_timers.Due(data.Timers, playing, DateTime.UtcNow) is not { Count: > 0 } due)
+                return;
+            Logger.Info("ActivityWatcher::Timers", $"{due.Count} due");
+            var first = due[0];
+            notify(new(string.Join(", ", due.Select(t => t.Name).Distinct()),
+                due.Count > 1 ? GameHistory.PlainName(first.Game)
+                    : L.F($"{GameHistory.PlainName(first.Game)}, {(first.Minutes == 1 ? L.T("every minute") : L.F($"every {first.Minutes} min"))}"),
+                Sound: data.TimerSound));
+        }
+
+        /// <summary>The connection was lost: why, in plain words, and the way back when there is one.</summary>
+        private void OnDropped(Follower follower, GameSession session, int code)
+        {
+            if (!follower.Live || !Tools.Current.ExplainDrops)
+                return;
+            Logger.Info("ActivityWatcher::Dropped", $"Place {session.PlaceId}, reason {code}");
+            var reason = Disconnects.Explain(code);
+            bool back = reason.CanReturn && session.Kind == ServerKind.Public;
+            // Only on a click: going back by itself would be playing for the player.
+            notify(new(reason.Title, reason.Body, back ? L.T("Back to the same server") : null,
+                Run: back ? () => Launch(ServerBrowser.JoinArgs(session.PlaceId, session.JobId)) : null, Stay: TimeSpan.FromSeconds(back ? 45 : 15)));
+        }
+
+        private static void Launch(string link)
+        {
+            try
+            {
+                // Asked for with a click just now: no need to ask again.
+                var start = new ProcessStartInfo(Paths.Process) { ArgumentList = { "-quiet", "-player", link } };
+                Process.Start(start)?.Dispose();
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException) { Logger.Error("ActivityWatcher::Launch", ex); }
+        }
+
+        private static void ChooseServer(GameSession session, string game)
+        {
+            var window = new UI.ServerBrowserWindow(null, session.PlaceId, game);
+            window.Closed += (_, _) =>
+            {
+                if (window.Choice is { } link)
+                    Launch(link);
+            };
+            window.Show();
+        }
+
+        /// <summary>The far-server notice, or null when the server is near enough or couldn't be measured.</summary>
+        private async Task<Notice?> FarNoticeAsync(GameSession session, string? where, Task<GameInfo?> game, CancellationToken ct)
+        {
+            if (session.Kind != ServerKind.Public || !Tools.Current.WarnFarServer
+                || await ServerDistance.MeasureAsync(session.Address, ct) is not { IsFar: true } distance)
+                return null;
+            Logger.Info("ActivityWatcher::Far", $"{distance.Server:0} ms; {distance.NearestCity} answers in {distance.Nearest:0} ms");
+            string name = (await game)?.Name ?? L.T("a Roblox game");
+            return new(where is null ? L.T("This server is far") : L.F($"This server is far: {where}"),
+                L.F($"It answers in about {distance.Server:0} ms. One in {distance.NearestCity} would take about {distance.Nearest:0} ms."),
+                L.T("Choose a server…"), Run: () => ChooseServer(session, GameHistory.PlainName(name)), Stay: TimeSpan.FromSeconds(20));
         }
 
         private void Start(string log, CancellationToken ct)
@@ -269,6 +339,7 @@ public static class ActivityWatcher
             _followers[log] = follower;
             parser.Joined += session => OnJoined(follower, session, ct);
             parser.Left += session => OnLeft(follower, session, ct);
+            parser.Dropped += (session, code) => OnDropped(follower, session, code);
 
             // On the thread pool, so the first lines (read synchronously) never run under _sync.
             follower.Task = Task.Run(() => RobloxLog.FollowAsync(log, line =>
@@ -297,6 +368,8 @@ public static class ActivityWatcher
                 follower.Session = session;
             }
             _ = OnJoinedAsync(session, showNotice: !lateAttach, follower.Work.Token);
+            if (!lateAttach && Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
+                openNote?.Invoke(note);
         }
 
         private void OnLeft(Follower follower, GameSession session, CancellationToken ct)
@@ -375,21 +448,27 @@ public static class ActivityWatcher
                     ? ServerLocation.GetAsync(http, session.Address, ct)
                     : Task.FromResult<string?>(null);
                 bool remember = showNotice && Store.Settings.RememberGames;
-                var game = discord is not null || remember
+                bool far = showNotice && Tools.Current.WarnFarServer;
+                var game = discord is not null || remember || far
                     ? RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct)
                     : Task.FromResult<GameInfo?>(null);
 
                 if (remember)
                     GameHistory.Joined(session, await game);
 
-                if (showNotice && Store.Settings.ShowServerLocation)
+                string? where = await location;
+                if (far && await FarNoticeAsync(session, where, game, ct) is { } farNotice)
                 {
-                    string? where = await location;
+                    ct.ThrowIfCancellationRequested();
+                    notify(farNotice);
+                }
+                else if (showNotice && Store.Settings.ShowServerLocation)
+                {
                     ct.ThrowIfCancellationRequested();
                     // A public server can be shared: the invite link opens this very server (also pasted into Blox Code's bar).
-                    notify(session.Kind == ServerKind.Public ? L.T("Connected to a server") : L.T("Connected to a private server"),
+                    notify(new(session.Kind == ServerKind.Public ? L.T("Connected to a server") : L.T("Connected to a private server"),
                         where is null ? L.T("Location unknown") : L.F($"Location: {where}"),
-                        session.Kind == ServerKind.Public ? RobloxGames.JoinLink(session) : null);
+                        L.T("Copy invite link"), session.Kind == ServerKind.Public ? RobloxGames.JoinLink(session) : null));
                 }
 
                 if (discord is not null)

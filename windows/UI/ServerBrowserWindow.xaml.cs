@@ -22,12 +22,14 @@ public partial class ServerBrowserWindow : Window
     /// <summary>The launch link for the server that was picked; null when closed without joining.</summary>
     public string? Choice { get; private set; }
 
-    public ServerBrowserWindow(Window owner, long placeId, string gameName)
+    public ServerBrowserWindow(Window? owner, long placeId, string gameName)
     {
         _placeId = placeId;
         InitializeComponent();
         Localizer.Apply(this);
         Owner = owner;
+        if (owner is null)
+            (WindowStartupLocation, Topmost, ShowInTaskbar) = (WindowStartupLocation.CenterScreen, true, true);   // Over the game it was opened from.
         ThemeManager.ApplyChrome(this);
         GameText.Text = gameName;
         Loaded += async (_, _) => await LoadAsync(reset: true);

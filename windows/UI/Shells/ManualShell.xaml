@@ -98,6 +98,7 @@
                 <RadioButton x:Name="NavFastFlags" Style="{StaticResource Tab}" Tag="FastFlags" Checked="OnNavigate" Content="Graphics" />
                 <RadioButton x:Name="NavMods" Style="{StaticResource Tab}" Tag="Mods" Checked="OnNavigate" Content="Mods" />
                 <RadioButton x:Name="NavStats" Style="{StaticResource Tab}" Tag="Stats" Checked="OnNavigate" Content="Stats" />
+                <RadioButton x:Name="NavTools" Style="{StaticResource Tab}" Tag="Tools" Checked="OnNavigate" Content="Tools" />
                 <RadioButton x:Name="NavAppearance" Style="{StaticResource SmallTab}" Margin="0,24,0,4" Tag="Appearance" Checked="OnNavigate" Content="Look" />
                 <RadioButton x:Name="NavBehaviour" Style="{StaticResource SmallTab}" Tag="Behaviour" Checked="OnNavigate" Content="Settings" />
                 <RadioButton x:Name="NavAbout" Style="{StaticResource SmallTab}" Tag="About" Checked="OnNavigate" Content="About" />

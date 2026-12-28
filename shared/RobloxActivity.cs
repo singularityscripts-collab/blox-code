@@ -31,6 +31,10 @@ public sealed partial class ActivityParser
     /// <summary>The player left the game, was disconnected or is teleporting elsewhere.</summary>
     public event Action<GameSession>? Left;
 
+    /// <summary>The game was lost, not left: the session and Roblox's code for it. Once per session, before or after its <see cref="Left"/>.</summary>
+    public event Action<GameSession, int>? Dropped;
+    private GameSession? _last;   // The session a reason can still be about.
+
     // 2026-11-09T20:03:57.727Z,348.727173,1b98,6 [FLog::Output] ! Joining game '<job>' place 2753915549 at 1.2.3.4
     [GeneratedRegex(@"! Joining game '([0-9a-f\-]{36})' place ([0-9]+) at ([0-9\.]+)")]
     private static partial Regex JoiningRegex();
@@ -47,14 +51,38 @@ public sealed partial class ActivityParser
     [GeneratedRegex(@"game_join_loadtime: placeid:([0-9]+),.*?universeid:([0-9]+)")]
     private static partial Regex UniverseRegex();
 
+    // [FLog::Network] Disconnect reason received: 277 (also "Sending disconnect with reason" and "Disconnection Notification. Reason").
+    // The channel has to come first: what a game prints goes through FLog::Output, and could say anything.
+    [GeneratedRegex(@"^[^\[]*\[D?FLog::(?!Output)\w+\].*?(?:Disconnect reason received|Sending disconnect with reason|Disconnection Notification\. Reason)\s*:\s*([0-9]{1,5})\b")]
+    private static partial Regex ReasonRegex();
+
+    // [FLog::Network] Connection lost: …
+    [GeneratedRegex(@"^[^\[]*\[D?FLog::Network\w*\] Connection lost\b")]
+    private static partial Regex LostRegex();
+
+    private void NoteDrop(string line)
+    {
+        if (_last is not { } session || !line.Contains("isconnect", StringComparison.Ordinal) && !line.Contains("Connection lost", StringComparison.Ordinal))
+            return;
+        int code = ReasonRegex().Match(line) is { Success: true } reason ? int.Parse(reason.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
+            : Current is not null && LostRegex().IsMatch(line) ? Disconnects.ConnectionLost : -1;
+        if (code < 0)
+            return;
+        _last = null;   // Said once. After leaving on purpose, whatever comes next is no drop either.
+        if (!Disconnects.IsNormal(code))
+            Dropped?.Invoke(session, code);
+    }
+
     public void Feed(string line)
     {
+        NoteDrop(line);
         // Numbers too big for a long can't be a real place or universe: such a line is ignored.
         if (line.Contains("! Joining game", StringComparison.Ordinal) && JoiningRegex().Match(line) is { Success: true } joining
             && long.TryParse(joining.Groups[2].Value, out long placeId))
         {
             // A new join (first game, or the far side of a teleport) closes whatever came before.
             LeaveCurrent();
+            _last = null;
             _jobId = joining.Groups[1].Value;
             _placeId = placeId;
             _address = joining.Groups[3].Value;
@@ -90,6 +118,7 @@ public sealed partial class ActivityParser
             _joining = false;
             Current = new GameSession(_placeId, _jobId, _address, _kind, _universeId, DateTime.UtcNow);
             _kind = ServerKind.Public;
+            _last = Current;
             Joined?.Invoke(Current);
         }
         else if (IsLeaving(line))

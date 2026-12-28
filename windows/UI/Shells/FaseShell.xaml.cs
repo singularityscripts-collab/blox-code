@@ -12,7 +12,7 @@ public partial class FaseShell : ShellFrame
     {
         InitializeComponent();
         Localizer.Apply(this);
-        _more = new[] { NavAppearance, NavBehaviour, NavAbout };
+        _more = new[] { NavStats, NavAppearance, NavBehaviour, NavAbout };
         foreach (var tab in Tabs)
             tab.Checked += (_, _) => FitMenu();
         FitMenu();
@@ -25,17 +25,17 @@ public partial class FaseShell : ShellFrame
     /// <summary>What the menu and the title's strip can afford at this size.</summary>
     private void FitMenu()
     {
-        bool folded = ActualWidth < 1240, narrow = ActualWidth < 980, low = ActualHeight < 600;
+        bool folded = ActualWidth < 1240, narrow = ActualWidth < 980, close = ActualWidth < 1120, low = ActualHeight < 600;
         Brand.Margin = new Thickness(narrow ? 24 : 40, 0, narrow ? 16 : 28, 0);
         foreach (var tab in Tabs)
         {
-            tab.Padding = new Thickness(narrow ? 10 : 14, 0, narrow ? 10 : 14, 0);
-            tab.Margin = new Thickness(0, 0, narrow ? 0 : 4, 0);
+            tab.Padding = new Thickness(close ? 10 : 14, 0, close ? 10 : 14, 0);
+            tab.Margin = new Thickness(0, 0, close ? 0 : 4, 0);
         }
         foreach (var tab in _more)
-            tab.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+            tab.Visibility = folded && (tab != NavStats || narrow) ? Visibility.Collapsed : Visibility.Visible;
         More.Visibility = folded ? Visibility.Visible : Visibility.Collapsed;
-        var open = _more.FirstOrDefault(t => t.IsChecked == true);
+        var open = _more.FirstOrDefault(t => t.IsChecked == true && t.Visibility != Visibility.Visible);
         MoreText.Text = open?.Content as string ?? L.T("Setup");
         More.Style = (Style)Resources[open is null ? "MoreButton" : "MoreButton.Open"];
 
@@ -57,7 +57,7 @@ public partial class FaseShell : ShellFrame
     {
         var menu = new ContextMenu { PlacementTarget = More, Placement = PlacementMode.Bottom, VerticalOffset = 6 };
         if (NavAbout.Visibility != Visibility.Visible)
-            foreach (var tab in _more)
+            foreach (var tab in _more.Where(t => t.Visibility != Visibility.Visible))
             {
                 var item = new MenuItem { Header = tab.Content, IsCheckable = true, IsChecked = tab.IsChecked == true };
                 item.Click += (_, _) => tab.IsChecked = true;
@@ -101,7 +101,7 @@ public partial class FaseShell : ShellFrame
         Band.Visibility = Sky.Visibility = band is null ? Visibility.Collapsed : Visibility.Visible;
         BandMascot.Mood = Tabs.FirstOrDefault(t => t.IsChecked == true)?.Tag switch
         {
-            "Optimize" => MascotMood.Work,
+            "Optimize" or "Tools" => MascotMood.Work,
             "Stats" when GameHistory.Load().Count > 0 => MascotMood.Happy,
             _ => MascotMood.Idle,
         };

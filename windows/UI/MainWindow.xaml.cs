@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         {
             ["Home"] = () => HomePage.For(this),
             ["Stats"] = () => new StatsPage(this),
+            ["Tools"] = () => new ToolsPage(this),
             ["FastFlags"] = () => new FastFlagsPage(this),
             ["Optimize"] = () => new OptimizePage(this),
             ["Mods"] = () => new ModsPage(this),
@@ -136,7 +137,7 @@ public partial class MainWindow : Window
         LaunchRoblox();
     }
 
-    /// <summary>Ctrl+1 to Ctrl+8 open the pages in the menu's order.</summary>
+    /// <summary>Ctrl+1 to Ctrl+9 open the pages in the menu's order.</summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         int index = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;

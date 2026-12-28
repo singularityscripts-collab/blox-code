@@ -410,7 +410,7 @@ Check("F2", "aviso de servidor tem botão que copia o convite (e o convite funci
             stage = "theme";
             BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
             stage = "toast";
-            BloxCode.UI.ToastWindow.Show("Connected to a server", "Location: São Paulo, BR", copyLabel: "Copy invite link", copy: invite);
+            BloxCode.UI.ToastWindow.Show(new Notice("Connected to a server", "Location: São Paulo, BR", "Copy invite link", invite));
             var toast = (BloxCode.UI.ToastWindow)typeof(BloxCode.UI.ToastWindow).GetField("_current", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
             var button = (System.Windows.Controls.Button)toast.FindName("ActionButton");
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
@@ -1788,11 +1788,15 @@ Check("V8", "só o download adiantado ligado já mantém alguém olhando o Roblo
         s.BreakReminderMinutes = 0;
         s.Integrations = new();
         s.Optimizer = new();
+        Tools.Update(d => d.ExplainDrops = d.WarnFarServer = false);
         s.PrefetchUpdates = true;
         s.PinnedVersion = null;
         Expect(ActivityWatcher.IsWanted, "o download nunca aconteceria");
         s.PrefetchUpdates = false;
         Expect(!ActivityWatcher.IsWanted, "nada ligado, nada a fazer");
+        Tools.Update(d => d.ExplainDrops = true);
+        Expect(ActivityWatcher.IsWanted, "ninguém explicaria uma queda");
+        File.Delete(Tools.FilePath);
     }
     finally
     {
@@ -2039,6 +2043,193 @@ Check("I4", "backup guarda e devolve a configuração, e recusa o que poderia ro
                 File.Delete(file);
         File.WriteAllText(Paths.SettingsFile, saved);
         Store.Load();
+    }
+});
+
+// ================= Ferramentas =================
+
+Check("T1", "queda de conexão: lê o código, avisa uma vez, e sair de propósito não é queda", () =>
+{
+    const string At = "2026-12-28T20:03:59.049Z,350.04,1b98,7 ";
+    (ActivityParser Parser, List<(GameSession Session, int Code)> Drops) Play()
+    {
+        var parser = new ActivityParser();
+        var drops = new List<(GameSession, int)>();
+        parser.Dropped += (s, code) => drops.Add((s, code));
+        parser.Feed(At + $"[FLog::Output] ! Joining game '{Job}' place 42 at 10.0.0.1");
+        parser.Feed(At + "[FLog::Network] serverId: 128.116.86.9|1234");
+        return (parser, drops);
+    }
+    foreach (string line in new[] { "Disconnect reason received: 277", "Sending disconnect with reason: 277", "Disconnection Notification. Reason: 277", "Connection lost: timed out" })
+    {
+        var (parser, drops) = Play();
+        parser.Feed(At + "[FLog::Network] " + line);
+        parser.Feed(At + "[FLog::Network] Connection lost: again");
+        parser.Feed(At + "[FLog::Network] Time to disconnect replication data: 1");
+        parser.Feed(At + "[FLog::Network] Disconnect reason received: 277");
+        Expect(drops.Count == 1 && drops[0].Code == 277 && drops[0].Session.PlaceId == 42 && drops[0].Session.JobId == Job, $"'{line}': {drops.Count} avisos");
+    }
+    var (after, late) = Play();
+    after.Feed(At + "[FLog::Network] Time to disconnect replication data: 1");
+    after.Feed(At + "[FLog::Network] Disconnect reason received: 267");
+    Expect(late.Count == 1 && late[0].Code == 267, "o motivo que vem depois da saída se perdeu");
+
+    // Left on purpose, the text of a game's own print, and lines before any game.
+    var (left, none) = Play();
+    left.Feed(At + "[FLog::Output] Disconnect reason received: 277");
+    left.Feed(At + "[FLog::Output] [FLog::Network] Connection lost: mentira do jogo");
+    left.Feed(At + "[FLog::Network] Sending disconnect with reason: 285");
+    left.Feed(At + "[FLog::Network] Connection lost: socket fechado ao sair");
+    var fresh = new ActivityParser();
+    fresh.Dropped += (_, _) => none.Add(default);
+    fresh.Feed(At + "[FLog::Network] Disconnect reason received: 277");
+    var (quit, quiet) = Play();
+    quit.Feed(At + "[FLog::SingleSurfaceApp] leaveUGCGameInternal");
+    quit.Feed(At + "[FLog::Network] Connection lost: fim");
+    quit.Feed(At + "[FLog::Network] Disconnect reason received: 99999999999");
+    Expect(none.Count == 0 && quiet.Count == 0, $"avisou de queda sem queda: {none.Count + quiet.Count}");
+});
+
+Check("T2", "códigos de queda: só oferece voltar quando foi a conexão", () =>
+{
+    foreach (int code in new[] { 266, 277, 278, 279 })
+        Expect(Disconnects.Explain(code).CanReturn, $"{code} não oferece voltar");
+    foreach (int code in new[] { 264, 267, 268, 271, 273, 274, 275, 280, 288, 291, 600, 12345 })
+        Expect(!Disconnects.Explain(code).CanReturn, $"{code} oferece voltar");
+    for (int code = 0; code < 1100; code++)
+        Expect(Disconnects.IsNormal(code) || Disconnects.Explain(code) is { Title.Length: > 0 } r && r.Body.Contains(code.ToString()), $"{code} sem explicação");
+});
+
+Check("T3", "internet ou Roblox: cada situação tem a resposta certa", () =>
+{
+    PingResult Good(double ms) => PingResult.From(12, Enumerable.Repeat(ms, 12).ToList());
+    PingResult Bad(double ms) => PingResult.From(12, Enumerable.Repeat(ms, 8).ToList());
+    var none = new PingResult(12, 0, 0, 0, 0);
+    var ok = new RobloxStatusReport(true, "Operational", Array.Empty<string>());
+    var down = new RobloxStatusReport(false, "Partial", new[] { "Website: outage" });
+    void Is(ConnectionVerdict expected, ConnectionReport r)
+    {
+        Expect(r.Verdict == expected, $"esperava {expected}, deu {r.Verdict}");
+        Expect(r.Explain() is { Title.Length: > 0, Advice.Length: > 0 }, "sem texto");
+    }
+    Is(ConnectionVerdict.NoNetwork, new(false, null, PingResult.None, false, PingResult.None, false, null));
+    Is(ConnectionVerdict.HomeNetwork, new(true, null, none, false, PingResult.None, false, null));
+    Is(ConnectionVerdict.Internet, new(true, Good(2), none, false, PingResult.None, false, null));
+    Is(ConnectionVerdict.HomeUnstable, new(true, Bad(2), Bad(20), true, Good(40), true, ok));
+    Is(ConnectionVerdict.InternetUnstable, new(true, Good(2), Bad(20), true, Bad(40), true, down));
+    Is(ConnectionVerdict.Roblox, new(true, Good(2), Good(20), true, none, false, ok));
+    Is(ConnectionVerdict.RobloxReports, new(true, Good(2), Good(20), true, Good(40), true, down));
+    Is(ConnectionVerdict.WayToRoblox, new(true, Good(2), Good(20), true, Bad(40), true, ok));
+    Is(ConnectionVerdict.AllGood, new(true, null, Good(20), true, Good(40), true, ok));
+    // Pings blocked, sites open; and no answer from the status page.
+    Is(ConnectionVerdict.AllGood, new(true, null, none, true, none, true, null));
+    // The router ignores some pings while the internet is clean: only then is it the Wi-Fi's word against nothing.
+    Is(ConnectionVerdict.AllGood, new(true, PingResult.From(12, new double[] { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 }), Good(20), true, Good(40), true, ok));
+});
+
+Check("T4", "servidor longe: mede só endereços do Roblox e só avisa quando há o que ganhar", () =>
+{
+    Expect(RobloxRegion.EntranceFor("128.116.45.77")?.ToString() == "128.116.45.3", "entrada errada");
+    foreach (string other in new[] { "10.0.0.1", "8.8.8.8", "", "abc", "::1" })
+        Expect(RobloxRegion.EntranceFor(other) is null, $"mediria {other}");
+    Expect(new ServerDistance(107, 33, "São Paulo").IsFar, "Miami não é longe de São Paulo");
+    Expect(!new ServerDistance(42, 42, "São Paulo").IsFar && !new ServerDistance(120, 100, "Miami").IsFar && !new ServerDistance(85, 20, "x").IsFar, "avisou à toa");
+    Expect(RobloxRegion.All.Select(r => r.Block).Distinct().Count() == RobloxRegion.All.Count, "região repetida");
+});
+
+Check("T5", "cronômetros: tocam na hora, uma vez, só no jogo certo", () =>
+{
+    var join = new DateTime(2026, 12, 28, 15, 2, 0, DateTimeKind.Local).ToUniversalTime();
+    GameSession Session(long place, long? universe = null) => new(place, Job, "1.1.1.1", ServerKind.Public, universe, join);
+    var shop = new GameTimer { PlaceId = 42, UniverseId = 7, Name = "Loja", Minutes = 5 };
+    var clock = new GameTimer { PlaceId = 42, UniverseId = 7, Name = "Chefe", Minutes = 5, OnTheClock = true };
+    var off = new GameTimer { PlaceId = 42, Name = "Desligado", Minutes = 1, On = false };
+    var other = new GameTimer { PlaceId = 99, Name = "Outro jogo", Minutes = 1 };
+    var timers = new[] { shop, clock, off, other };
+    var tick = new TimerClock();
+    var rung = new List<string>();
+    // Fifteen minutes, looked at every two seconds, in another place of the same game.
+    for (int s = 0; s <= 900; s += 2)
+        foreach (var t in tick.Due(timers, new[] { Session(43, 7) }, join.AddSeconds(s)))
+            rung.Add($"{t.Name}@{s / 60}");
+    Expect(string.Join(" ", rung) == "Chefe@3 Loja@5 Chefe@8 Loja@10 Chefe@13 Loja@15", $"tocou: {string.Join(" ", rung)}");
+    Expect(tick.Due(timers, new[] { Session(43, 7) }, join.AddHours(3)).Count == 2, "o PC dormiu: devia tocar uma vez cada");
+    Expect(tick.Due(timers, Array.Empty<GameSession>(), join.AddHours(4)).Count == 0, "tocou sem jogo");
+    Expect(tick.Due(timers, new[] { Session(42) }, join.AddHours(5)).Count == 0, "tocou assim que entrou");
+    // Past midnight, and what the page says comes next.
+    var night = new DateTime(2026, 12, 28, 23, 59, 58, DateTimeKind.Local);
+    var late = new TimerClock();
+    late.Due(new[] { clock }, new[] { Session(42) }, night.ToUniversalTime());
+    Expect(late.Due(new[] { clock }, new[] { Session(42) }, night.AddSeconds(4).ToUniversalTime()).Count == 1, "perdeu a meia-noite");
+    Expect(TimerClock.NextOnTheClock(5, new DateTime(2026, 12, 28, 15, 2, 0, DateTimeKind.Local)) is { Hour: 15, Minute: 5 }, "próximo às 15:05");
+    Expect(TimerClock.NextOnTheClock(7, night) is { Hour: 0, Minute: 0, Day: 29 }, "recomeça à meia-noite");
+});
+
+Check("T6", "Tools.json: estragado, com nulos e mudado por dois lados ao mesmo tempo", () =>
+{
+    try
+    {
+        var odd = Tools.Parse("{\"Timers\":[null,{\"PlaceId\":5,\"Minutes\":0},{\"PlaceId\":5,\"Minutes\":3,\"Name\":null,\"Game\":null}],\"Notes\":null,\"Novo\":1}");
+        Expect(odd.Timers.Count == 1 && odd.Timers[0] is { Name: "", Game: "Place 5" } && odd.Notes.Count == 0 && odd.ExplainDrops, "não limpou o arquivo");
+        File.WriteAllText(Tools.FilePath, "{estragado");
+        Expect(Tools.Current.Timers.Count == 0, "não abriu com arquivo estragado");
+        Expect(Tools.Update(d => d.TimerSound = false) && File.ReadAllText(Tools.FilePath + ".corrupt") == "{estragado", "não guardou o original");
+        Parallel.For(0, 40, i => Expect(Tools.Update(d => d.Timers.Add(new GameTimer { PlaceId = i + 1, Name = $"t{i}" })), "não salvou"));
+        Expect(Tools.Current.Timers.Count == 40 && !Tools.Current.TimerSound, $"sobraram {Tools.Current.Timers.Count} de 40");
+        Expect(Tools.NeedsWatcher, "ninguém tocaria os cronômetros");
+
+        GameNotes.Write(42, "\r\n  código: ABC\r\nmais");
+        Expect(GameNotes.FirstLine(42) == "código: ABC" && GameNotes.Read(42).Text.EndsWith("mais") && GameNotes.Read(43).Text == "" && GameNotes.FirstLine(43) == "", "notas");
+        GameNotes.Delete(42);
+        Expect(GameNotes.Read(42).Text == "" && !Directory.EnumerateFiles(GameNotes.Folder).Any(), "sobrou arquivo de nota");
+    }
+    finally { File.Delete(Tools.FilePath); File.Delete(Tools.FilePath + ".corrupt"); }
+});
+
+
+Check("T7", "partida de mentira do começo ao fim: abre a nota, explica a queda e oferece voltar", () =>
+{
+    // It takes the place of a watcher that is running, so never next to a real game.
+    if (ActivityWatcher.IsRunning || MultiInstance.RunningPlayers() > 0)
+        return;
+    string folder = Path.Combine(sandbox, "falso"), logs = Path.Combine(sandbox, "falso-logs");
+    string? before = Environment.GetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS");
+    Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", logs);
+    Directory.CreateDirectory(folder);
+    Directory.CreateDirectory(logs);
+    string player = Path.Combine(folder, "RobloxPlayerBeta.exe"), log = Path.Combine(logs, "0.0_20261228T200000Z_Player_AAAA_last.log");
+    File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), player);
+    Tools.Update(d => d.Notes.Add(new GameNote { PlaceId = 42, Game = "Jogo", OpenOnJoin = true }));
+    var notices = new System.Collections.Concurrent.ConcurrentQueue<Notice>();
+    var notes = new System.Collections.Concurrent.ConcurrentQueue<GameNote>();
+    using var roblox = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(player, "-n 60 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+    try
+    {
+        File.WriteAllText(log, "inicio\n");
+        var watch = ActivityWatcher.RunAsync(new HttpClient { Timeout = TimeSpan.FromSeconds(3) }, DateTime.UtcNow, notices.Enqueue, notes.Enqueue);
+        void Say(string line) => File.AppendAllText(log, "2026-12-28T20:03:59.049Z,350.04,1b98,7 " + line + "\n");
+        bool Until(Func<bool> done, int seconds)
+        {
+            for (var t = System.Diagnostics.Stopwatch.StartNew(); t.Elapsed.TotalSeconds < seconds; Thread.Sleep(100))
+                if (done()) return true;
+            return false;
+        }
+        Thread.Sleep(2500);
+        Say($"[FLog::Output] ! Joining game '{Job}' place 42 at 10.0.0.1");
+        Say("[FLog::Network] serverId: 10.0.0.1|1234");
+        Expect(Until(() => notes.Any(n => n.PlaceId == 42), 8), "a nota não abriu");
+        Say("[FLog::Network] Disconnect reason received: 277");
+        Say("[FLog::Network] Time to disconnect replication data: 1");
+        Expect(Until(() => notices.Any(n => n is { Run: not null } && n.Body.Contains("277")), 8), $"sem aviso de queda: {string.Join(" / ", notices.Select(n => n.Title))}");
+        roblox.Kill();
+        Expect(watch.Wait(TimeSpan.FromSeconds(12)), "não parou quando o Roblox fechou");
+    }
+    finally
+    {
+        if (!roblox.HasExited)
+            roblox.Kill();
+        Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", before);
+        File.Delete(Tools.FilePath);
     }
 });
 

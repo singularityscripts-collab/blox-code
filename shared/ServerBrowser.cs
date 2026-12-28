@@ -32,8 +32,10 @@ public static class ServerBrowser
     }
 
     /// <summary>The launch link that joins exactly this server.</summary>
-    public static string JoinArgs(long placeId, ServerInfo server) =>
-        $"roblox://experiences/start?placeId={placeId}&gameInstanceId={server.Id}";
+    public static string JoinArgs(long placeId, ServerInfo server) => JoinArgs(placeId, server.Id);
+
+    public static string JoinArgs(long placeId, string serverId) =>
+        $"roblox://experiences/start?placeId={placeId}&gameInstanceId={serverId}";
 
     private sealed record Reply(
         [property: JsonPropertyName("nextPageCursor")] string? NextPageCursor,

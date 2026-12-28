@@ -1,0 +1,64 @@
+<UserControl x:Class="BloxCode.UI.Pages.ToolsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.UI">
+    <ScrollViewer Style="{StaticResource Page.Scroll}">
+        <ui:PagePanel Margin="{StaticResource Page.End}">
+            <ui:PageBand Title="Tools" Description="Help for while you play." />
+
+            <ui:Section Title="Is it the internet or is it Roblox?" Description="Tests your network, your internet and Roblox, and says which one is failing.">
+                <ui:Section.Actions>
+                    <Button x:Name="CheckButton" Style="{StaticResource Button.Primary}" Content="Test now" Click="OnCheck" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="CheckResult" Visibility="Collapsed" Margin="0,14,0,0">
+                    <TextBlock x:Name="CheckTitle" Style="{StaticResource Text.H2}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CheckAdvice" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <ui:Flow x:Name="CheckNumbers" Gap="44" Margin="0,16,0,0" />
+                </StackPanel>
+            </ui:Section>
+
+            <ui:Section Title="While you play">
+                <ui:RowsPanel>
+                    <ui:SettingRow Title="When the connection drops" Description="Explains the error in plain words, with a button back to the same server.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="ExplainDrops" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="When the server is far" Description="Says how much faster a nearer one would answer."
+                                   ToolTip="Measured to the city each server is in, so it's an estimate. The game's own server doesn't answer this kind of test.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="WarnFar" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Sound with the timers" Description="Windows' notification sound, along with the notice.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="TimerSound" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Timers" Description="A notice every so many minutes, only while that game is open.">
+                <StackPanel>
+                    <StackPanel x:Name="TimerList" Margin="0,12,0,0" />
+                    <ui:Flow Gap="8" Margin="0,8,0,0">
+                        <Button x:Name="TimerGame" Style="{StaticResource Button.Secondary}" Content="Choose the game" MaxWidth="260" Click="OnTimerGame" />
+                        <TextBox x:Name="TimerName" Style="{StaticResource Input}" Width="200" MaxLength="60" Tag="What for: shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" />
+                        <TextBox x:Name="TimerMinutes" Style="{StaticResource Input}" Width="104" MaxLength="4" Tag="Minutes" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" />
+                        <RadioButton x:Name="CountsFromJoin" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="From when I join" IsChecked="True" ToolTip="Every 5 minutes counts from the moment you enter the game." />
+                        <RadioButton x:Name="CountsOnClock" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="On the clock" ToolTip="Every 5 minutes is 15:00, 15:05, 15:10. That is how the shop of many games works." />
+                        <Button Style="{StaticResource Button.Primary}" Content="Add timer" Click="OnAddTimer" />
+                    </ui:Flow>
+                    <TextBlock x:Name="TimerProblem" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
+                </StackPanel>
+            </ui:Section>
+
+            <ui:Section Title="Game notes" Description="Codes, goals and prices, one page for each game. They stay on this PC. Never write your password in them.">
+                <ui:Section.Actions>
+                    <Button Style="{StaticResource Button.Secondary}" Content="Notes for a game…" Click="OnNewNote" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="NoteList" Margin="0,12,0,0" />
+            </ui:Section>
+        </ui:PagePanel>
+    </ScrollViewer>
+</UserControl>
