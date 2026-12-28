@@ -70,13 +70,13 @@ public partial class ToolsPage : UserControl
             {
                 row.Description = news ?? program.Problem ?? L.T(program.Description);
                 button.IsEnabled = program.Progress is null;
+                AutomationProperties.SetName(button, program.IsInstalled ? L.F($"Open {program.Name}") : L.F($"Download {program.Name}"));
                 if (program.Progress is { } percent)
                 {
                     button.Content = percent switch { 0 => L.T("Downloading…"), < 100 => L.F($"Downloading {percent}%"), _ => L.T("Installing…") };
                     return;
                 }
                 button.Content = program.IsInstalled ? L.T("Open") : L.T("Download");
-                AutomationProperties.SetName(button, program.IsInstalled ? L.F($"Open {program.Name}") : L.F($"Download {program.Name}"));
                 button.SetResourceReference(StyleProperty, program.IsInstalled ? "Button.Primary" : "Button.Secondary");
             }
             // The download goes on while other pages are open, and this one shows it again when it comes back.

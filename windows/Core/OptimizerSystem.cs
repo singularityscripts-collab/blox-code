@@ -256,17 +256,34 @@ public sealed class WindowsOptimizerSystem(RegistryKey? currentUser = null) : IO
 
     public bool SetPowerPlan(Guid plan) => PowerSetActiveScheme(IntPtr.Zero, ref plan) == 0;
 
+    // Windows keeps one mode for the plug and one for the battery. Ours is always the plug's: asked for "the" mode, it would
+    // tell the one in use, and what was changed on the plug could never be put back on battery.
     public Guid? PowerMode()
     {
+        try
+        {
+            if (GetPluggedMode(out var plugged) == 0)
+                return plugged;
+        }
+        catch (EntryPointNotFoundException) { }   // An older Windows, which only tells the one in use.
         try { return PowerGetActualOverlayScheme(out var mode) == 0 ? mode : null; }
         catch (EntryPointNotFoundException) { return null; }   // Before Windows 10 1709.
     }
 
     public bool SetPowerMode(Guid mode)
     {
+        try
+        {
+            if (SetPluggedMode(ref mode) == 0 && OnBattery)
+                return true;
+        }
+        catch (EntryPointNotFoundException) { }
         try { return PowerSetActiveOverlayScheme(mode) == 0; }
         catch (EntryPointNotFoundException) { return false; }
     }
+
+    [DllImport("powrprof.dll", EntryPoint = "PowerGetUserConfiguredACPowerMode")] private static extern uint GetPluggedMode(out Guid mode);
+    [DllImport("powrprof.dll", EntryPoint = "PowerSetUserConfiguredACPowerMode")] private static extern uint SetPluggedMode(ref Guid mode);
 
     // ---- The main screen -------------------------------------------------------------------------
 

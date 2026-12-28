@@ -271,6 +271,7 @@ public static class Installer
         {
             CreateNoWindow = true,
             UseShellExecute = false,
+            WorkingDirectory = Environment.SystemDirectory,   // Not its own folder, which couldn't be removed then.
         });
     }
 }

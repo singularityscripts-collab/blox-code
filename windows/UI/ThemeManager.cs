@@ -115,6 +115,7 @@ public static class ThemeManager
     {
         if (_following) return;
         _following = true;
+        _transparent = SystemTransparencyOn();
 
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
@@ -124,12 +125,15 @@ public static class ThemeManager
             {
                 if (Store.Settings.Theme == AppTheme.System && SystemPrefersDark() != IsDark)
                     Apply(AppTheme.System);
-                else
+                else if (SystemTransparencyOn() != _transparent)   // Any program announces settings all the time; done again for each, the windows blink.
                     foreach (Window window in Application.Current.Windows)
-                        ApplyChrome(window); // Windows' "Transparency effects" may have changed
+                        ApplyChrome(window);
+                _transparent = SystemTransparencyOn();
             });
         };
     }
+
+    private static bool _transparent;
 
     private static bool SystemPrefersDark()
     {
@@ -240,6 +244,8 @@ public static class ThemeManager
             if (shown)
                 return;
             shown = true;
+            try { PaintPicture(window, hwnd); }
+            catch (Exception ex) { Logger.Warn("ThemeManager::PaintPicture", ex.Message); }   // A flash, at worst.
             int off = 0;
             DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref off, sizeof(int));
             Drawn?.Invoke(window);
@@ -260,6 +266,41 @@ public static class ThemeManager
             CompositionTarget.Rendering += Frame;
         };
     }
+
+    /// <summary>
+    /// WPF only hands its drawing to a window that is on the screen, a moment after it gets there. Until then Windows shows
+    /// what the window holds: white, or this picture of it.
+    /// </summary>
+    private static void PaintPicture(Window window, IntPtr hwnd)
+    {
+        if (window.WindowState == WindowState.Minimized || !GetClientRect(hwnd, out var size) || size.Right <= 0 || size.Bottom <= 0)
+            return;
+        var scale = VisualTreeHelper.GetDpi(window);
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(size.Right, size.Bottom, scale.PixelsPerInchX, scale.PixelsPerInchY, PixelFormats.Pbgra32);
+        picture.Render(window);
+        var pixels = new byte[size.Right * size.Bottom * 4];
+        picture.CopyPixels(pixels, size.Right * 4, 0);
+        var header = new BitmapHeader { Size = 40, Width = size.Right, Height = -size.Bottom, Planes = 1, Bits = 32 };   // Minus: from the top down.
+        IntPtr canvas = GetDC(hwnd);
+        if (canvas == IntPtr.Zero)
+            return;
+        try { SetDIBitsToDevice(canvas, 0, 0, (uint)size.Right, (uint)size.Bottom, 0, 0, 0, (uint)size.Bottom, pixels, ref header, 0); }
+        finally { ReleaseDC(hwnd, canvas); }
+    }
+
+    private struct Edges { public int Left, Top, Right, Bottom; }
+
+    private struct BitmapHeader
+    {
+        public int Size, Width, Height;
+        public short Planes, Bits;
+        public int Compression, Bytes, PerMeterX, PerMeterY, Colours, Important;
+    }
+
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window, out Edges edges);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr canvas);
+    [DllImport("gdi32.dll")] private static extern int SetDIBitsToDevice(IntPtr canvas, int x, int y, uint width, uint height, int fromX, int fromY, uint first, uint lines, byte[] pixels, ref BitmapHeader header, uint colours);
 
     private const int DWMWA_CLOAK = 13;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
