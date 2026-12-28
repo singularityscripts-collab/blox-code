@@ -10,7 +10,7 @@ namespace BloxCode.Linux.UI.Pages;
 public partial class SoberPage : UserControl
 {
     private static readonly (string Label, string Value)[] GraphicsModes =
-        { ("Quality", "quality"), ("Balanced", "balanced"), ("Performance", "performance") };
+        { (L.K("Quality"), "quality"), (L.K("Balanced"), "balanced"), (L.K("Performance"), "performance") };
 
     private readonly MainWindow _window;
     private readonly List<(CheckBox Box, bool Default)> _toggles;
@@ -20,6 +20,7 @@ public partial class SoberPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         RowTexts.ShowPath(ConfigPath, Sober.ConfigFile);
 
         var defaults = SoberConfig.Defaults();
@@ -36,7 +37,7 @@ public partial class SoberPage : UserControl
 
         foreach (var (label, value) in GraphicsModes)
         {
-            var segment = new RadioButton { Content = label, GroupName = "graphics" + GetHashCode(), Tag = value };
+            var segment = new RadioButton { Content = L.T(label), GroupName = "graphics" + GetHashCode(), Tag = value };
             segment.Theme = Res.Theme("Segment");
             segment.IsCheckedChanged += (_, _) =>
             {
@@ -77,8 +78,8 @@ public partial class SoberPage : UserControl
 
         RestoreButton.IsEnabled = SoberConfig.HasBackup;
         RestoreRow.Description = SoberConfig.HasBackup
-            ? "Restore brings back what Sober had before Blox Code first changed it. Your Fast Flags are written again on the next launch."
-            : "Blox Code hasn't changed them yet. Reset lets Sober make its defaults again.";
+            ? L.T("Restore brings back what Sober had before Blox Code first changed it. Your Fast Flags are written again on the next launch.")
+            : L.T("Blox Code hasn't changed them yet. Reset lets Sober make its defaults again.");
     }
 
     private void Save(Action<JsonObject> edit)
@@ -86,7 +87,7 @@ public partial class SoberPage : UserControl
         try
         {
             SoberConfig.Update(edit);
-            _window.Say(Sober.IsRunning ? "Saved. Sober is open: restart it to see the change." : "Saved. It counts the next time Roblox opens.");
+            _window.Say(Sober.IsRunning ? L.T("Saved. Sober is open: restart it to see the change.") : L.T("Saved. It counts the next time Roblox opens."));
         }
         catch (Exception ex)
         {
@@ -98,7 +99,7 @@ public partial class SoberPage : UserControl
 
     private async void OnRestore(object? sender, RoutedEventArgs e)
     {
-        if (!await MessageDialog.AskAsync(_window, "Restore Sober's settings?", "Sober's config.json goes back to how it was before Blox Code changed it.", "Restore", "Cancel"))
+        if (!await MessageDialog.AskAsync(_window, L.T("Restore Sober's settings?"), L.T("Sober's config.json goes back to how it was before Blox Code changed it."), L.T("Restore"), L.T("Cancel")))
             return;
         await Guard(SoberConfig.RestoreBackup);
         Load();
@@ -106,9 +107,9 @@ public partial class SoberPage : UserControl
 
     private async void OnReset(object? sender, RoutedEventArgs e)
     {
-        if (!await MessageDialog.AskAsync(_window, "Reset Sober to defaults?",
-                "Sober's config.json is deleted (Blox Code keeps a copy) and Sober recreates its defaults. Your Fast Flags stay in Blox Code and are written again on the next launch.",
-                "Reset", "Cancel", danger: true))
+        if (!await MessageDialog.AskAsync(_window, L.T("Reset Sober to defaults?"),
+                L.T("Sober's config.json is deleted (Blox Code keeps a copy) and Sober recreates its defaults. Your Fast Flags stay in Blox Code and are written again on the next launch."),
+                L.T("Reset"), L.T("Cancel"), danger: true))
             return;
         await Guard(SoberConfig.Reset);
         Load();
@@ -116,12 +117,12 @@ public partial class SoberPage : UserControl
 
     private async void OnClearOverlay(object? sender, RoutedEventArgs e)
     {
-        if (!await MessageDialog.AskAsync(_window, "Take the mods out of Sober?",
-                "Roblox's original files come back. Your mods stay in Blox Code's Modifications folder and are applied again on the next launch through Blox Code; remove them on the Mods page to keep them out.",
-                "Take them out", "Cancel", danger: true))
+        if (!await MessageDialog.AskAsync(_window, L.T("Take the mods out of Sober?"),
+                L.T("Roblox's original files come back. Your mods stay in Blox Code's Modifications folder and are applied again on the next launch through Blox Code; remove them on the Mods page to keep them out."),
+                L.T("Take them out"), L.T("Cancel"), danger: true))
             return;
         await Guard(() => ModSync.RemoveAllFromSober());
-        _window.Say("Blox Code's mods are out of Sober.");
+        _window.Say(L.T("Blox Code's mods are out of Sober."));
     }
 
     private async Task Guard(Action action)
@@ -133,13 +134,13 @@ public partial class SoberPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("SoberPage", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
     }
 
     private async void OnOpenSoberSettings(object? sender, RoutedEventArgs e)
     {
         if (!Sober.OpenOwnSettings())
-            await MessageDialog.ShowAsync(_window, "Couldn't open Sober", "Sober or Flatpak isn't installed. The Home page shows how to install it.");
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't open Sober"), L.T("Sober or Flatpak isn't installed. The Home page shows how to install it."));
     }
 }

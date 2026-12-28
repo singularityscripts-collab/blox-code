@@ -66,7 +66,7 @@ public static class SoberConfig
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                throw new SoberConfigException($"Couldn't read Sober's settings: {ex.Message}", ex);
+                throw new SoberConfigException(L.F($"Couldn't read Sober's settings: {ex.Message}"), ex);
             }
 
             if (text.Trim().Length == 0)
@@ -75,12 +75,12 @@ public static class SoberConfig
             try
             {
                 return JsonNode.Parse(text, documentOptions: ReadOptions) as JsonObject
-                       ?? throw new SoberConfigException("Sober's config.json isn't a JSON object.");
+                       ?? throw new SoberConfigException(L.T("Sober's config.json isn't a JSON object."));
             }
             catch (JsonException ex)
             {
-                string where = ex.LineNumber is { } line ? $" (line {line + 1})" : "";
-                throw new SoberConfigException($"Sober's config.json isn't valid JSON{where}, so Sober won't open either. Fix it, or reset it on the Sober page.", ex);
+                string where = ex.LineNumber is { } line ? L.F($" (line {line + 1})") : "";
+                throw new SoberConfigException(L.F($"Sober's config.json isn't valid JSON{where}, so Sober won't open either. Fix it, or reset it on the Sober page."), ex);
             }
         }
     }

@@ -70,6 +70,19 @@ public static class SelfTest
                 Store.SaveSettings();
             });
 
+            Check("language: the desktop's, unless one was chosen", () =>
+            {
+                static bool Pt(string? language, string? all, string? lang) =>
+                    SystemLanguage.IsPortuguese(v => v switch { "LANGUAGE" => language, "LC_ALL" => all, "LANG" => lang, _ => null });
+                Expect(Pt(null, null, "pt_BR.UTF-8") && Pt("pt_BR:pt:en", null, "en_US.UTF-8") && Pt("", "", "pt_PT"), "Portuguese desktops");
+                Expect(!Pt(null, null, "en_US.UTF-8") && !Pt("en:pt", null, "pt_BR.UTF-8") && !Pt(null, "C", "pt_BR.UTF-8") && !Pt("pt_BR", null, "C.UTF-8") && !Pt(null, null, null), "the others");
+                SystemLanguage.Use(AppLanguage.Portuguese);
+                Expect(L.T("Settings") == "Configurações", "translated");
+                Expect($"{1234.5:N1} {new DateTime(2026, 12, 3):d MMM}" == "1.234,5 3 dez", "numbers and dates");
+                SystemLanguage.Use(AppLanguage.English);
+                Expect(L.T("Settings") == "Settings" && $"{1.5}" == "1.5", "back to English");
+            });
+
             Check("interface style: the manual by default, and the choice is kept", () =>
             {
                 Expect(new Settings().Style == AppStyle.Manual, "Manual de montar is the default");

@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using BloxCode.Core;
+using BloxCode.Linux.Platform;
 
 namespace BloxCode.Linux.UI.Pages;
 
@@ -17,6 +18,7 @@ public partial class AppearancePage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         StyleManual.Content = new StylePreview(AppStyle.Manual);
         StyleFase.Content = new StylePreview(AppStyle.Fase);
         (Store.Settings.Style == AppStyle.Fase ? StyleFase : StyleManual).IsChecked = true;
@@ -25,6 +27,12 @@ public partial class AppearancePage : UserControl
         ThemeDark.IsChecked = Store.Settings.Theme == AppTheme.Dark;
         AnimateMascot.IsChecked = Store.Settings.AnimateMascot;
         Animations.IsChecked = Store.Settings.Animations;
+        (Store.Settings.Language switch
+        {
+            AppLanguage.English => LanguageEnglish,
+            AppLanguage.Portuguese => LanguagePortuguese,
+            _ => LanguageSystem,
+        }).IsChecked = true;
         BuildAccentSwatches();
         ActualThemeVariantChanged += (_, _) => BuildAccentSwatches();   // Each colour has a shade for light and another for dark.
         _syncing = false;
@@ -49,7 +57,7 @@ public partial class AppearancePage : UserControl
         AccentSwatches.Children.Clear();
         foreach (var accent in Enum.GetValues<AccentColor>())
         {
-            string name = accent == AccentColor.Mint ? "The style's own colour" : accent.ToString();
+            string name = accent == AccentColor.Mint ? L.T("The style's own colour") : L.T(accent.ToString());
             var ring = new StyleBox
             {
                 Width = 32, Height = 32, Background = Brushes.Transparent, BorderThickness = 2, Padding = new Thickness(5),
@@ -88,6 +96,17 @@ public partial class AppearancePage : UserControl
         Store.Settings.Theme = picked == ThemeLight ? AppTheme.Light : picked == ThemeDark ? AppTheme.Dark : AppTheme.System;
         ThemeManager.Apply(Store.Settings.Theme);
         Store.SaveSettings();
+    }
+
+    private void OnLanguageChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_syncing || sender is not RadioButton { IsChecked: true } picked)
+            return;
+        Store.Settings.Language = picked == LanguageEnglish ? AppLanguage.English : picked == LanguagePortuguese ? AppLanguage.Portuguese : AppLanguage.System;
+        Store.SaveSettings();
+        SystemLanguage.Use(Store.Settings.Language);
+        // After this click is over: the page it was on goes away.
+        Dispatcher.UIThread.Post(() => _window.Reopen("Appearance"));
     }
 
     private void OnAnimateChanged(object? sender, RoutedEventArgs e)

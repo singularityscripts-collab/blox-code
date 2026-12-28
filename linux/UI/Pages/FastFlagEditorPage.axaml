@@ -73,28 +73,28 @@
                                     <CheckBox Theme="{DynamicResource Check}" Margin="-6,0,0,0" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Name}" />
 
                                     <TextBox Grid.Column="1" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" MinHeight="36" Padding="10,0"
-                                             Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Watermark="FFlagName" ui:Look.Error="{Binding HasNameError}" AutomationProperties.Name="Name" />
+                                             Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Watermark="FFlagName" ui:Look.Error="{Binding HasNameError}" AutomationProperties.Name="{ui:Tr Name}" />
 
                                     <!-- Value: a switch for booleans, a text box for everything else -->
                                     <Panel Grid.Column="2" Margin="12,0,0,0">
                                         <TextBox Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" MinHeight="36" Padding="10,0" IsVisible="{Binding !IsBool}"
-                                                 Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="value" ui:Look.Error="{Binding HasValueError}" AutomationProperties.Name="Value" />
+                                                 Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="{ui:Tr value}" ui:Look.Error="{Binding HasValueError}" AutomationProperties.Name="{ui:Tr Value}" />
                                         <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBool}" Margin="-4,0,0,0">
-                                            <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="Value" />
+                                            <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="{ui:Tr Value}" />
                                             <TextBlock Text="{Binding Value}" Theme="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Panel>
 
                                     <TextBlock Grid.Column="3" Text="{Binding KindText}" Theme="{DynamicResource Text.Muted}" Margin="12,0,0,0" VerticalAlignment="Center" />
 
-                                    <Button Grid.Column="4" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="Delete" AutomationProperties.Name="Delete">
+                                    <Button Grid.Column="4" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="{ui:Tr Delete}" AutomationProperties.Name="{ui:Tr Delete}">
                                         <ui:IconView Data="{StaticResource Icon.Trash}" />
                                     </Button>
 
                                     <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Error}" Theme="{DynamicResource Text.Muted}"
                                                Foreground="{DynamicResource Brush.Danger}" Margin="0,4,0,2" IsVisible="{Binding HasError}" />
                                     <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Theme="{DynamicResource Text.Muted}" Margin="0,4,0,2" IsVisible="{Binding IsIgnored}"
-                                               Text="Not on Roblox's list, so Roblox ignores it." />
+                                               Text="{ui:Tr 'Not on Roblox\'s list, so Roblox ignores it.'}" />
                                 </Grid>
                             </Border>
                         </DataTemplate>

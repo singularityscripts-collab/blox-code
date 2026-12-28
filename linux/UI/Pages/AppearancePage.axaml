@@ -37,7 +37,7 @@
     </UserControl.Resources>
     <ScrollViewer>
         <ui:PagePanel Margin="{DynamicResource Page.End}">
-            <ui:PageBand Title="Look" Description="Style, colours and motion." />
+            <ui:PageBand Title="Look" Description="Style, colours, motion and language." />
 
             <ui:Section Title="Style">
                 <ui:RowsPanel>
@@ -60,6 +60,16 @@
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
                 </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Language" Description="System follows the language of your desktop.">
+                <ui:Section.Actions>
+                    <ui:Flow>
+                        <RadioButton x:Name="LanguageSystem" Theme="{DynamicResource Segment}" GroupName="Language" Content="System" IsCheckedChanged="OnLanguageChanged" />
+                        <RadioButton x:Name="LanguageEnglish" Theme="{DynamicResource Segment}" GroupName="Language" Content="English" IsCheckedChanged="OnLanguageChanged" />
+                        <RadioButton x:Name="LanguagePortuguese" Theme="{DynamicResource Segment}" GroupName="Language" Content="Português" IsCheckedChanged="OnLanguageChanged" />
+                    </ui:Flow>
+                </ui:Section.Actions>
             </ui:Section>
 
             <ui:Section Title="Bit and motion">

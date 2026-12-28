@@ -17,6 +17,7 @@ public partial class FastFlagsPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         BuildSegments(GraphicsSegments, "graphics", GraphicsPresetText.Options, v => FastFlagPresets.ApplyGraphicsPreset(Enum.Parse<GraphicsPreset>(v!)));
         BuildSegments(MsaaSegments, "msaa", FastFlagPresets.MsaaModes, v => FastFlagPresets.MsaaSamples = v);
 
@@ -27,7 +28,7 @@ public partial class FastFlagsPage : UserControl
     {
         foreach (var (label, value) in options)
         {
-            var segment = new RadioButton { Content = label, GroupName = group + GetHashCode(), Tag = value };
+            var segment = new RadioButton { Content = L.T(label), GroupName = group + GetHashCode(), Tag = value };
             segment.Theme = Res.Theme("Segment");
             segment.IsCheckedChanged += (_, _) =>
             {
@@ -56,18 +57,18 @@ public partial class FastFlagsPage : UserControl
         if (GraphicsAdvisor.Recommended is { } recommended && GraphicsAdvisor.Gpu is { } gpu)
         {
             bool current = graphics == recommended;
-            RecommendRow.Title = $"For your {gpu.Describe()}, the best is {GraphicsPresetText.Name(recommended)}.";
+            RecommendRow.Title = L.F($"For your {gpu.Describe()}, the best is {GraphicsPresetText.Name(recommended)}.");
             RecommendRow.IsVisible = !current;
             if (current)
-                GraphicsHint.Text += $" It's the best one for your {gpu.Describe()}.";
+                GraphicsHint.Text += L.F($" It's the best one for your {gpu.Describe()}.");
         }
 
         int custom = Store.Settings.FastFlags.Keys.Count(k => !FastFlagPresets.PresetFlags.Contains(k));
         EditorSection.Description = custom switch
         {
-            0 => "For those who already know Fast Flags: add your own or paste a JSON.",
-            1 => "You have 1 flag of your own.",
-            _ => $"You have {custom} flags of your own.",
+            0 => L.T("For those who already know Fast Flags: add your own or paste a JSON."),
+            1 => L.T("You have 1 flag of your own."),
+            _ => L.F($"You have {custom} flags of your own."),
         };
     }
 

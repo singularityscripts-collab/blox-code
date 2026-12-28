@@ -42,8 +42,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" Click="OnRemoveMod" Tag="{Binding}" ToolTip.Tip="Remove this mod"
-                                            AutomationProperties.Name="Remove this mod">
+                                    <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" Click="OnRemoveMod" Tag="{Binding}" ToolTip.Tip="{ui:Tr 'Remove this mod'}"
+                                            AutomationProperties.Name="{ui:Tr 'Remove this mod'}">
                                         <ui:IconView Data="{StaticResource Icon.Trash}" />
                                     </Button>
                                     <TextBlock Text="{Binding}" Theme="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

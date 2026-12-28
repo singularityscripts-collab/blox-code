@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using BloxCode.Core;
 
 namespace BloxCode.Linux.UI;
 
@@ -22,7 +23,7 @@ public sealed class DialogBar : TemplatedControl
         base.OnApplyTemplate(e);
         if (e.NameScope.Find<Button>("PART_Close") is not { } close)
             return;
-        AutomationProperties.SetName(close, "Close");
+        AutomationProperties.SetName(close, L.T("Close"));
         close.Click += (_, args) =>
         {
             if (CloseClick is { } handler)

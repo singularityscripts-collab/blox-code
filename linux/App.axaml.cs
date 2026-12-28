@@ -66,6 +66,7 @@ public partial class App : Application
     private static async Task StartAsync(string[] args)
     {
         Store.Load();
+        SystemLanguage.Use(Store.Settings.Language);
         ThemeManager.Apply(Store.Settings.Theme);
         Updater.AfterUpgrade = () => DesktopIntegration.RefreshAfterUpgrade(Icon);
         Store.SettingsSaved += ScheduleFlagSync;
@@ -94,8 +95,8 @@ public partial class App : Application
         Updater.NoteInstalledVersion();
         // A newer AppImage opened by hand, next to an older installed copy: take its place, if they agree.
         if (launch is { Mode: LaunchMode.Menu, NoUpdate: false } && Updater.OlderInstalledCopy() is not null
-            && await MessageDialog.AskAsync(null, "Update the installed Blox Code?",
-                $"This AppImage is v{Updater.Current}, newer than the one installed. Updating keeps your settings and mods.", "Update now", "Not now"))
+            && await MessageDialog.AskAsync(null, L.T("Update the installed Blox Code?"),
+                L.F($"This AppImage is v{Updater.Current}, newer than the one installed. Updating keeps your settings and mods."), L.T("Update now"), L.T("Not now")))
         {
             if (Updater.ApplyUpgrade(launch.ForwardArgs))
             {
@@ -118,7 +119,7 @@ public partial class App : Application
         {
             case LaunchMode.Player:
                 if (Store.Settings.ConfirmLaunches && !launch.Quiet &&
-                    !await MessageDialog.AskAsync(null, "Launch Roblox?", "Something asked Blox Code to start Roblox.", "Launch", "Not now"))
+                    !await MessageDialog.AskAsync(null, L.T("Launch Roblox?"), L.T("Something asked Blox Code to start Roblox."), L.T("Launch"), L.T("Not now")))
                 {
                     Exit();
                     return;
@@ -127,9 +128,9 @@ public partial class App : Application
                 break;
 
             case LaunchMode.Uninstall:
-                if (launch.Quiet || await MessageDialog.AskAsync(null, "Uninstall Blox Code?",
-                        "This removes Blox Code, its menu entry and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay.",
-                        "Uninstall", "Cancel", danger: true))
+                if (launch.Quiet || await MessageDialog.AskAsync(null, L.T("Uninstall Blox Code?"),
+                        L.T("This removes Blox Code, its menu entry and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay."),
+                        L.T("Uninstall"), L.T("Cancel"), danger: true))
                 {
                     await DesktopIntegration.UninstallAsync();
                 }
@@ -161,14 +162,19 @@ public partial class App : Application
     {
         _testing = true;
         var (style, theme) = (Store.Settings.Style, Store.Settings.Theme);
+        bool animations = Store.Settings.Animations;
+        Store.Settings.Animations = Environment.GetEnvironmentVariable("BLOXCODE_UI_SHOTS") is null && animations;   // Not caught halfway in a picture.
         var window = new MainWindow();
         window.Show();
         await Task.Delay(TimeSpan.FromSeconds(1));
         int pages = 0;
+        foreach (var language in new[] { AppLanguage.English, AppLanguage.Portuguese })
         foreach (var (nextStyle, nextTheme) in new[] { (AppStyle.Manual, AppTheme.Light), (AppStyle.Manual, AppTheme.Dark), (AppStyle.Fase, AppTheme.Dark), (AppStyle.Fase, AppTheme.Light) })
         {
             Store.Settings.Style = nextStyle;
-            if (ThemeManager.Apply(nextTheme))
+            bool relabelled = L.IsPortuguese != (language == AppLanguage.Portuguese);
+            SystemLanguage.Use(language);
+            if (ThemeManager.Apply(nextTheme) || relabelled)
                 window = window.Reopen("Home");
             foreach (var tab in window.Shell.Tabs)
             {
@@ -177,15 +183,26 @@ public partial class App : Application
                 if (window.Shell.PageHost.Content is not Control { Bounds.Height: > 100 })
                     throw new InvalidOperationException($"{tab.Tag} didn't render in {nextStyle}, {nextTheme}");
                 pages++;
+                SaveShot(window, $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-{tab.Tag}");
             }
             window.ShowPage(new UI.Pages.FastFlagEditorPage(window));
             await Task.Delay(120);
         }
-        (Store.Settings.Style, Store.Settings.Theme) = (style, theme);
+        (Store.Settings.Style, Store.Settings.Theme, Store.Settings.Animations) = (style, theme, animations);
         Store.SaveSettings();
         Logger.Info("App::SelfTest", $"Menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages");
-        Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 2 styles, light and dark");
+        Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 2 styles, light and dark, in 2 languages");
         Exit(0);
+    }
+
+    /// <summary>With BLOXCODE_UI_SHOTS set to a folder, the UI test leaves a picture of each page there.</summary>
+    private static void SaveShot(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("BLOXCODE_UI_SHOTS") is not { Length: > 0 } folder)
+            return;
+        using var picture = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
+        picture.Render(window);
+        picture.Save(Path.Combine(Directory.CreateDirectory(folder).FullName, name + ".png"));
     }
 
     /// <summary>Opens the menu unless one is already open (that one is brought forward instead).</summary>

@@ -14,13 +14,14 @@ public partial class BehaviourPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         ConfirmLaunches.IsChecked = Store.Settings.ConfirmLaunches;
         AutoUpdate.IsChecked = Store.Settings.AutoUpdate;
         Location.IsChecked = Store.Settings.ShowServerLocation;
         Remember.IsChecked = Store.Settings.RememberGames;
         CheckNowButton.IsEnabled = Updater.IsConfigured;
         _syncing = false;
-        UpdateRow.Description = $"This is version {Updater.Current}.";
+        UpdateRow.Description = L.F($"This is version {Updater.Current}.");
         RefreshInstall();
     }
 
@@ -28,12 +29,12 @@ public partial class BehaviourPage : UserControl
     {
         bool installed = DesktopIntegration.IsInstalled;
         InstallRow.Description = installed
-            ? $"Installed at {Paths.Application}, with a menu entry. Roblox links open here."
+            ? L.F($"Installed at {Paths.Application}, with a menu entry. Roblox links open here.")
             : DesktopIntegration.CanInstall
-                ? "Not installed. Installing copies this AppImage to ~/.local/bin/bloxcode and adds the menu entry."
-                : "This is a build folder, not the AppImage; install from BloxCode-x86_64.AppImage.";
+                ? L.T("Not installed. Installing copies this AppImage to ~/.local/bin/bloxcode and adds the menu entry.")
+                : L.T("This is a build folder, not the AppImage; install from BloxCode-x86_64.AppImage.");
         RegisterButton.IsEnabled = installed;
-        ReinstallButton.Content = installed ? "Reinstall" : "Install";
+        ReinstallButton.Content = installed ? L.T("Reinstall") : L.T("Install");
         ReinstallButton.IsEnabled = DesktopIntegration.CanInstall;
         UninstallButton.IsEnabled = installed;
     }
@@ -51,26 +52,26 @@ public partial class BehaviourPage : UserControl
 
     private async void OnClearHistory(object? sender, RoutedEventArgs e)
     {
-        if (await MessageDialog.AskAsync(_window, "Clear your game history?", "Recent games on Home start over.", "Clear", "Cancel", danger: true))
+        if (await MessageDialog.AskAsync(_window, L.T("Clear your game history?"), L.T("Recent games on Home start over."), L.T("Clear"), L.T("Cancel"), danger: true))
             GameHistory.Clear();
     }
 
     private async void OnCheckNow(object? sender, RoutedEventArgs e)
     {
         CheckNowButton.IsEnabled = false;
-        UpdateRow.Description = "Checking...";
+        UpdateRow.Description = L.T("Checking...");
         try
         {
             var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
             if (update is null)
             {
-                UpdateRow.Description = $"You're on the latest version (v{Updater.Current}).";
+                UpdateRow.Description = L.F($"You're on the latest version (v{Updater.Current}).");
             }
             else if (!Paths.IsRunningInstalled)
             {
-                UpdateRow.Description = $"v{update.Version} is out. Install Blox Code first; the installed copy updates itself.";
+                UpdateRow.Description = L.F($"v{update.Version} is out. Install Blox Code first; the installed copy updates itself.");
             }
-            else if (await MessageDialog.AskAsync(_window, $"Update to v{update.Version}?", "Blox Code downloads the new AppImage, replaces itself and opens the menu again.", "Update", "Later"))
+            else if (await MessageDialog.AskAsync(_window, L.F($"Update to v{update.Version}?"), L.T("Blox Code downloads the new AppImage, replaces itself and opens the menu again."), L.T("Update"), L.T("Later")))
             {
                 App.Show(LaunchWindow.ForUpdate(update, new[] { "-menu" }));
                 _window.Close();
@@ -80,7 +81,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("BehaviourPage::CheckNow", ex.Message);
-            UpdateRow.Description = $"Couldn't check. {Updater.Explain(ex)}";
+            UpdateRow.Description = L.F($"Couldn't check. {Updater.Explain(ex)}");
         }
         CheckNowButton.IsEnabled = true;
     }
@@ -90,12 +91,12 @@ public partial class BehaviourPage : UserControl
         try
         {
             await DesktopIntegration.RegisterSchemesAsync();
-            await MessageDialog.ShowAsync(_window, "Done", "Roblox links open here now.");
+            await MessageDialog.ShowAsync(_window, L.T("Done"), L.T("Roblox links open here now."));
         }
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Register", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
     }
 
@@ -104,12 +105,12 @@ public partial class BehaviourPage : UserControl
         try
         {
             await DesktopIntegration.InstallAsync(App.Icon);
-            await MessageDialog.ShowAsync(_window, "Installed", "The menu entry, icon and link handler are in place.");
+            await MessageDialog.ShowAsync(_window, L.T("Installed"), L.T("The menu entry, icon and link handler are in place."));
         }
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Reinstall", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
         RefreshInstall();
         _window.RefreshFooter();
@@ -117,9 +118,9 @@ public partial class BehaviourPage : UserControl
 
     private async void OnUninstall(object? sender, RoutedEventArgs e)
     {
-        if (!await MessageDialog.AskAsync(_window, "Uninstall Blox Code?",
-                "This removes Blox Code, its menu entry, its settings and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay.",
-                "Uninstall", "Cancel", danger: true))
+        if (!await MessageDialog.AskAsync(_window, L.T("Uninstall Blox Code?"),
+                L.T("This removes Blox Code, its menu entry, its settings and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay."),
+                L.T("Uninstall"), L.T("Cancel"), danger: true))
             return;
 
         try
@@ -130,23 +131,23 @@ public partial class BehaviourPage : UserControl
         {
             Logger.Error("BehaviourPage::Uninstall", ex);
         }
-        await MessageDialog.ShowAsync(_window, "Uninstalled", "Blox Code is gone. Thanks for playing with Bit!");
+        await MessageDialog.ShowAsync(_window, L.T("Uninstalled"), L.T("Blox Code is gone. Thanks for playing with Bit!"));
         App.Exit();
     }
 
     private async void OnExportDiagnostics(object? sender, RoutedEventArgs e)
     {
-        ReportRow.Description = "Collecting...";
+        ReportRow.Description = L.T("Collecting...");
         try
         {
             string path = await Diagnostics.ExportAsync();
-            ReportRow.Description = $"Saved {path}";
+            ReportRow.Description = L.F($"Saved {path}");
             Shell.Open(Path.GetDirectoryName(path)!, _window);
         }
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::ExportDiagnostics", ex);
-            ReportRow.Description = $"Couldn't export: {ex.Message}";
+            ReportRow.Description = L.F($"Couldn't export: {ex.Message}");
         }
     }
 

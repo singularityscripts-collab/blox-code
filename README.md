@@ -81,7 +81,7 @@ Old cursors, old character sounds and emoji styles in one click, or your own cur
 | Sober's own options, explained | | ✓ |
 | Backup of settings, flags, profiles and mods in one file | ✓ | |
 | Dark and light themes | ✓ | ✓ |
-| Interface in English and Portuguese | ✓ | English |
+| Interface in English and Portuguese | ✓ | ✓ |
 
 ## Install
 

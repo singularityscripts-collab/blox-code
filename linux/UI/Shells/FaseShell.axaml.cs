@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using BloxCode.Core;
 
 namespace BloxCode.Linux.UI;
 
@@ -12,6 +13,7 @@ public partial class FaseShell : ShellFrame
     public FaseShell(MainWindow window) : base(window)
     {
         InitializeComponent();
+        Localizer.Apply(this);
         Chrome.MakeDragArea(window, TitleBar);
         _more = new[] { NavAppearance, NavBehaviour, NavAbout };
         foreach (var tab in Tabs)
@@ -35,8 +37,8 @@ public partial class FaseShell : ShellFrame
             tab.IsVisible = !folded;
         More.IsVisible = folded;
         var open = _more.FirstOrDefault(t => t.IsChecked == true);
-        MoreText.Text = open?.Content as string ?? "Setup";
-        Avalonia.Automation.AutomationProperties.SetName(More, open is null ? "Setup" : $"Setup, {open.Content}");
+        MoreText.Text = open?.Content as string ?? L.T("Setup");
+        Avalonia.Automation.AutomationProperties.SetName(More, open is null ? L.T("Setup") : L.F($"Setup, {open.Content}"));
         More.Classes.Set("open", open is not null);
 
         bool foot = height is 0 or >= 580;   // The version is also on About.

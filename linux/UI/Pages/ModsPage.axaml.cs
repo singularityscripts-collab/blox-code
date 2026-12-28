@@ -30,6 +30,7 @@ public partial class ModsPage : UserControl
     {
         _window = window;
         InitializeComponent();
+        Localizer.Apply(this);
         RowTexts.ShowPath(FolderPath, Paths.Modifications);
         _searchDelay.Tick += (_, _) =>
         {
@@ -40,7 +41,7 @@ public partial class ModsPage : UserControl
 
         foreach (var (label, match) in ApkAssets.Categories)
         {
-            var chip = new RadioButton { Content = label, GroupName = "assetCategory" + GetHashCode(), IsChecked = label == "All" };
+            var chip = new RadioButton { Content = L.T(label), GroupName = "assetCategory" + GetHashCode(), IsChecked = label == "All" };
             chip.Theme = Res.Theme("Segment");
             chip.IsCheckedChanged += (_, _) =>
             {
@@ -53,7 +54,7 @@ public partial class ModsPage : UserControl
 
         foreach (string tab in ModCatalog.Groups.Select(g => g.Key).Prepend(PresetsTab).Prepend(AllTab).Append(AdvancedTab))
         {
-            var segment = new RadioButton { Content = tab, GroupName = "modTabs" + GetHashCode(), IsChecked = tab == _tab, Theme = Res.Theme("Segment") };
+            var segment = new RadioButton { Content = L.T(tab), GroupName = "modTabs" + GetHashCode(), IsChecked = tab == _tab, Theme = Res.Theme("Segment") };
             segment.IsCheckedChanged += (_, _) =>
             {
                 if (segment.IsChecked != true) return;
@@ -68,7 +69,7 @@ public partial class ModsPage : UserControl
         foreach (var group in ModCatalog.Groups)
         {
             var rows = new RowsPanel();
-            var section = new Section { Title = group.Key, Content = rows };
+            var section = new Section { Title = L.T(group.Key), Content = rows };
             Body.Children.Insert(at++, section);
             _groups.Add((group.Key, section, rows));
         }
@@ -80,7 +81,7 @@ public partial class ModsPage : UserControl
 
     // ===== Pick-a-file slots =====
 
-    private const string AllTab = "All", PresetsTab = "Ready-made", AdvancedTab = "Files";
+    private const string AllTab = "All", PresetsTab = "Ready-made", AdvancedTab = "Files";   // Translated where they are shown.
     private string _tab = AllTab;
     private readonly List<(string Group, Section Section, RowsPanel Rows)> _groups = new();
 
@@ -116,23 +117,23 @@ public partial class ModsPage : UserControl
         PresetRows.Children.Clear();
 
         var cursor = ModPresets.CurrentCursor();
-        AddPreset("Mouse cursor", "Roblox's arrow from 2006 or 2013.", wide: true,
+        AddPreset(L.T("Mouse cursor"), L.T("Roblox's arrow from 2006 or 2013."), wide: true,
             Choices(ModPresets.CursorOptions.Select(o => (o.Label, o.Style == cursor, (Action)(() => PresetChange(() => ModPresets.SetCursor(o.Style)))))));
 
         foreach (var preset in ModPresets.Toggles)
         {
             var toggle = new CheckBox { IsChecked = ModPresets.IsOn(preset), Theme = Res.Theme("Toggle") };
             toggle.IsCheckedChanged += (_, _) => PresetChange(() => ModPresets.Set(preset, toggle.IsChecked == true));
-            AddPreset(preset.Title, preset.Description, wide: false, toggle);
+            AddPreset(L.T(preset.Title), L.T(preset.Description), wide: false, toggle);
         }
 
         var emoji = ModPresets.CurrentEmoji();
-        string emojiText = _emojiBusy ? "Downloading the font..."
-            : emoji is null ? "You have your own emoji font in the Mods folder; picking one here replaces it."
-            : "Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.";
+        string emojiText = _emojiBusy ? L.T("Downloading the font...")
+            : emoji is null ? L.T("You have your own emoji font in the Mods folder; picking one here replaces it.")
+            : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
         var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => _ = PickEmojiAsync(o.Style)))));
         emojiChoices.IsEnabled = !_emojiBusy;
-        var row = new SettingRow { Title = "Emoji style", Description = emojiText, Content = emojiChoices };
+        var row = new SettingRow { Title = L.T("Emoji style"), Description = emojiText, Content = emojiChoices };
         RowsPanel.SetWide(row, true);
         PresetRows.Children.Add(row);
     }
@@ -151,7 +152,7 @@ public partial class ModsPage : UserControl
         string group = "preset" + Guid.NewGuid().ToString("N");
         foreach (var (label, selected, pick) in options)
         {
-            var segment = new RadioButton { Content = label, GroupName = group, IsChecked = selected, Theme = Res.Theme("Segment") };
+            var segment = new RadioButton { Content = L.T(label), GroupName = group, IsChecked = selected, Theme = Res.Theme("Segment") };
             segment.IsCheckedChanged += (_, _) => { if (segment.IsChecked == true && !selected) pick(); };
             panel.Children.Add(segment);
         }
@@ -167,7 +168,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::PresetChange", ex.Message);
-            await MessageDialog.ShowAsync(_window, "Couldn't change that", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that"), ex.Message);
         }
         ApplyToSober();
     }
@@ -184,8 +185,8 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             Logger.Warn("ModsPage::PickEmoji", ex.Message);
-            await MessageDialog.ShowAsync(_window, "Couldn't change the emoji font",
-                ex is OperationCanceledException ? "The download took too long. Check your connection and try again." : ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change the emoji font"),
+                ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex.Message);
         }
         finally
         {
@@ -199,23 +200,23 @@ public partial class ModsPage : UserControl
         var buttons = new Flow();
         if (slot.Kind == ModKind.Sound)
         {
-            string tip = current is null ? "Play Roblox's sound" : "Play your sound";
+            string tip = current is null ? L.T("Play Roblox's sound") : L.T("Play your sound");
             var play = new Button { Width = 36, Height = 36, Padding = new Thickness(), Theme = Res.Theme("Button.Ghost"),
                 Content = new IconView { Data = Res.Get<Geometry>("Icon.Play"), Filled = true, Width = 13, Height = 13 } };
             ToolTip.SetTip(play, tip);
-            AutomationProperties.SetName(play, $"{tip}: {slot.Title}");
+            AutomationProperties.SetName(play, $"{tip}: {L.T(slot.Title)}");
             play.Click += async (_, _) => await PlaySoundAsync(slot, current);
             buttons.Children.Add(play);
         }
-        var choose = new Button { Content = "Change...", Theme = Res.Theme("Button.Secondary") };
-        ToolTip.SetTip(choose, "Choose a file");
-        AutomationProperties.SetName(choose, $"Choose a file for {slot.Title}");
+        var choose = new Button { Content = L.T("Change..."), Theme = Res.Theme("Button.Secondary") };
+        ToolTip.SetTip(choose, L.T("Choose a file"));
+        AutomationProperties.SetName(choose, L.F($"Choose a file for {L.T(slot.Title)}"));
         choose.Click += async (_, _) => await PickAsync(slot);
         buttons.Children.Add(choose);
         if (current is not null)
         {
-            var reset = new Button { Content = "Reset", Theme = Res.Theme("Button.Ghost") };
-            AutomationProperties.SetName(reset, $"Reset {slot.Title}");
+            var reset = new Button { Content = L.T("Reset"), Theme = Res.Theme("Button.Ghost") };
+            AutomationProperties.SetName(reset, L.F($"Reset {L.T(slot.Title)}"));
             reset.Click += (_, _) => Change(() => ModCatalog.Reset(slot), slot);
             buttons.Children.Add(reset);
         }
@@ -225,22 +226,22 @@ public partial class ModsPage : UserControl
     private Control SlotRow(ModSlot slot, bool alone)
     {
         string? current = ModCatalog.CurrentFile(slot);
-        var row = new SettingRow { Title = alone ? "" : slot.Title, Description = slot.Description, Picture = Preview(slot, current), Actions = alone ? null : SlotButtons(slot, current) };
+        var row = new SettingRow { Title = alone ? "" : L.T(slot.Title), Description = L.T(slot.Description), Picture = Preview(slot, current), Actions = alone ? null : SlotButtons(slot, current) };
         if (current is not null)
         {
             var info = new FileInfo(current);
             row.Status(ModPresets.OwnerOf(slot.Targets[0]) is { } preset
-                ? $"In use: {preset.Title}"
-                : $"Yours, {FormatSize(info.Length)}, changed {info.LastWriteTime:d MMM}", "Brush.Accent");
+                ? L.F($"In use: {L.T(preset.Title)}")
+                : L.F($"Yours, {FormatSize(info.Length)}, changed {info.LastWriteTime:d MMM}"), "Brush.Accent");
         }
         // Sober runs the Android client: say so when its package doesn't have this file at all.
         else if (_assets.Count > 0 && !_assets.Any(a => a.Path == slot.Targets[0]))
-            row.Status("Not in Roblox's Android files, so this may not change anything.", "Brush.Warning");
+            row.Status(L.T("Not in Roblox's Android files, so this may not change anything."), "Brush.Warning");
 
         RowsPanel.SetWide(row, alone);
         // A file from the file manager can be dropped anywhere on the row, which says so while it is over it.
         row.Background = Brushes.Transparent;
-        ToolTip.SetTip(row, $"{slot.FileTypes}. You can drop a file here.");
+        ToolTip.SetTip(row, L.F($"{slot.FileTypes}. You can drop a file here."));
         DragDrop.SetAllowDrop(row, true);
         void Outline(bool yes) => AdornerLayer.SetAdorner(row, yes ? new FocusRing { IsHitTestVisible = false } : null);
         row.AddHandler(DragDrop.DragOverEvent, (_, e) =>
@@ -302,14 +303,14 @@ public partial class ModsPage : UserControl
         {
             if (ApkAssets.FindApk() is not { } apk)
             {
-                await MessageDialog.ShowAsync(_window, "Nothing to play yet", "Roblox's own sounds show up here after Sober has run once.");
+                await MessageDialog.ShowAsync(_window, L.T("Nothing to play yet"), L.T("Roblox's own sounds show up here after Sober has run once."));
                 return;
             }
             file = Path.Combine(Paths.Cache, "sound-preview", Path.GetFileName(slot.Targets[0]));
             try { await Task.Run(() => ApkAssets.Extract(apk, slot.Targets[0], file)); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                await MessageDialog.ShowAsync(_window, "Couldn't read Roblox's sound", ex.Message);
+                await MessageDialog.ShowAsync(_window, L.T("Couldn't read Roblox's sound"), ex.Message);
                 return;
             }
         }
@@ -318,14 +319,14 @@ public partial class ModsPage : UserControl
             : Proc.Which("paplay") is { } pa ? Proc.Detach(pa, file)
             : Proc.Which("ffplay") is { } ff && Proc.Detach(ff, "-nodisp", "-autoexit", "-loglevel", "quiet", file);
         if (!started)
-            await MessageDialog.ShowAsync(_window, "No sound player found", "Blox Code plays previews with pw-play, paplay or ffplay; none of them is installed.");
+            await MessageDialog.ShowAsync(_window, L.T("No sound player found"), L.T("Blox Code plays previews with pw-play, paplay or ffplay; none of them is installed."));
     }
 
     private async void OnResetAll(object? sender, RoutedEventArgs e)
     {
         var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
-        if (count == 0 || !await MessageDialog.AskAsync(_window, count == 1 ? "Reset 1 mod?" : $"Reset {count} mods?",
-                "Roblox's own cursor, sounds, font and emoji come back. Files you added yourself stay.", "Reset all", "Cancel"))
+        if (count == 0 || !await MessageDialog.AskAsync(_window, count == 1 ? "Reset 1 mod?" : L.F($"Reset {count} mods?"),
+                L.T("Roblox's own cursor, sounds, font and emoji come back. Files you added yourself stay."), L.T("Reset all"), L.T("Cancel")))
             return;
         foreach (var preset in presets)
             ModPresets.Set(preset, false);
@@ -348,14 +349,14 @@ public partial class ModsPage : UserControl
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null || !storage.CanOpen)
         {
-            await MessageDialog.ShowAsync(_window, "No file picker here",
-                $"Copy your file to this path instead, then come back:\n\n{Path.Combine(Paths.Modifications, slot.Targets[0])}");
+            await MessageDialog.ShowAsync(_window, L.T("No file picker here"),
+                L.F($"Copy your file to this path instead, then come back:\n\n{Path.Combine(Paths.Modifications, slot.Targets[0])}"));
             return;
         }
 
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = $"Choose a file for {slot.Title}",
+            Title = L.F($"Choose a file for {L.T(slot.Title)}"),
             AllowMultiple = false,
             FileTypeFilter = new[] { new FilePickerFileType(slot.FileTypes) { Patterns = slot.Extensions.Select(x => "*" + x).ToArray() } },
         });
@@ -390,7 +391,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::Change", ex.Message);
-            await MessageDialog.ShowAsync(_window, "Couldn't change that mod", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
         }
         ApplyToSober();
     }
@@ -399,7 +400,7 @@ public partial class ModsPage : UserControl
 
     private async Task LoadAssetsAsync()
     {
-        AssetsCard.Description = "Reading Roblox's files...";
+        AssetsCard.Description = L.T("Reading Roblox's files...");
         try
         {
             var (apk, assets) = await Task.Run(() =>
@@ -409,14 +410,14 @@ public partial class ModsPage : UserControl
             });
             _assets = assets;
             AssetsCard.Description = apk is null
-                ? "Roblox's files show up here after Sober has run once (it downloads Roblox on first start)."
-                : $"{assets.Count:N0} files in Roblox's package.";
+                ? L.T("Roblox's files show up here after Sober has run once (it downloads Roblox on first start).")
+                : L.F($"{assets.Count:N0} files in Roblox's package.");
         }
         catch (Exception ex)
         {
             Logger.Error("ModsPage::LoadAssets", ex);
             _assets = new();
-            AssetsCard.Description = $"Couldn't read Roblox's package: {ex.Message}";
+            AssetsCard.Description = L.F($"Couldn't read Roblox's package: {ex.Message}");
         }
         AssetsBody.IsVisible = _assets.Count > 0;
         ShowAssets();
@@ -446,7 +447,7 @@ public partial class ModsPage : UserControl
         var row = AssetList.SelectedItem as AssetRow;
         ReplaceButton.IsEnabled = row is not null;
         RestoreButton.IsEnabled = row is { IsModded: true };
-        SelectedRow.Title = row?.Name ?? "Pick a file to change it";
+        SelectedRow.Title = row?.Name ?? L.T("Pick a file to change it");
         SelectedRow.Description = row?.Folder ?? "";
     }
 
@@ -468,8 +469,8 @@ public partial class ModsPage : UserControl
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storage is null || !storage.CanOpen)
         {
-            await MessageDialog.ShowAsync(_window, "No file picker here",
-                $"Copy your file to this path instead (same name), then come back:\n\n{Path.Combine(Paths.Modifications, row.Path)}");
+            await MessageDialog.ShowAsync(_window, L.T("No file picker here"),
+                L.F($"Copy your file to this path instead (same name), then come back:\n\n{Path.Combine(Paths.Modifications, row.Path)}"));
             return;
         }
 
@@ -478,7 +479,7 @@ public partial class ModsPage : UserControl
             string extension = Path.GetExtension(row.Path);
             var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = $"Replace {row.Name}",
+                Title = L.F($"Replace {row.Name}"),
                 AllowMultiple = false,
                 FileTypeFilter = extension.Length > 0
                     ? new[] { new FilePickerFileType($"{extension} files") { Patterns = new[] { "*" + extension } }, FilePickerFileTypes.All }
@@ -501,7 +502,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("ModsPage::Replace", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't add that mod", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't add that mod"), ex.Message);
             return;
         }
 
@@ -522,7 +523,7 @@ public partial class ModsPage : UserControl
         ModList.ItemsSource = mods;
         EmptyText.IsVisible = mods.Count == 0;
         RemoveAllButton.IsVisible = mods.Count > 0;
-        AppliedCard.Title = mods.Count == 0 ? "Your files" : $"Your files ({mods.Count})";
+        AppliedCard.Title = mods.Count == 0 ? L.T("Your files") : L.F($"Your files ({mods.Count})");
     }
 
     /// <summary>Pushes the Modifications folder into Sober now, so a plain Sober start has the mods too.</summary>
@@ -532,13 +533,14 @@ public partial class ModsPage : UserControl
         {
             var result = ModSync.Sync();
             SyncText.Text = result.Failed.Count > 0
-                ? (result.Failed.Count == 1 ? "1 file" : $"{result.Failed.Count} files") + " couldn't be copied into Sober (is Roblox open?). Blox Code retries on the next launch."
-                : "Applied to Sober. Restart Roblox if it's open.";
+                ? (result.Failed.Count == 1 ? L.T("1 file couldn't be copied into Sober (is Roblox open?).") : L.F($"{result.Failed.Count} files couldn't be copied into Sober (is Roblox open?)."))
+                    + " " + L.T("Blox Code retries on the next launch.")
+                : L.T("Applied to Sober. Restart Roblox if it's open.");
         }
         catch (Exception ex)
         {
             Logger.Error("ModsPage::ApplyToSober", ex);
-            SyncText.Text = $"Couldn't apply to Sober yet: {ex.Message}";
+            SyncText.Text = L.F($"Couldn't apply to Sober yet: {ex.Message}");
         }
         SyncText.IsVisible = true;
         RefreshMods();
@@ -556,7 +558,7 @@ public partial class ModsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await MessageDialog.ShowAsync(_window, "Couldn't remove that mod", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't remove that mod"), ex.Message);
             return;
         }
         ApplyToSober();
@@ -571,8 +573,8 @@ public partial class ModsPage : UserControl
     private async void OnRemoveAll(object? sender, RoutedEventArgs e)
     {
         var mods = ModSync.ListMods();
-        if (mods.Count == 0 || !await MessageDialog.AskAsync(_window, $"Remove all {mods.Count} mods?",
-                "Your files are deleted from the Modifications folder and Roblox's originals come back.", "Remove all", "Cancel", danger: true))
+        if (mods.Count == 0 || !await MessageDialog.AskAsync(_window, L.F($"Remove all {mods.Count} mods?"),
+                L.T("Your files are deleted from the Modifications folder and Roblox's originals come back."), L.T("Remove all"), L.T("Cancel"), danger: true))
             return;
 
         foreach (string rel in mods)

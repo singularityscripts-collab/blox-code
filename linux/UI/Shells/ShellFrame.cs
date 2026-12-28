@@ -53,7 +53,7 @@ public abstract class ShellFrame : UserControl
     protected static void SetMaximized(Button button, IconView icon, bool maximized)
     {
         icon.Data = Res.Get<Avalonia.Media.Geometry>(maximized ? "Icon.Restore" : "Icon.Maximize");
-        ToolTip.SetTip(button, maximized ? "Restore" : "Maximize");
+        ToolTip.SetTip(button, maximized ? L.T("Restore") : L.T("Maximize"));
     }
 
     public void RefreshMascot() => Mascot.IsAnimated = Store.Settings.AnimateMascot;

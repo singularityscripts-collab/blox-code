@@ -10,6 +10,7 @@ public partial class ManualShell : ShellFrame
     public ManualShell(MainWindow window) : base(window)
     {
         InitializeComponent();
+        Localizer.Apply(this);
         Chrome.MakeDragArea(window, TitleBar);
         Chrome.MakeDragArea(window, Brand);
         SizeChanged += (_, _) => FitStatus();

@@ -33,12 +33,12 @@ public static class Shell
             }
 
             if (!opened)
-                await MessageDialog.ShowAsync(owner, "Couldn't open that", $"Nothing on this system opens it. Here's the path:\n\n{target}");
+                await MessageDialog.ShowAsync(owner, L.T("Couldn't open that"), L.F($"Nothing on this system opens it. Here's the path:\n\n{target}"));
         }
         catch (Exception ex)
         {
             Logger.Warn("Shell::Open", $"{target}: {ex.Message}");
-            await MessageDialog.ShowAsync(owner, "Couldn't open that", $"{target}\n\n{ex.Message}");
+            await MessageDialog.ShowAsync(owner, L.T("Couldn't open that"), $"{target}\n\n{ex.Message}");
         }
     }
 

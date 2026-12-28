@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using BloxCode.Core;
 
 namespace BloxCode.Linux.UI;
 
@@ -13,9 +14,9 @@ public static class CommandRow
 {
     public static Control Create(string command)
     {
-        var copy = new Button { Content = "Copy", Theme = Res.Theme("Button.Ghost"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var copy = new Button { Content = L.T("Copy"), Theme = Res.Theme("Button.Ghost"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         copy.Click += async (_, _) =>
-            copy.Content = await Shell.CopyAsync(TopLevel.GetTopLevel(copy) as Window, command) ? "Copied" : "Copy failed";
+            copy.Content = await Shell.CopyAsync(TopLevel.GetTopLevel(copy) as Window, command) ? L.T("Copied") : L.T("Copy failed");
 
         var text = new SelectableTextBlock
         {

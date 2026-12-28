@@ -21,7 +21,7 @@ public partial class LaunchWindow : Window
     private readonly Stopwatch _still = Stopwatch.StartNew();   // Since what is shown last changed.
     private readonly OpeningView _view = OpeningView.ForStyle();
 
-    private OpeningState _state = new("Getting ready");
+    private OpeningState _state = new(L.T("Getting ready"));
     private bool _finished;
     private bool _closed;
     private string[]? _continueArgs;
@@ -29,6 +29,7 @@ public partial class LaunchWindow : Window
     public LaunchWindow()
     {
         InitializeComponent();
+        Localizer.Apply(this);
         ViewHost.Content = _view;
         _view.Cancel.Click += OnCancel;
         _view.SetVersion($"Blox Code {Updater.Current}");
@@ -74,7 +75,7 @@ public partial class LaunchWindow : Window
     public static LaunchWindow ForSoberInstall(Action done)
     {
         var window = new LaunchWindow { WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        window._view.SetVersion("From Flathub, for your user");
+        window._view.SetVersion(L.T("From Flathub, for your user"));
         window.Opened += async (_, _) => await window.RunSoberInstallAsync(done);
         return window;
     }
@@ -91,8 +92,8 @@ public partial class LaunchWindow : Window
 
             if (launcher.SoberVersion is { } version)
                 _view.SetVersion($"Sober {version}, Blox Code {Updater.Current}");
-            Succeed(launch.NoLaunch ? "Sober is ready" : "Roblox is running",
-                launcher.FailedMods.Count switch { 0 => "", 1 => "One mod couldn't be applied; the log says which.", var n => $"{n} mods couldn't be applied; the log says which." });
+            Succeed(launch.NoLaunch ? L.T("Sober is ready") : L.T("Roblox is running"),
+                launcher.FailedMods.Count switch { 0 => "", 1 => L.T("One mod couldn't be applied; the log says which."), var n => L.F($"{n} mods couldn't be applied; the log says which.") });
             if (launcher.LaunchedAt is { } launchedAt && SoberActivity.IsWanted)
                 WatchSober(launchedAt);
             await Task.Delay(1400);
@@ -106,10 +107,10 @@ public partial class LaunchWindow : Window
         {
             Logger.Error("LaunchWindow::RunLaunch", ex);
             if (ex is SoberMissingException)
-                Fail("Sober isn't ready", ex.Message, "Open Blox Code", OpenMenu);
+                Fail(L.T("Sober isn't ready"), ex.Message, L.T("Open Blox Code"), OpenMenu);
             else
-                Fail(Describe(ex), ex is SoberLaunchException { Output: { Length: > 0 } output } ? output.Split('\n').Last() : "The log has the details.",
-                    "Try again", () => Again(launch));
+                Fail(Describe(ex), ex is SoberLaunchException { Output: { Length: > 0 } output } ? output.Split('\n').Last() : L.T("The log has the details."),
+                    L.T("Try again"), () => Again(launch));
         }
     }
 
@@ -124,7 +125,7 @@ public partial class LaunchWindow : Window
 
     private async Task<InstanceLock?> WaitForGateAsync()
     {
-        OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, "Waiting for another Blox Code launch to finish"));
+        OnProgress(new BootstrapProgress(BootstrapPhase.Connecting, L.T("Waiting for another Blox Code launch to finish")));
         return await InstanceLock.AcquireAsync("launch", TimeSpan.FromMinutes(3), _cts.Token);
     }
 
@@ -133,15 +134,15 @@ public partial class LaunchWindow : Window
         try
         {
             var progress = new Progress<(long Done, long Total)>(p =>
-                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, "Updating Blox Code",
-                    p.Total > 0 ? (double)p.Done / p.Total : null, $"{p.Done / 1048576.0:0.0} MB of {p.Total / 1048576.0:0} MB")));
+                OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.T("Updating Blox Code"),
+                    p.Total > 0 ? (double)p.Done / p.Total : null, L.F($"{p.Done / 1048576.0:0.0} MB of {p.Total / 1048576.0:0} MB"))));
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, "Updating Blox Code"));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Downloading, L.T("Updating Blox Code")));
             string file = await Updater.DownloadAsync(App.Http, update, progress, _cts.Token);
 
-            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, "Updating Blox Code"));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Updating Blox Code")));
             Updater.LaunchUpgrade(file, forwardArgs);
-            Succeed($"Updated to v{update.Version}", "Opening it again...");
+            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again..."));
             await Task.Delay(900);
             App.Exit();
         }
@@ -153,8 +154,8 @@ public partial class LaunchWindow : Window
         {
             Logger.Error("LaunchWindow::RunUpdate", ex);
             _continueArgs = forwardArgs;
-            Fail($"Couldn't update Blox Code. {Updater.Explain(ex)}", "You can keep going on this version; it'll try again next time.",
-                "Continue", () => OnCancel(this, new RoutedEventArgs()), close: false);
+            Fail(L.F($"Couldn't update Blox Code. {Updater.Explain(ex)}"), L.T("You can keep going on this version; it'll try again next time."),
+                L.T("Continue"), () => OnCancel(this, new RoutedEventArgs()), close: false);
         }
     }
 
@@ -163,7 +164,7 @@ public partial class LaunchWindow : Window
         try
         {
             await Sober.InstallAsync(new Progress<BootstrapProgress>(OnProgress), _cts.Token);
-            Succeed("Sober is installed");
+            Succeed(L.T("Sober is installed"));
             done();
             await Task.Delay(1400);
             SafeClose();
@@ -175,7 +176,7 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunSoberInstall", ex);
-            Fail("Couldn't install Sober", Describe(ex), "Close", SafeClose, close: false);
+            Fail(L.T("Couldn't install Sober"), Describe(ex), L.T("Close"), SafeClose, close: false);
         }
     }
 
@@ -183,20 +184,20 @@ public partial class LaunchWindow : Window
     {
         try
         {
-            foreach (string status in new[] { "Looking for Sober", "Checking Sober's settings" })
+            foreach (string status in new[] { L.T("Looking for Sober"), L.T("Checking Sober's settings") })
             {
                 OnProgress(new BootstrapProgress(BootstrapPhase.Checking, status));
                 await Task.Delay(1200, _cts.Token);
             }
             for (int i = 0; i <= 100; i++)
             {
-                string step = i < 55 ? "Applying your Fast Flags" : "Syncing mods";
+                string step = i < 55 ? L.T("Applying your Fast Flags") : L.T("Syncing mods");
                 OnProgress(new BootstrapProgress(i < 55 ? BootstrapPhase.Downloading : BootstrapPhase.Installing, step, i / 100.0));
                 await Task.Delay(45, _cts.Token);
             }
-            OnProgress(new BootstrapProgress(BootstrapPhase.Launching, "Starting Sober", 1));
+            OnProgress(new BootstrapProgress(BootstrapPhase.Launching, L.T("Starting Sober"), 1));
             await Task.Delay(900, _cts.Token);
-            Succeed("That was the preview", "Nothing was opened.");
+            Succeed(L.T("That was the preview"), L.T("Nothing was opened."));
         }
         catch (OperationCanceledException)
         {
@@ -232,14 +233,14 @@ public partial class LaunchWindow : Window
             _view.Step();
         // A minute without anything new to show: say that it is still at it.
         if (!_finished && _still.Elapsed > TimeSpan.FromMinutes(1))
-            _view.Show(_state with { Detail = "It is taking longer than usual. You can leave it open." });
+            _view.Show(_state with { Detail = L.T("It is taking longer than usual. You can leave it open.") });
     }
 
     private void Succeed(string message, string detail = "")
     {
         _finished = true;
         Present(new OpeningState(message, detail, 1, MascotMood.Happy, OpeningStage.Done));
-        _view.Cancel.Content = "Close";
+        _view.Cancel.Content = L.T("Close");
     }
 
     /// <summary>What went wrong, what to do about it, and the first choice, on Enter.</summary>
@@ -272,10 +273,10 @@ public partial class LaunchWindow : Window
     private static string Describe(Exception ex) => ex switch
     {
         SoberMissingException or SoberLaunchException or SoberConfigException => ex.Message,
-        HttpRequestException http => $"Network error: {http.Message}",
+        HttpRequestException http => L.F($"Network error: {http.Message}"),
         TimeoutException timeout => timeout.Message,
-        OperationCanceledException => "The connection took too long. Check it and try again.",
-        IOException io => $"A file couldn't be written or read: {io.Message}",
+        OperationCanceledException => L.T("The connection took too long. Check it and try again."),
+        IOException io => L.F($"A file couldn't be written or read: {io.Message}"),
         _ => ex.Message,
     };
 

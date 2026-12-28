@@ -34,7 +34,7 @@ public sealed record HomeGame(PlayedGame Info)
     }
 
     /// <summary>The full name and who made it.</summary>
-    public string Details => Info.Name + (Info.Creator is { Length: > 0 } by ? $" by {by}" : "");
+    public string Details => Info.Name + (Info.Creator is { Length: > 0 } by ? L.F($" by {by}") : "");
 
     private static readonly Dictionary<string, Bitmap> Pictures = new();   // By address, while the app is open.
 

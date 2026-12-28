@@ -37,7 +37,7 @@ public sealed class Settings
     public bool PrefetchUpdates { get; set; } = true;
     public bool ConfirmLaunches { get; set; }
     public bool AutoUpdate { get; set; } = true;
-    /// <summary>Windows: the interface's language; System follows Windows.</summary>
+    /// <summary>The interface's language; System follows Windows, or the desktop on Linux.</summary>
     public AppLanguage Language { get; set; } = AppLanguage.System;
     /// <summary>Windows: show the game being played on the Discord profile.</summary>
     public bool DiscordRichPresence { get; set; } = true;

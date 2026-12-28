@@ -3,6 +3,14 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.18.0 — O Linux em português
+
+### Em português (Linux)
+
+- **O Blox Code do Linux agora fala português.** Ele segue o idioma do seu Linux, e você pode trocar em
+  **Aparência → Idioma**: Sistema, English ou Português.
+- Números, datas e as mensagens de erro também seguem o idioma escolhido.
+
 ## 1.17.0 — O visual novo chegou ao Linux
 
 ### Visual novo (Linux)

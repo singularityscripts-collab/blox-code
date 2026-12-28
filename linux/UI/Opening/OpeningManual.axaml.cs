@@ -12,7 +12,11 @@ public partial class OpeningManual : OpeningView
     private bool _loops;
     private int _step;
 
-    public OpeningManual() => InitializeComponent();
+    public OpeningManual()
+    {
+        InitializeComponent();
+        Localizer.Apply(this);
+    }
 
     public override Button Cancel => CancelButton;
     public override Control Bar => Header;

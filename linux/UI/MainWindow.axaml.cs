@@ -35,6 +35,8 @@ public partial class MainWindow : Window
         };
 
         InitializeComponent();
+
+        Localizer.Apply(this);
         Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
         Root.Children.Insert(0, Shell);
         Chrome.AddResizeGrips(this, Root);
@@ -111,19 +113,20 @@ public partial class MainWindow : Window
         int flags = Store.Settings.FastFlags.Count, mods = ModSync.ListMods().Count;
         string sober = _sober?.State switch
         {
-            SoberState.Installed => $" Sober {_sober.Version ?? "is ready"} on {Distro.Current.Name}, with {flags} Fast Flag{(flags == 1 ? "" : "s")} and {mods} mod{(mods == 1 ? "" : "s")}.",
-            SoberState.NotInstalled => $" Sober isn't installed on {Distro.Current.Name} yet.",
-            SoberState.NoFlatpak => $" Flatpak isn't installed on {Distro.Current.Name}.",
-            _ => $" Running on {Distro.Current.Name}.",
+            SoberState.Installed => " " + (_sober.Version is { } version ? L.F($"Sober {version} on {Distro.Current.Name}, with") : L.F($"Sober is ready on {Distro.Current.Name}, with"))
+                + " " + (flags == 1 ? L.T("1 Fast Flag") : L.F($"{flags} Fast Flags")) + " " + (mods == 1 ? L.T("and 1 mod.") : L.F($"and {mods} mods.")),
+            SoberState.NotInstalled => L.F($" Sober isn't installed on {Distro.Current.Name} yet."),
+            SoberState.NoFlatpak => L.F($" Flatpak isn't installed on {Distro.Current.Name}."),
+            _ => L.F($" Running on {Distro.Current.Name}."),
         };
-        Shell.SetStatus((installed ? "Blox Code opens Roblox links." : "Blox Code isn't installed yet.") + sober,
-            $"Version {Updater.Current}" + (installed ? "" : ", portable"));
+        Shell.SetStatus((installed ? L.T("Blox Code opens Roblox links.") : L.T("Blox Code isn't installed yet.")) + sober,
+            L.F($"Version {Updater.Current}") + (installed ? "" : L.T(", portable")));
     }
 
     /// <summary>Says something in the line at the bottom for a while: that a change was saved.</summary>
     public void Say(string text)
     {
-        Shell.SetStatus(text, $"Version {Updater.Current}");
+        Shell.SetStatus(text, L.F($"Version {Updater.Current}"));
         _said?.Stop();
         _said = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         _said.Tick += (_, _) =>

@@ -16,7 +16,8 @@ public partial class LaunchMenuWindow : Window
     public LaunchMenuWindow()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {Updater.Current}";
+        Localizer.Apply(this);
+        VersionText.Text = L.F($"Version {Updater.Current}");
         LaunchSummary.Text = LaunchMenu.Summary();
         SourceButton.IsVisible = Updater.Homepage is not null;
         Chrome.MakeDragArea(this, Root, maximizeOnDoubleClick: false);
@@ -55,8 +56,8 @@ public partial class LaunchMenuWindow : Window
     private async void OnWhatsNew(object? sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        await MessageDialog.ShowAsync(this, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
-            notes?.Body ?? "This build has no notes.");
+        await MessageDialog.ShowAsync(this, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
+            notes?.Body ?? L.T("This build has no notes."));
     }
 
     private void OnSource(object? sender, RoutedEventArgs e)

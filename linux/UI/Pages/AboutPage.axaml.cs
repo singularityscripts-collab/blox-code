@@ -12,7 +12,8 @@ public partial class AboutPage : UserControl
     public AboutPage()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {Updater.Current}, on {Distro.Current.Name}";
+        Localizer.Apply(this);
+        VersionText.Text = L.F($"Version {Updater.Current}, on {Distro.Current.Name}");
         // Bit beside the words, or over them when the window is narrow.
         Columns.SizeChanged += (_, _) =>
         {
@@ -38,8 +39,8 @@ public partial class AboutPage : UserControl
     private async void OnChangelog(object? sender, RoutedEventArgs e)
     {
         var notes = ReleaseNotes.For(Updater.Current);
-        await MessageDialog.ShowAsync(Owner, $"What's new in v{Updater.Current}" + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
-            notes?.Body ?? "This build has no notes.");
+        await MessageDialog.ShowAsync(Owner, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
+            notes?.Body ?? L.T("This build has no notes."));
     }
 
     private void OnSober(object? sender, RoutedEventArgs e) => Shell.Open("https://sober.vinegarhq.org/", Owner);

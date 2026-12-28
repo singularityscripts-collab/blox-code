@@ -22,40 +22,40 @@ public sealed class SoberLauncher(LaunchSettings launch, IProgress<BootstrapProg
     {
         const string ident = "SoberLauncher::Run";
 
-        Report(BootstrapPhase.Connecting, "Looking for Sober");
+        Report(BootstrapPhase.Connecting, L.T("Looking for Sober"));
         var status = await Sober.DetectAsync(ct);
         switch (status.State)
         {
             case SoberState.NoFlatpak:
-                throw new SoberMissingException("Flatpak isn't installed, and Sober needs it. Open Blox Code to see how to install it.");
+                throw new SoberMissingException(L.T("Flatpak isn't installed, and Sober needs it. Open Blox Code to see how to install it."));
             case SoberState.NotInstalled:
-                throw new SoberMissingException("Sober isn't installed yet. Open Blox Code and click Install Sober.");
+                throw new SoberMissingException(L.T("Sober isn't installed yet. Open Blox Code and click Install Sober."));
         }
         SoberVersion = status.Version;
         Logger.Info(ident, $"Sober {status.Version ?? "?"} ({status.Installation ?? "?"})");
 
-        Report(BootstrapPhase.Installing, "Applying your Fast Flags", 0.4);
+        Report(BootstrapPhase.Installing, L.T("Applying your Fast Flags"), 0.4);
         ct.ThrowIfCancellationRequested();
         SoberConfig.ApplyFastFlags();
 
-        Report(BootstrapPhase.Installing, "Syncing mods", 0.7);
+        Report(BootstrapPhase.Installing, L.T("Syncing mods"), 0.7);
         ct.ThrowIfCancellationRequested();
         ApkAssets.RefreshCustomFont();
         FailedMods = ModSync.Sync().Failed;
 
         if (launch.NoLaunch)
         {
-            Report(BootstrapPhase.Done, "Sober is ready", 1);
+            Report(BootstrapPhase.Done, L.T("Sober is ready"), 1);
             return;
         }
 
         if (Sober.IsRunning)
             Logger.Info(ident, "Sober is already running; new settings apply the next time it starts");
 
-        Report(BootstrapPhase.Launching, "Starting Sober", 1);
+        Report(BootstrapPhase.Launching, L.T("Starting Sober"), 1);
         LaunchedAt = DateTime.UtcNow;
         await Sober.LaunchAsync(launch.RobloxArgs, ct);
-        Report(BootstrapPhase.Done, "Roblox is running", 1);
+        Report(BootstrapPhase.Done, L.T("Roblox is running"), 1);
     }
 
     private void Report(BootstrapPhase phase, string status, double? fraction = null) =>

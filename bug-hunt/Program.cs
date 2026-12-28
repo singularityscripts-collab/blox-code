@@ -1527,7 +1527,7 @@ Check("I5", "todo texto do app tem tradução, com os mesmos espaços para valor
     while (root is not null && !File.Exists(Path.Combine(root.FullName, "windows", "BloxCode.csproj")))
         root = root.Parent;
     Expect(root is not null, "não achei o código-fonte");
-    var files = new[] { "windows", "shared" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(root!.FullName, d), "*.*", SearchOption.AllDirectories))
+    var files = new[] { "windows", "linux", "shared" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(root!.FullName, d), "*.*", SearchOption.AllDirectories))
         .Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\")).ToList();
 
     var missing = new List<string>();
@@ -1538,11 +1538,11 @@ Check("I5", "todo texto do app tem tradução, com os mesmos espaços para valor
             if (KeyAt(code, call.Index + call.Length, call.Value.Contains('$')) is var key && !pt.ContainsKey(key))
                 missing.Add($"{Path.GetFileName(file)}: {key}");
     }
-    foreach (string file in files.Where(f => f.EndsWith(".xaml")))
+    foreach (string file in files.Where(f => f.EndsWith("xaml")))
         foreach (var element in System.Xml.Linq.XDocument.Load(file).Descendants())
-            foreach (var a in element.Attributes().Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "ToolTip" or "Title" or "Description" or "AutomationProperties.Name"
+            foreach (var a in element.Attributes().Where(a => a.Name.LocalName is "Text" or "Content" or "Header" or "ToolTip" or "Title" or "Description" or "AutomationProperties.Name" or "ToolTip.Tip" or "Watermark"
                                                               || (a.Name.LocalName == "Tag" && element.Name.LocalName == "TextBox")))
-                if (!a.Value.StartsWith('{') && System.Text.RegularExpressions.Regex.IsMatch(a.Value, @"\p{L}{2}") && !pt.ContainsKey(a.Value))
+                if (a.Value.StartsWith("{ui:Tr ") ? !pt.ContainsKey(System.Text.RegularExpressions.Regex.Replace(a.Value[7..^1], "^Text=", "").Trim('\'').Replace(@"\'", "'")) : !a.Value.StartsWith('{') && System.Text.RegularExpressions.Regex.IsMatch(a.Value, @"\p{L}{2}") && !pt.ContainsKey(a.Value))
                     missing.Add($"{Path.GetFileName(file)}: {a.Value}");
     foreach (string name in Enum.GetNames<GraphicsPreset>().Concat(Enum.GetNames<AccentColor>()).Concat(Enum.GetNames<LaunchTheme>()))
         if (!pt.ContainsKey(name))

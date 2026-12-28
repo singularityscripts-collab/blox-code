@@ -133,8 +133,8 @@ public abstract class HomePage : UserControl
             var history = Store.Settings.RememberGames ? GameHistory.Load() : new();
             var games = GameHistory.Recent(MostGames, history).Select(g => new HomeGame(g)).ToList();
             var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
-            WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : $"{GameHistory.Duration(week.Total)} this week";
-            ShowGames(games, WeekShort.Length > 0 && week.TopGame is { } top && games.Count > 1 ? $"{WeekShort}, mostly {Trim(HomeGame.ShortName(top), 22)}" : WeekShort);
+            WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : L.F($"{GameHistory.Duration(week.Total)} this week");
+            ShowGames(games, WeekShort.Length > 0 && week.TopGame is { } top && games.Count > 1 ? L.F($"{WeekShort}, mostly {Trim(HomeGame.ShortName(top), 22)}") : WeekShort);
         }
         catch (Exception ex)
         {
@@ -181,31 +181,31 @@ public abstract class HomePage : UserControl
     private IEnumerable<HomeBanner> Banners()
     {
         if (_sober?.State == SoberState.NoFlatpak)
-            yield return new("Sober needs Flatpak", $"Roblox runs on Linux through Sober, which comes from Flathub. Install Flatpak on {Distro.Current.Name} first; this asks for your password.",
-                "Check again", () => _ = RefreshAsync(), Distro.Current.InstallFlatpakCommand);
+            yield return new(L.T("Sober needs Flatpak"), L.F($"Roblox runs on Linux through Sober, which comes from Flathub. Install Flatpak on {Distro.Current.Name} first; this asks for your password."),
+                L.T("Check again"), () => _ = RefreshAsync(), Distro.Current.InstallFlatpakCommand);
         else if (_sober?.State == SoberState.NotInstalled)
-            yield return new("Install Sober to play", "It runs Roblox on Linux. Blox Code gets it from Flathub, for your user, without a password. About 1 GB the first time.",
-                "Install Sober", InstallSober);
+            yield return new(L.T("Install Sober to play"), L.T("It runs Roblox on Linux. Blox Code gets it from Flathub, for your user, without a password. About 1 GB the first time."),
+                L.T("Install Sober"), InstallSober);
 
         if (_updatedNotice is { } version)
-            yield return new($"Updated to v{version}", "You're on the new version.", NotesFor(version) is null ? "Got it" : "What's new", async () =>
+            yield return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesFor(version) is null ? L.T("Got it") : L.T("What's new"), async () =>
             {
                 _updatedNotice = null;
                 RefreshBanners();
                 if (NotesFor(version) is { } notes)
-                    await MessageDialog.ShowAsync(_window, $"What's new in v{version}" + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
+                    await MessageDialog.ShowAsync(_window, L.F($"What's new in v{version}") + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
             });
 
         if (_nvidiaWarning is { } nvidia)
-            yield return new("Sober may run without your NVIDIA GPU", nvidia + " Updating Flatpak installs the matching extension.", Command: "flatpak update");
+            yield return new(L.T("Sober may run without your NVIDIA GPU"), nvidia + L.T(" Updating Flatpak installs the matching extension."), Command: "flatpak update");
 
         if (!DesktopIntegration.IsInstalled)
             yield return DesktopIntegration.CanInstall
-                ? new("Install Blox Code on this PC", "Then Roblox links open here, with an app menu entry and automatic updates.", "Install", () => _ = InstallAsync())
-                : new("Running from a build folder", "Install from BloxCode-x86_64.AppImage to get the app menu entry, Roblox links and updates.");
+                ? new(L.T("Install Blox Code on this PC"), L.T("Then Roblox links open here, with an app menu entry and automatic updates."), L.T("Install"), () => _ = InstallAsync())
+                : new(L.T("Running from a build folder"), L.T("Install from BloxCode-x86_64.AppImage to get the app menu entry, Roblox links and updates."));
         else if (!_isDefault)
-            yield return new("Roblox links don't open here", "Something else opens them, usually Sober itself, so Fast Flags and mods only apply when you start from here.",
-                "Use Blox Code", () => _ = RegisterAsync());
+            yield return new(L.T("Roblox links don't open here"), L.T("Something else opens them, usually Sober itself, so Fast Flags and mods only apply when you start from here."),
+                L.T("Use Blox Code"), () => _ = RegisterAsync());
     }
 
     /// <summary>The next one of the notices that wait.</summary>
@@ -217,16 +217,16 @@ public abstract class HomePage : UserControl
 
     /// <summary>Copies the command a notice shows, and says so on the button.</summary>
     protected async void CopyCommand(Button button, string command) =>
-        button.Content = await Shell.CopyAsync(_window, command) ? "Copied" : "Copy failed";
+        button.Content = await Shell.CopyAsync(_window, command) ? L.T("Copied") : L.T("Copy failed");
 
     private static (string Title, string Body)? NotesFor(string version) =>
         Version.TryParse(version, out var v) ? ReleaseNotes.For(v) : null;
 
     private async void InstallSober()
     {
-        if (!await MessageDialog.AskAsync(_window, "Install Sober?",
-                $"Blox Code will run:\n\n{Sober.InstallCommand}\n\nfor your user (no sudo). Sober's runtime is a large download the first time.",
-                "Install", "Cancel"))
+        if (!await MessageDialog.AskAsync(_window, L.T("Install Sober?"),
+                L.F($"Blox Code will run:\n\n{Sober.InstallCommand}\n\nfor your user (no sudo). Sober's runtime is a large download the first time."),
+                L.T("Install"), L.T("Cancel")))
             return;
 
         var window = LaunchWindow.ForSoberInstall(() => _ = RefreshAsync());
@@ -239,13 +239,13 @@ public abstract class HomePage : UserControl
         try
         {
             await DesktopIntegration.InstallAsync(App.Icon);
-            await MessageDialog.ShowAsync(_window, "Installed",
-                "Blox Code is in your app menu now and opens Roblox links. You can delete the AppImage you downloaded.");
+            await MessageDialog.ShowAsync(_window, L.T("Installed"),
+                L.T("Blox Code is in your app menu now and opens Roblox links. You can delete the AppImage you downloaded."));
         }
         catch (Exception ex)
         {
             Logger.Error("HomePage::Install", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
         _window.RefreshFooter();
         await RefreshAsync();
@@ -260,7 +260,7 @@ public abstract class HomePage : UserControl
         catch (Exception ex)
         {
             Logger.Error("HomePage::Register", ex);
-            await MessageDialog.ShowAsync(_window, "Couldn't finish", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
         await RefreshAsync();
     }

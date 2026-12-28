@@ -11,6 +11,7 @@ public partial class MessageDialog : Window
     public MessageDialog()
     {
         InitializeComponent();
+        Localizer.Apply(this);
     }
 
     private MessageDialog(string title, string message, string primary, string? secondary, bool danger, string[] commands) : this()

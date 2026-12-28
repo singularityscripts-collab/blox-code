@@ -101,8 +101,8 @@ public static class SoberActivity
             if (showNotice && Store.Settings.ShowServerLocation)
             {
                 string? where = await ServerLocation.GetAsync(http, session.Address, ct);
-                notify(session.Kind == ServerKind.Public ? "Connected to a server" : "Connected to a private server",
-                    where is null ? "Location unknown" : $"Location: {where}");
+                notify(session.Kind == ServerKind.Public ? L.T("Connected to a server") : L.T("Connected to a private server"),
+                    where is null ? L.T("Location unknown") : L.F($"Location: {where}"));
             }
         }
         catch (OperationCanceledException)

@@ -56,7 +56,7 @@ public static partial class Sober
 
     public static Task<ProcResult> FlatpakAsync(TimeSpan timeout, CancellationToken ct, Action<string>? onLine, params string[] args)
     {
-        var (file, prefix) = Flatpak ?? throw new FileNotFoundException("Flatpak isn't installed.");
+        var (file, prefix) = Flatpak ?? throw new FileNotFoundException(L.T("Flatpak isn't installed."));
         return Proc.RunAsync(file, prefix.Concat(args), timeout, ct, onLine);
     }
 
@@ -102,13 +102,13 @@ public static partial class Sober
     public static async Task InstallAsync(IProgress<BootstrapProgress> progress, CancellationToken ct)
     {
         const string ident = "Sober::Install";
-        progress.Report(new BootstrapProgress(BootstrapPhase.Connecting, "Adding Flathub"));
+        progress.Report(new BootstrapProgress(BootstrapPhase.Connecting, L.T("Adding Flathub")));
         var remote = await FlatpakAsync(TimeSpan.FromMinutes(2), ct, null,
             "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo");
         if (!remote.Ok)
-            throw new InvalidOperationException($"Couldn't add Flathub: {remote.Problem}");
+            throw new InvalidOperationException(L.F($"Couldn't add Flathub: {remote.Problem}"));
 
-        progress.Report(new BootstrapProgress(BootstrapPhase.Downloading, "Installing Sober from Flathub"));
+        progress.Report(new BootstrapProgress(BootstrapPhase.Downloading, L.T("Installing Sober from Flathub")));
         double? lastFraction = null;
         var install = await FlatpakAsync(TimeSpan.FromMinutes(45), ct, line =>
         {
@@ -124,13 +124,13 @@ public static partial class Sober
             {
                 // Without a terminal flatpak may print plain lines; show them so it's visibly working.
                 string text = line.Trim();
-                progress.Report(new BootstrapProgress(BootstrapPhase.Downloading, "Installing Sober from Flathub", lastFraction,
+                progress.Report(new BootstrapProgress(BootstrapPhase.Downloading, L.T("Installing Sober from Flathub"), lastFraction,
                     text.Length > 70 ? text[..70] + "…" : text));
             }
         }, "install", "--user", "--noninteractive", "-y", "flathub", AppId);
 
         if (!install.Ok)
-            throw new InvalidOperationException($"flatpak couldn't install Sober: {install.Problem}");
+            throw new InvalidOperationException(L.F($"flatpak couldn't install Sober: {install.Problem}"));
         Logger.Info(ident, "Sober installed");
     }
 
@@ -159,8 +159,8 @@ public static partial class Sober
                 fraction = (n - 1 + pct / 100.0) / total;
         }
 
-        string detail = step.Success ? $"step {step.Groups[1].Value} of {step.Groups[2].Value}" : "";
-        return new BootstrapProgress(BootstrapPhase.Downloading, "Installing Sober from Flathub", fraction, detail);
+        string detail = step.Success ? L.F($"step {step.Groups[1].Value} of {step.Groups[2].Value}") : "";
+        return new BootstrapProgress(BootstrapPhase.Downloading, L.T("Installing Sober from Flathub"), fraction, detail);
     }
 
     public static bool IsRunning
@@ -189,11 +189,11 @@ public static partial class Sober
     public static async Task LaunchAsync(string robloxArgs, CancellationToken ct)
     {
         const string ident = "Sober::Launch";
-        var (file, prefix) = Flatpak ?? throw new SoberLaunchException("Flatpak isn't installed.");
+        var (file, prefix) = Flatpak ?? throw new SoberLaunchException(L.T("Flatpak isn't installed."));
 
         robloxArgs = robloxArgs.Trim();
         if (robloxArgs.StartsWith('-'))
-            throw new SoberLaunchException("That doesn't look like a Roblox link.");
+            throw new SoberLaunchException(L.T("That doesn't look like a Roblox link."));
 
         var command = new List<string>(prefix) { "run", AppId };
         if (robloxArgs.Length > 0)
@@ -217,7 +217,7 @@ public static partial class Sober
 
         bool wasRunning = IsRunning;
         Logger.Info(ident, $"Starting {file} {string.Join(' ', command)}{(wasRunning ? " (Sober is already running)" : "")}");
-        using var process = Process.Start(psi) ?? throw new SoberLaunchException("Couldn't start flatpak.");
+        using var process = Process.Start(psi) ?? throw new SoberLaunchException(L.T("Couldn't start flatpak."));
 
         // Up when it's still running after a few seconds, or once a sober process shows up.
         var started = Stopwatch.StartNew();
@@ -233,8 +233,8 @@ public static partial class Sober
                 string tail = ReadLogTail();
                 Logger.Warn(ident, $"Sober exited with code {process.ExitCode}:\n{tail}");
                 throw new SoberLaunchException(wasRunning
-                    ? $"Sober didn't take the link (exit code {process.ExitCode}). It was already open: close it and try again."
-                    : $"Sober closed right away (exit code {process.ExitCode}).", tail);
+                    ? L.F($"Sober didn't take the link (exit code {process.ExitCode}). It was already open: close it and try again.")
+                    : L.F($"Sober closed right away (exit code {process.ExitCode})."), tail);
             }
             if (started.Elapsed > TimeSpan.FromSeconds(2) && IsRunning)
                 break;
@@ -325,7 +325,7 @@ public static partial class Sober
             return null;
         Logger.Warn("Sober::CheckNvidia", $"Driver {driver}, GL extensions: {string.Join(", ", extensions)}");
         return extensions.Count == 0
-            ? $"NVIDIA driver {driver} is installed, but Flatpak has no NVIDIA GL extension for it."
-            : $"NVIDIA driver {driver} doesn't match Flatpak's GL extension ({string.Join(", ", extensions.Select(e => e.Replace('-', '.')))}).";
+            ? L.F($"NVIDIA driver {driver} is installed, but Flatpak has no NVIDIA GL extension for it.")
+            : L.F($"NVIDIA driver {driver} doesn't match Flatpak's GL extension ({string.Join(", ", extensions.Select(e => e.Replace('-', '.')))}).");
     }
 }

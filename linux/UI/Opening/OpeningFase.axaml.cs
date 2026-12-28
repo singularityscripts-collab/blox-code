@@ -16,6 +16,7 @@ public partial class OpeningFase : OpeningView
     public OpeningFase()
     {
         InitializeComponent();
+        Localizer.Apply(this);
         Bit.IsAnimated = Store.Settings.AnimateMascot;
     }
 

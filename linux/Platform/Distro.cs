@@ -1,3 +1,4 @@
+using BloxCode.Core;
 namespace BloxCode.Linux.Platform;
 
 public enum DistroFamily { Arch, Debian, Other }
@@ -19,7 +20,7 @@ public sealed record Distro(string Id, string[] IdLike, string Name, string Vers
     {
         DistroFamily.Arch => "sudo pacman -S --needed flatpak",
         DistroFamily.Debian => "sudo apt install flatpak",
-        _ => "Install the \"flatpak\" package with your distro's package manager",
+        _ => L.T("Install the \"flatpak\" package with your distro's package manager"),
     };
 
     public const string AddFlathubCommand =

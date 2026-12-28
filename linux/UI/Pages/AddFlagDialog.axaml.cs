@@ -24,6 +24,7 @@ public partial class AddFlagDialog : Window
     {
         _existing = existing;
         InitializeComponent();
+        Localizer.Apply(this);
 
         foreach (string prefix in QuickPrefixes)
         {
@@ -94,18 +95,18 @@ public partial class AddFlagDialog : Window
         ValueBox.IsVisible = !boolValue;
         ValueBox.Watermark = filtered ? "True;1818" : kind switch
         {
-            FlagKind.Int or FlagKind.Log => "a whole number, e.g. 144",
+            FlagKind.Int or FlagKind.Log => L.T("a whole number, e.g. 144"),
             FlagKind.String => "text",
             _ => "value",
         };
 
         string? nameError = name.Length == 0 ? null : FastFlagValidator.ValidateName(name);
         if (nameError is null && _existing.Contains(name))
-            nameError = "An entry for this flag name already exists.";
+            nameError = L.T("An entry for this flag name already exists.");
 
         SetHint(NameHint, NameBox, nameError, name.Length == 0
-            ? "Pick a prefix above or type the full name."
-            : $"{FastFlagValidator.Describe(kind)} flag{(filtered ? " with a place filter" : "")}.");
+            ? L.T("Pick a prefix above or type the full name.")
+            : L.F($"{FastFlagValidator.Describe(kind)} flag{(filtered ? L.T(" with a place filter") : "")}."));
 
         string value = SingleValue;
         string? valueError = name.Length == 0 || nameError is not null || (value.Length == 0 && !boolValue)
@@ -113,7 +114,7 @@ public partial class AddFlagDialog : Window
             : FastFlagValidator.ValidateValue(name, value);
         SetHint(ValueHint, ValueBox, valueError, "");
 
-        ConfirmButton.Content = "Add flag";
+        ConfirmButton.Content = L.T("Add flag");
         ConfirmButton.IsEnabled = name.Length > 0 && nameError is null && valueError is null && (boolValue || value.Length > 0);
     }
 
@@ -145,7 +146,7 @@ public partial class AddFlagDialog : Window
 
         if (text.Length == 0)
         {
-            SetHint(JsonHint, JsonBox, null, "A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines.");
+            SetHint(JsonHint, JsonBox, null, L.T("A Sober config.json, a ClientAppSettings.json, a Bloxstrap export or just a few \"Name\": value lines."));
         }
         else
         {
@@ -154,19 +155,19 @@ public partial class AddFlagDialog : Window
                 _parsed = Parse(text);
                 int bad = _parsed.Keys.Count(k => FastFlagValidator.ValidateName(k) is not null);
                 int conflicts = _parsed.Keys.Count(_existing.Contains);
-                var parts = new List<string> { _parsed.Count == 1 ? "1 flag found" : $"{_parsed.Count} flags found" };
-                if (conflicts > 0) parts.Add($"{conflicts} already set");
-                if (bad > 0) parts.Add($"{bad} with an invalid name will be skipped");
+                var parts = new List<string> { _parsed.Count == 1 ? L.T("1 flag found") : L.F($"{_parsed.Count} flags found") };
+                if (conflicts > 0) parts.Add(L.F($"{conflicts} already set"));
+                if (bad > 0) parts.Add(L.F($"{bad} with an invalid name will be skipped"));
                 SetHint(JsonHint, JsonBox, null, string.Join(", ", parts) + ".");
             }
             catch (JsonException ex)
             {
-                SetHint(JsonHint, JsonBox, $"That isn't valid JSON yet: {ex.Message.Split('.')[0].ToLowerInvariant()}.", "");
+                SetHint(JsonHint, JsonBox, L.F($"That isn't valid JSON yet: {ex.Message.Split('.')[0].ToLowerInvariant()}."), "");
             }
         }
 
         int valid = _parsed?.Keys.Count(k => FastFlagValidator.ValidateName(k) is null) ?? 0;
-        ConfirmButton.Content = valid > 0 ? $"Import {valid}" : "Import";
+        ConfirmButton.Content = valid > 0 ? L.F($"Import {valid}") : L.T("Import");
         ConfirmButton.IsEnabled = valid > 0;
     }
 
@@ -176,14 +177,14 @@ public partial class AddFlagDialog : Window
         {
             if (!StorageProvider.CanOpen)
             {
-                SetHint(JsonHint, JsonBox, "This desktop has no file picker; paste the JSON instead.", "");
+                SetHint(JsonHint, JsonBox, L.T("This desktop has no file picker; paste the JSON instead."), "");
                 return;
             }
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Import Fast Flags",
+                Title = L.T("Import Fast Flags"),
                 AllowMultiple = false,
-                FileTypeFilter = new[] { new FilePickerFileType("JSON files") { Patterns = new[] { "*.json" } }, FilePickerFileTypes.All },
+                FileTypeFilter = new[] { new FilePickerFileType(L.T("JSON files")) { Patterns = new[] { "*.json" } }, FilePickerFileTypes.All },
             });
             if (files.Count == 0)
                 return;
@@ -193,7 +194,7 @@ public partial class AddFlagDialog : Window
             var props = await file.GetBasicPropertiesAsync();
             if (props.Size > 2 * 1024 * 1024)
             {
-                SetHint(JsonHint, JsonBox, "That file is too big to be a Fast Flags config (over 2 MB).", "");
+                SetHint(JsonHint, JsonBox, L.T("That file is too big to be a Fast Flags config (over 2 MB)."), "");
                 return;
             }
             await using var stream = await file.OpenReadAsync();
@@ -203,7 +204,7 @@ public partial class AddFlagDialog : Window
         catch (Exception ex)
         {
             Logger.Warn("AddFlagDialog::LoadFile", ex.Message);
-            SetHint(JsonHint, JsonBox, $"Couldn't read that file: {ex.Message}", "");
+            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {ex.Message}"), "");
         }
     }
 
@@ -238,10 +239,10 @@ public partial class AddFlagDialog : Window
 
         if (conflicts.Count > 0)
         {
-            string names = string.Join(", ", conflicts.Take(5)) + (conflicts.Count > 5 ? $" and {conflicts.Count - 5} more" : "");
-            bool overwrite = await MessageDialog.AskAsync(this, "Overwrite existing flags?",
-                $"{conflicts.Count} of these flags already have a value: {names}. Use the imported values?",
-                "Overwrite", "Keep mine");
+            string names = string.Join(", ", conflicts.Take(5)) + (conflicts.Count > 5 ? L.F($" and {conflicts.Count - 5} more") : "");
+            bool overwrite = await MessageDialog.AskAsync(this, L.T("Overwrite existing flags?"),
+                L.F($"{conflicts.Count} of these flags already have a value: {names}. Use the imported values?"),
+                L.T("Overwrite"), L.T("Keep mine"));
             if (!overwrite)
                 foreach (string name in conflicts)
                     incoming.Remove(name);

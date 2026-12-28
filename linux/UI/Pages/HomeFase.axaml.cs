@@ -20,6 +20,7 @@ public partial class HomeFase : HomePage
     public HomeFase(MainWindow window) : base(window)
     {
         InitializeComponent();
+        Localizer.Apply(this);
         SizeChanged += (_, _) => Fit();
         Under.SizeChanged += (_, _) => PlaceStones();
         Start();
@@ -79,8 +80,8 @@ public partial class HomeFase : HomePage
             NoticeAction.IsVisible = banner.Action is not null;
             NoticeCommand.Text = banner.Command;
             NoticeRun.IsVisible = banner.Command is not null;
-            NoticeCopy.Content = "Copy";
-            NoticeNext.Content = $"{more} more";
+            NoticeCopy.Content = L.T("Copy");
+            NoticeNext.Content = L.F($"{more} more");
             NoticeNext.IsVisible = more > 0;
         }
         Fit();
@@ -205,7 +206,7 @@ public sealed class GameIsle : Button
         if (game is null)
             return;
         ToolTip.SetTip(this, $"{game.Details}\n{game.When}");
-        AutomationProperties.SetName(this, $"Play {game.Name}");
+        AutomationProperties.SetName(this, L.F($"Play {game.Name}"));
     }
 
     /// <summary>The picture's side, the island's width and height, and how large its name is.</summary>
@@ -250,7 +251,7 @@ public sealed class GameIsle : Button
         letter.FontSize = side > 100 ? 72 : side > 80 ? 48 : 40;
         letter.Height = letter.LineHeight = letter.FontSize;
         letter.Margin = new Thickness(0, Math.Round((side - letter.FontSize) / 2), 0, 0);
-        name.Text = _game?.Name ?? "Your games show up here";
+        name.Text = _game?.Name ?? L.T("Your games show up here");
         name.FontSize = text;
         name.LineHeight = text + 2;
         name.Margin = new Thickness(6, side + (tall + 8 - text - 2) / 2 - 1, 6, 0);

@@ -52,9 +52,9 @@ public static class ApkAssets
     public static void Extract(string apk, string assetPath, string destination)
     {
         if (!ModSync.IsSafe(assetPath))
-            throw new ArgumentException("Not an asset path.", nameof(assetPath));
+            throw new ArgumentException(L.T("Not an asset path."), nameof(assetPath));
         using var zip = ZipFile.OpenRead(apk);
-        var entry = zip.GetEntry(Prefix + assetPath) ?? throw new FileNotFoundException($"{assetPath} isn't in Roblox's files.");
+        var entry = zip.GetEntry(Prefix + assetPath) ?? throw new FileNotFoundException(L.F($"{assetPath} isn't in Roblox's files."));
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         string temp = destination + ".bloxcode-tmp";
         entry.ExtractToFile(temp, overwrite: true);
@@ -101,11 +101,11 @@ public static class ApkAssets
     /// <summary>Quick filters over the asset list, for the chips above it.</summary>
     public static readonly (string Label, Func<AssetEntry, bool> Match)[] Categories =
     {
-        ("All", _ => true),
-        ("Cursors", e => e.Path.Contains("Cursors", StringComparison.OrdinalIgnoreCase)),
-        ("Sounds", e => e.Path.StartsWith("content/sounds/", StringComparison.OrdinalIgnoreCase) || HasExtension(e, ".ogg", ".mp3", ".wav")),
-        ("Fonts", e => HasExtension(e, ".ttf", ".otf", ".json") && e.Path.Contains("fonts", StringComparison.OrdinalIgnoreCase)),
-        ("Textures", e => e.Path.Contains("textures", StringComparison.OrdinalIgnoreCase) && HasExtension(e, ".png", ".jpg", ".dds", ".ktx")),
+        (L.K("All"), _ => true),
+        (L.K("Cursors"), e => e.Path.Contains(L.K("Cursors"), StringComparison.OrdinalIgnoreCase)),
+        (L.K("Sounds"), e => e.Path.StartsWith("content/sounds/", StringComparison.OrdinalIgnoreCase) || HasExtension(e, ".ogg", ".mp3", ".wav")),
+        (L.K("Fonts"), e => HasExtension(e, ".ttf", ".otf", ".json") && e.Path.Contains("fonts", StringComparison.OrdinalIgnoreCase)),
+        (L.K("Textures"), e => e.Path.Contains("textures", StringComparison.OrdinalIgnoreCase) && HasExtension(e, ".png", ".jpg", ".dds", ".ktx")),
     };
 
     private static bool HasExtension(AssetEntry e, params string[] extensions) =>

@@ -10,7 +10,7 @@ public sealed record ProcResult(int ExitCode, string Output, string Error)
     public bool Ok => ExitCode == 0;
 
     /// <summary>The most useful line to show when the command failed.</summary>
-    public string Problem => (Error.Trim().Length > 0 ? Error : Output).Trim().Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? $"exit code {ExitCode}";
+    public string Problem => (Error.Trim().Length > 0 ? Error : Output).Trim().Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? L.F($"exit code {ExitCode}");
 }
 
 /// <summary>Runs helper programs (flatpak, xdg-mime, …) with a timeout and an untranslated locale.</summary>
@@ -90,11 +90,11 @@ public static class Proc
         try
         {
             if (!process.Start())
-                throw new FileNotFoundException($"Couldn't start {file}.", file);
+                throw new FileNotFoundException(L.F($"Couldn't start {file}."), file);
         }
         catch (Win32Exception ex)
         {
-            throw new FileNotFoundException($"Couldn't start {file}: {ex.Message}", file, ex);
+            throw new FileNotFoundException(L.F($"Couldn't start {file}: {ex.Message}"), file, ex);
         }
 
         try { process.StandardInput.Close(); } catch { }
@@ -112,7 +112,7 @@ public static class Proc
             try { process.Kill(entireProcessTree: true); } catch { }
             if (ct.IsCancellationRequested)
                 throw;
-            throw new TimeoutException($"{Path.GetFileName(file)} didn't finish within {timeout.TotalSeconds:0} seconds.");
+            throw new TimeoutException(L.F($"{Path.GetFileName(file)} didn't finish within {timeout.TotalSeconds:0} seconds."));
         }
 
         string stdout, stderr;

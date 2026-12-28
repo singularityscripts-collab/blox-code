@@ -32,12 +32,12 @@ Não precisa de admin. O que mudou em cada versão está no [log de atualizaçõ
 
 ## O que ele faz
 
-O app está em português e em inglês no Windows (muda em Aparência → Idioma). No Linux, por enquanto, só em inglês.
+O app está em português e em inglês (muda em Aparência → Idioma).
 
 ### Dois estilos
 
 Como a folha de instruções de um brinquedo de encaixar, ou como uma fase de jogo em pixel. Troque em
-**Aparência → Estilo** (no Linux, **Look → Style**); os dois têm versão clara e escura.
+**Aparência → Estilo**; os dois têm versão clara e escura.
 
 <p align="center">
   <img src="docs/images/home.pt.png" width="410" alt="O Início no Manual de montar: 1, escolha o jogo; 2, jogue">
@@ -84,7 +84,7 @@ fonte. **Restaurar** traz os originais de volta.
 | Opções do próprio Sober, explicadas | | ✓ |
 | Backup de configurações, flags, perfis e mods num arquivo só | ✓ | |
 | Temas escuro e claro | ✓ | ✓ |
-| Interface em português e inglês | ✓ | inglês |
+| Interface em português e inglês | ✓ | ✓ |
 
 ## Instalar
 

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using BloxCode.Core;
 
 namespace BloxCode.Linux.UI.Pages;
 
@@ -20,6 +21,7 @@ public partial class HomeManual : HomePage
     public HomeManual(MainWindow window) : base(window)
     {
         InitializeComponent();
+        Localizer.Apply(this);
         SizeChanged += (_, _) => Fit();
         ActualThemeVariantChanged += (_, _) => ShowStep2();   // The block beside Bit has the old colours.
         Start();
@@ -44,7 +46,7 @@ public partial class HomeManual : HomePage
         bool none = games.Count == 0;
         Games.IsVisible = LinkLabel.IsVisible = !none;
         NoGames.IsVisible = none;
-        ChooseTitle.Text = none ? "Paste the game's link" : "Choose the game";
+        ChooseTitle.Text = none ? L.T("Paste the game's link") : L.T("Choose the game");
         _chosen = games.FirstOrDefault();
         ShowLink();
         Fit();
@@ -77,7 +79,7 @@ public partial class HomeManual : HomePage
         var game = Link == LinkState.Empty ? _chosen : null;
         PlayButton.IsEnabled = Link != LinkState.Wrong;
         OnlyRoblox.IsVisible = Link != LinkState.Empty || _chosen is not null;
-        string text = link ? "Play this link" : game is not null ? $"Play {game.Name}" : Link == LinkState.Wrong ? "Play" : "Open Roblox";
+        string text = link ? L.T("Play this link") : game is not null ? L.F($"Play {game.Name}") : Link == LinkState.Wrong ? L.T("Play") : L.T("Open Roblox");
         PlayButton.Content = PlayContent(text, game?.Name);
         AutomationProperties.SetName(PlayButton, text);
         ToolTip.SetTip(PlayButton, game?.Info.Name);
@@ -95,7 +97,7 @@ public partial class HomeManual : HomePage
         Control words = line;
         if (line.DesiredSize.Width > room)
         {
-            line.Text = "Play";
+            line.Text = L.T("Play");
             line.LineHeight = 25;
             words = new StackPanel
             {
@@ -183,10 +185,10 @@ public partial class HomeManual : HomePage
             StripText.Text = banner.Text;
             StripCommand.Text = banner.Command;
             StripCommand.IsVisible = StripCopy.IsVisible = banner.Command is not null;
-            StripCopy.Content = "Copy command";
+            StripCopy.Content = L.T("Copy command");
             StripAction.Content = banner.Action;
             StripAction.IsVisible = banner.Action is not null;
-            StripNext.Content = $"{more} more";
+            StripNext.Content = L.F($"{more} more");
             StripNext.IsVisible = more > 0;
         }
         Fit();
@@ -322,8 +324,8 @@ public sealed class GameTile : ListBoxItem
         base.OnApplyTemplate(e);
         if (e.NameScope.Find<Button>("PART_Play") is not { } play)
             return;
-        ToolTip.SetTip(play, $"Play {Game.Name}");
-        AutomationProperties.SetName(play, $"Play {Game.Name}");
+        ToolTip.SetTip(play, L.F($"Play {Game.Name}"));
+        AutomationProperties.SetName(play, L.F($"Play {Game.Name}"));
         play.Click += (_, _) => Play?.Invoke(this, EventArgs.Empty);
     }
 
