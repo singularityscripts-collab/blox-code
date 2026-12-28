@@ -3,6 +3,24 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.18.1 — Revisão geral da 1.18
+
+### Consertado
+
+- **A tela não pisca mais em branco** ao abrir o Blox Code, ao trocar de estilo e ao trocar de aba (Windows). A troca de
+  aba também foi consertada no Linux.
+- **Baixar o Blox Turbo ou o Blox Contas:** você pode ir para outra aba e voltar; o botão continua mostrando quanto falta.
+  Antes dava para começar o mesmo download duas vezes.
+- **Mudo ao trocar de janela:** agora cala todas as janelas do Roblox, também as que você abrir depois.
+- **Avisos com botão** não ficam mais um por cima do outro.
+- **É a sua internet ou é o Roblox?** Com o PC no cabo, a resposta não fala mais de Wi-Fi.
+- **Janela por cima do jogo:** uma janela que já ficava na frente continua assim quando você solta.
+- **Notas:** se não der para salvar, a janela avisa em vez de fechar e perder o texto.
+- **Meus jogos mudaram:** volta a conferir mesmo que o relógio do PC tenha sido corrigido, e avisa também com a aba aberta.
+- **Barrinha, volume e mudo** funcionam mesmo quando o Roblox não escreve o registro dele.
+- **Modo de energia:** em notebook, o que mudou com o carregador ligado volta ao normal mesmo se você tirar da tomada.
+- **Desinstalar** não deixa mais uma pasta vazia para trás.
+
 ## 1.18.0 — A aba Ferramentas, e o Linux em português
 
 ### Ferramentas (Windows e Linux)
