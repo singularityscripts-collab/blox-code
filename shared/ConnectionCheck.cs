@@ -26,6 +26,9 @@ public sealed record ConnectionReport(bool HasNetwork, PingResult? Router, PingR
     /// <summary>The place of Roblox's that Edge was measured to.</summary>
     public RobloxRegion? Region { get; init; }
 
+    /// <summary>This PC is on a cable: advice about the Wi-Fi would be no use.</summary>
+    public bool Wired { get; init; }
+
     private const double SomeLost = 0.15;
 
     public ConnectionVerdict Verdict
@@ -55,7 +58,9 @@ public sealed record ConnectionReport(bool HasNetwork, PingResult? Router, PingR
     public (string Title, string Advice) Explain() => Verdict switch
     {
         ConnectionVerdict.NoNetwork => (L.T("It's your connection: this PC has no network"), L.T("Connect to the Wi-Fi or plug the cable in.")),
+        ConnectionVerdict.HomeNetwork when Wired => (L.T("It's your internet, probably at home"), L.T("Neither the router nor any site answers. Restart the router and check the cable.")),
         ConnectionVerdict.HomeNetwork => (L.T("It's your internet, probably at home"), L.T("Neither the router nor any site answers. Restart the router and check the Wi-Fi.")),
+        ConnectionVerdict.HomeUnstable when Wired => (L.T("It's the way from this PC to the router"), L.T("It is failing even with the cable. Restart the router, and try another cable.")),
         ConnectionVerdict.HomeUnstable => (L.T("It's your Wi-Fi"), L.T("The way from this PC to the router is failing. Get closer to it, or use a cable.")),
         ConnectionVerdict.Internet => (L.T("It's your internet"), L.T("The router answers, but nothing beyond it does. Restart it; if it goes on, call your provider.")),
         ConnectionVerdict.InternetUnstable => (L.T("It's your internet: it is unstable"), L.T("Close downloads and videos, on the other devices too. If it goes on, call your provider.")),
@@ -80,7 +85,8 @@ public static class ConnectionCheck
             return new(false, null, PingResult.None, false, PingResult.None, false, null);
 
         // At the same time: a hiccup shows in all of them, and it takes three seconds instead of twelve.
-        var router = Router() is { } gateway ? PingAsync(gateway, Pings, ct) : Task.FromResult(PingResult.None);
+        var (gateway, wired) = Router();
+        var router = gateway is not null ? PingAsync(gateway, Pings, ct) : Task.FromResult(PingResult.None);
         var internet = PingAsync(IPAddress.Parse("1.1.1.1"), Pings, ct);
         var internetWorks = AnswersAsync("one.one.one.one", ct);
         var robloxWorks = AnswersAsync("www.roblox.com", ct);
@@ -91,23 +97,25 @@ public static class ConnectionCheck
         var toRoblox = nearest is { } region ? await PingAsync(region.Region.Address, Pings, ct) : PingResult.None;
         var home = await router;
         return new(true, home.Answered ? home : null, await internet, await internetWorks || (await internet).Answered,
-            toRoblox, await robloxWorks || toRoblox.Answered, await status) { Region = nearest?.Region };
+            toRoblox, await robloxWorks || toRoblox.Answered, await status) { Region = nearest?.Region, Wired = wired };
     }
 
-    private static IPAddress? Router()
+    private static (IPAddress? Address, bool Wired) Router()
     {
         try
         {
-            return NetworkInterface.GetAllNetworkInterfaces()
+            var (network, address) = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
-                .SelectMany(n => n.GetIPProperties().GatewayAddresses)
-                .Select(g => g.Address)
-                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any));
+                .SelectMany(n => n.GetIPProperties().GatewayAddresses, (n, g) => (Network: n, g.Address))
+                .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+            // To .NET on Linux a Wi-Fi card is an Ethernet one; the system's own folder tells them apart.
+            return (address, network?.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet
+                && !(OperatingSystem.IsLinux() && Directory.Exists($"/sys/class/net/{network.Name}/wireless")));
         }
         catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException or IOException)
         {
             Logger.Warn("ConnectionCheck::Router", ex.Message);
-            return null;
+            return (null, false);
         }
     }
 

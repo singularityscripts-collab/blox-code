@@ -84,8 +84,8 @@ public static class DesktopIntegration
             .Append("Name=Blox Code\n")
             .Append("GenericName=Roblox Launcher\n")
             .Append("GenericName[pt]=Abre o Roblox\n")
-        .Append("Comment=Play Roblox through Sober, with Fast Flags and mods\n")
-        .Append("Comment[pt]=Jogue Roblox pelo Sober, com Fast Flags e mods\n")
+            .Append("Comment=Play Roblox through Sober, with Fast Flags and mods\n")
+            .Append("Comment[pt]=Jogue Roblox pelo Sober, com Fast Flags e mods\n")
             .Append($"Exec={command} %u\n")
             .Append($"TryExec={EscapeValue(exe)}\n")
             .Append("Icon=bloxcode\n")
@@ -99,7 +99,7 @@ public static class DesktopIntegration
             .Append('\n')
             .Append("[Desktop Action play]\n")
             .Append("Name=Play Roblox\n")
-        .Append("Name[pt]=Jogar Roblox\n")
+            .Append("Name[pt]=Jogar Roblox\n")
             .Append($"Exec={command} -player\n")
             .ToString();
     }

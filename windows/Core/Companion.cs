@@ -40,6 +40,48 @@ public sealed record Companion(string Id, string Name, string Repository, string
         }
     }
 
+    // What is going on with each, whatever page is open. Only touched on the interface's thread.
+    private static readonly Dictionary<string, int> Going = new();
+    private static readonly Dictionary<string, string> Problems = new();
+
+    /// <summary>How far its download is, 0 to 100; null when none is going on.</summary>
+    public int? Progress => Going.TryGetValue(Id, out int percent) ? percent : null;
+
+    /// <summary>Why the last download didn't work, in words for the screen.</summary>
+    public string? Problem => IsInstalled ? null : Problems.GetValueOrDefault(Id);
+
+    /// <summary>One of them moved on: see <see cref="Progress"/>, <see cref="Problem"/> and <see cref="IsInstalled"/>.</summary>
+    public static event Action<Companion>? Changed;
+
+    /// <summary>Fetches it in the background, once at a time. Called on the interface's thread.</summary>
+    public async Task GetAsync(HttpClient http)
+    {
+        if (!Going.TryAdd(Id, 0))
+            return;
+        Problems.Remove(Id);
+        Changed?.Invoke(this);
+        try
+        {
+            await InstallAsync(http, new Progress<int>(percent =>
+            {
+                if (!Going.ContainsKey(Id))
+                    return;   // Said after the end.
+                Going[Id] = percent;
+                Changed?.Invoke(this);
+            }), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("Companion::Get", $"{Id}: {ex.Message}");
+            Problems[Id] = Explain(ex);
+        }
+        finally
+        {
+            Going.Remove(Id);
+            Changed?.Invoke(this);
+        }
+    }
+
     /// <summary>Downloads the latest version and lets it install itself; it opens when it is done.</summary>
     /// <param name="progress">From 0 to 100.</param>
     public async Task InstallAsync(HttpClient http, IProgress<int> progress, CancellationToken ct)

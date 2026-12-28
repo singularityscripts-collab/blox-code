@@ -18,7 +18,7 @@ public static class GameWatch
     public static async Task<List<WatchedGame>> CheckAsync(HttpClient http, bool now, CancellationToken ct)
     {
         var data = Tools.Current;
-        if (data.Watched.Count == 0 || (!now && DateTime.UtcNow - data.WatchedCheckedAt < Every))
+        if (data.Watched.Count == 0 || (!now && (DateTime.UtcNow - data.WatchedCheckedAt)?.Duration() < Every))
             return new();
 
         // One pinned by hand may not have its universe yet.

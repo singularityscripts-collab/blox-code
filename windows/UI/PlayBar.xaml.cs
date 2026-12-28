@@ -14,6 +14,8 @@ public partial class PlayBar : Window
     public PlayBar()
     {
         InitializeComponent();
+        // Off the screen until PlaceIn knows where the game is.
+        (WindowStartupLocation, Left, Top) = (WindowStartupLocation.Manual, -10000, -10000);
         SourceInitialized += (_, _) =>
         {
             // TRANSPARENT: clicks fall through to the game. NOACTIVATE and TOOLWINDOW: never in front, never in Alt+Tab.

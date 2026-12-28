@@ -415,7 +415,7 @@ Check("F2", "aviso de servidor tem botão que copia o convite (e o convite funci
             BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
             stage = "toast";
             BloxCode.UI.ToastWindow.Show(new Notice("Connected to a server", "Location: São Paulo, BR", "Copy invite link", invite));
-            var toast = (BloxCode.UI.ToastWindow)typeof(BloxCode.UI.ToastWindow).GetField("_current", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+            var toast = ((List<BloxCode.UI.ToastWindow>)typeof(BloxCode.UI.ToastWindow).GetField("Shown", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!).Last();
             var button = (System.Windows.Controls.Button)toast.FindName("ActionButton");
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
             timer.Tick += (_, _) =>
@@ -2125,6 +2125,9 @@ Check("T3", "internet ou Roblox: cada situação tem a resposta certa", () =>
     Is(ConnectionVerdict.RobloxReports, new(true, Good(2), Good(20), true, Good(40), true, down));
     Is(ConnectionVerdict.WayToRoblox, new(true, Good(2), Good(20), true, Bad(40), true, ok));
     Is(ConnectionVerdict.AllGood, new(true, null, Good(20), true, Good(40), true, ok));
+    // On a cable, nothing about the Wi-Fi.
+    foreach (var r in new ConnectionReport[] { new(true, null, none, false, PingResult.None, false, null), new(true, Bad(2), Bad(20), true, Good(40), true, ok) })
+        Expect(!(r with { Wired = true }).Explain().Advice.Contains("Wi-Fi") && (r with { Wired = true }).Explain() != r.Explain(), "falou de Wi-Fi com cabo: " + (r with { Wired = true }).Explain().Advice);
     // Pings blocked, sites open; and no answer from the status page.
     Is(ConnectionVerdict.AllGood, new(true, null, none, true, none, true, null));
     // The router ignores some pings while the internet is clean: only then is it the Wi-Fi's word against nothing.
@@ -2248,6 +2251,17 @@ Check("T8", "meus jogos mudaram: a primeira vez é o ponto de partida, depois av
     Expect(GameWatch.Describe(fresh).Title.Contains("Um") && !GameWatch.Describe(fresh).Title.Contains("🎃"), GameWatch.Describe(fresh).Title);
     Expect(GameWatch.Apply(watched, universes, Reply("2026-12-02T10:00:00Z", "2026-12-01T10:00:00Z")).Count == 0, "avisou de novo");
     Expect(watched[2].Updated is null && GameWatch.Parse("{}").Count == 0, "inventou uma data");
+
+    // Checked an hour ago or less: waits. Checked "tomorrow", because the clock was wrong: asks again.
+    var asked = new Asked();
+    using var http = new System.Net.Http.HttpClient(asked);
+    foreach (var (hours, times) in new[] { (-0.1, 0), (48.0, 1), (-48.0, 2) })
+    {
+        Tools.Update(d => (d.Watched, d.WatchedCheckedAt) = (new() { new() { PlaceId = 1, UniverseId = 10, Game = "Um" } }, DateTime.UtcNow.AddHours(hours)));
+        GameWatch.CheckAsync(http, now: false, CancellationToken.None).GetAwaiter().GetResult();
+        Expect(asked.Times == times, $"conferido há {-hours} h: perguntou {asked.Times} vez(es), esperava {times}");
+    }
+    File.Delete(Tools.FilePath);
 });
 
 Check("T9", "barrinha, som do Roblox e tom de teste", () =>
@@ -2274,6 +2288,21 @@ Check("T9", "barrinha, som do Roblox e tom de teste", () =>
     Expect(!Audio.SetVolume(Array.Empty<int>(), 0.5f) && Audio.Volume(new[] { -5 }) is null, "mexeu no som de outro programa");
     Expect(FixedWindows.List().All(w => w.Pid != Environment.ProcessId) && !FixedWindows.Fix(new FixedWindow { Handle = 1, Pid = 1 }), "janela que não existe");
     Expect(Tools.Parse("{\"Bar\":{\"Corner\":\"Meio\"},\"RobloxVolume\":900}") is { RobloxVolume: 100, Bar.Corner: BarCorner.TopLeft }, "opções estranhas");
+});
+
+Check("T13", "ferramentas que não dependem do registro do Roblox, e bloco com algo escrito", () =>
+{
+    foreach (var (change, works) in new (Action<ToolsData>, bool)[] { (d => d.Bar.On = true, true), (d => d.RobloxVolume = 40, true), (d => d.MuteInBackground = true, true), (d => d.ExplainDrops = true, false) })
+    {
+        File.Delete(Tools.FilePath);
+        Tools.Update(change);
+        Expect(Tools.WorksWithoutLog == works && Tools.NeedsWatcher, "opção errada");
+    }
+    File.Delete(Tools.FilePath);
+    Expect(!GameNotes.HasText(987), "bloco que não existe");
+    GameNotes.Write(987, "\n\n  \nalgo");
+    Expect(GameNotes.HasText(987), "não viu o que está escrito");
+    GameNotes.Delete(987);
 });
 
 Check("T12", "-several vale só para esta abertura e não muda a configuração", () =>
@@ -2352,3 +2381,14 @@ if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }
 return bugs;
+
+/// <summary>Answers every request with an empty list, and counts them.</summary>
+internal sealed class Asked : System.Net.Http.HttpMessageHandler
+{
+    public int Times;
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken ct)
+    {
+        Times++;
+        return Task.FromResult(new System.Net.Http.HttpResponseMessage { Content = new System.Net.Http.StringContent("{\"data\":[]}") });
+    }
+}

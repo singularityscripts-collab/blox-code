@@ -11,7 +11,7 @@ namespace BloxCode.UI;
 /// <summary>A short notice in the bottom-right corner (e.g. where the server is) that fades out by itself.</summary>
 public partial class ToastWindow : Window
 {
-    private static ToastWindow? _current;
+    private static readonly List<ToastWindow> Shown = new();   // The oldest first.
     private readonly DispatcherTimer _hide;
 
     private readonly string? _copy;
@@ -37,7 +37,6 @@ public partial class ToastWindow : Window
         SourceInitialized += (_, _) => MakeNonActivating();
         Loaded += (_, _) =>
         {
-            PlaceInCorner();
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
             _hide.Start();
         };
@@ -49,15 +48,19 @@ public partial class ToastWindow : Window
     /// </summary>
     public static void Show(Notice notice)
     {
-        if (_current?._run is not null)
-            _current.Top -= _current.ActualHeight;
-        else
-            _current?.Close();
-        _current = new ToastWindow(notice);
+        foreach (var toast in Shown.Where(t => t._run is null).ToList())
+            toast.Close();
+        var fresh = new ToastWindow(notice);
         if (notice.Sound)
             System.Media.SystemSounds.Asterisk.Play();
-        _current.Closed += (sender, _) => { if (ReferenceEquals(_current, sender)) _current = null; };
-        _current.Show();
+        fresh.Closed += (_, _) => Shown.Remove(fresh);
+        fresh.Show();   // Still see-through, so nobody sees it jump to its corner.
+        fresh.PlaceInCorner();
+        // Those that still wait make room, each keeping its place in the pile.
+        foreach (var toast in Shown.ToList())
+            if ((toast.Top -= fresh.ActualHeight) < SystemParameters.WorkArea.Top)
+                toast.Close();
+        Shown.Add(fresh);
     }
 
     private void PlaceInCorner()

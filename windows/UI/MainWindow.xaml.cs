@@ -102,8 +102,9 @@ public partial class MainWindow : Window
         next.WindowState = WindowState;
         _reopening = true;   // The menu is still open, only in another window.
         Application.Current.MainWindow = next;
-        // This one stays under it until there is something to see there: no gap between the two.
+        // This one stays under it until there is something to see there: no gap between the two. It no longer answers.
         IsHitTestVisible = false;
+        PreviewKeyDown += (_, e) => e.Handled = true;
         void Leave(Window drawn)
         {
             if (drawn != next)

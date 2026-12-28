@@ -179,10 +179,11 @@ public partial class ToolsPage : UserControl
 
     private void OnAddTimer(object? sender, RoutedEventArgs e)
     {
-        string name = TimerName.Text.Trim();
+        // An empty box may say null here, not "".
+        string name = (TimerName.Text ?? "").Trim(), every = (TimerMinutes.Text ?? "").Trim();
         string? problem = _timerGame is null ? L.T("Choose the game first.")
             : name.Length == 0 ? L.T("Say what the timer is for.")
-            : !int.TryParse(TimerMinutes.Text.Trim(), out int minutes) || minutes is < 1 or > Tools.MaxMinutes ? L.T("Write the minutes, from 1 to 1440.")
+            : !int.TryParse(every, out int minutes) || minutes is < 1 or > Tools.MaxMinutes ? L.T("Write the minutes, from 1 to 1440.")
             : null;
         TimerProblem.Text = problem ?? "";
         TimerProblem.IsVisible = problem is not null;
@@ -192,7 +193,7 @@ public partial class ToolsPage : UserControl
         var timer = new GameTimer
         {
             PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game, Name = name,
-            Minutes = int.Parse(TimerMinutes.Text.Trim()), OnTheClock = CountsOnClock.IsChecked == true,
+            Minutes = int.Parse(every), OnTheClock = CountsOnClock.IsChecked == true,
         };
         Change(d =>
         {
@@ -233,7 +234,7 @@ public partial class ToolsPage : UserControl
 
     private async void DeleteNote(GameNote note)
     {
-        if (GameNotes.FirstLine(note.PlaceId).Length > 0 && !await MessageDialog.AskAsync(_window, L.T("Delete these notes?"),
+        if (GameNotes.HasText(note.PlaceId) && !await MessageDialog.AskAsync(_window, L.T("Delete these notes?"),
                 L.F($"What you wrote about {GameHistory.PlainName(note.Game)} can't be brought back."), L.T("Delete"), L.T("Cancel"), danger: true))
             return;
         NoteWindow.Discard(note.PlaceId);
@@ -282,8 +283,13 @@ public partial class ToolsPage : UserControl
     {
         try
         {
-            await GameWatch.CheckAsync(App.Http, now, _gone.Token);
+            var fresh = await GameWatch.CheckAsync(App.Http, now, _gone.Token);
             RefreshWatched();
+            if (fresh.Count > 0)
+            {
+                var (title, body) = GameWatch.Describe(fresh);
+                Runtime.SoberActivity.Notify(title, body, false);
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Logger.Warn("ToolsPage::Watched", ex.Message); }

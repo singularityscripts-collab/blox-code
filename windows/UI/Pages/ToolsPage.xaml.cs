@@ -68,12 +68,34 @@ public partial class ToolsPage : UserControl
             var row = new SettingRow { Title = program.Name, Description = L.T(program.Description), Actions = button };
             void Refresh(string? news = null)
             {
+                row.Description = news ?? program.Problem ?? L.T(program.Description);
+                button.IsEnabled = program.Progress is null;
+                if (program.Progress is { } percent)
+                {
+                    button.Content = percent switch { 0 => L.T("Downloading…"), < 100 => L.F($"Downloading {percent}%"), _ => L.T("Installing…") };
+                    return;
+                }
                 button.Content = program.IsInstalled ? L.T("Open") : L.T("Download");
                 AutomationProperties.SetName(button, program.IsInstalled ? L.F($"Open {program.Name}") : L.F($"Download {program.Name}"));
                 button.SetResourceReference(StyleProperty, program.IsInstalled ? "Button.Primary" : "Button.Secondary");
-                button.IsEnabled = true;
-                row.Description = news ?? L.T(program.Description);
             }
+            // The download goes on while other pages are open, and this one shows it again when it comes back.
+            void Changed(Companion moved)
+            {
+                if (moved == program)
+                    Refresh();
+            }
+            void Again(object? s, EventArgs e) => Refresh();   // It may have been removed meanwhile.
+            Loaded += (_, _) =>
+            {
+                Companion.Changed += Changed;
+                _window.Activated += Again;
+            };
+            Unloaded += (_, _) =>
+            {
+                Companion.Changed -= Changed;
+                _window.Activated -= Again;
+            };
             button.Click += async (_, _) =>
             {
                 if (program.IsInstalled)
@@ -84,19 +106,7 @@ public partial class ToolsPage : UserControl
                 }
                 if (program.Warning is { } warning && !MessageDialog.Ask(_window, L.F($"Download {program.Name}?"), L.T(warning), L.T("Download anyway"), L.T("Not now"), danger: true))
                     return;
-                button.IsEnabled = false;
-                button.Content = L.T("Downloading…");
-                // Kept until it ends even if another page is opened: half of it is good for nothing.
-                try
-                {
-                    await program.InstallAsync(App.Http, new Progress<int>(percent => button.Content = L.F($"Downloading {percent}%")), CancellationToken.None);
-                    Refresh();
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("ToolsPage::Download", $"{program.Id}: {ex.Message}");
-                    Refresh(Companion.Explain(ex));
-                }
+                await program.GetAsync(App.Http);
             };
             Refresh();
             Programs.Children.Add(row);
@@ -299,7 +309,7 @@ public partial class ToolsPage : UserControl
 
     private void DeleteNote(GameNote note)
     {
-        if (GameNotes.FirstLine(note.PlaceId).Length > 0 && !MessageDialog.Ask(_window, L.T("Delete these notes?"),
+        if (GameNotes.HasText(note.PlaceId) && !MessageDialog.Ask(_window, L.T("Delete these notes?"),
                 L.F($"What you wrote about {GameHistory.PlainName(note.Game)} can't be brought back."), L.T("Delete"), L.T("Cancel"), danger: true))
             return;
         NoteWindow.Discard(note.PlaceId);
@@ -370,8 +380,13 @@ public partial class ToolsPage : UserControl
     {
         try
         {
-            await GameWatch.CheckAsync(App.Http, now, _gone.Token);
+            var fresh = await GameWatch.CheckAsync(App.Http, now, _gone.Token);
             RefreshWatched();
+            if (fresh.Count > 0)
+            {
+                var (title, body) = GameWatch.Describe(fresh);
+                ToastWindow.Show(new Notice(title, body));
+            }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Logger.Warn("ToolsPage::Watched", ex.Message); }
@@ -521,11 +536,18 @@ public partial class ToolsPage : UserControl
             {
                 var segment = new RadioButton { Content = $"{percent}%", GroupName = "solid" + window.Handle, IsChecked = window.Opacity == percent, ToolTip = L.T("How solid it is: lower lets the game show through") };
                 segment.SetResourceReference(StyleProperty, "Segment");
-                segment.Checked += (_, _) => ChangeFixed(window, w =>
+                segment.Checked += (_, _) =>
                 {
-                    if (FixedWindows.SetOpacity(w, percent))
-                        w.Opacity = percent;
-                });
+                    bool done = false;
+                    ChangeFixed(window, w =>
+                    {
+                        if (done = FixedWindows.SetOpacity(w, percent))
+                            w.Opacity = percent;
+                    });
+                    // Some windows draw themselves and don't take it: the choice goes back.
+                    if (!done)
+                        Dispatcher.BeginInvoke(RefreshFixed);
+                };
                 solid.Children.Add(segment);
             }
             FixedList.Children.Add(Line(window.Title, L.T("Over the game"), null, "", null, () =>
@@ -560,7 +582,7 @@ public partial class ToolsPage : UserControl
 
     private void FixWindow(OpenWindow window)
     {
-        var mine = new FixedWindow { Handle = window.Handle, Pid = window.Pid, Title = window.Title };
+        var mine = new FixedWindow { Handle = window.Handle, Pid = window.Pid, Title = window.Title, WasOnTop = FixedWindows.IsOnTop(window.Handle) };
         if (!FixedWindows.Fix(mine))
         {
             MessageDialog.Show(_window, L.T("Windows didn't allow it"), L.T("That window belongs to a program opened as administrator, or it was closed."));

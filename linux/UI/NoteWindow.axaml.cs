@@ -18,7 +18,7 @@ public partial class NoteWindow : Window
     private readonly long _placeId;
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(700) };
     private DateTime _written;
-    private bool _changed, _loading, _unreadable;
+    private bool _changed, _loading, _unreadable, _warned;
 
     public NoteWindow() : this(new GameNote(), false) { }
 
@@ -49,7 +49,13 @@ public partial class NoteWindow : Window
             if (!_changed && GameNotes.WrittenAt(_placeId) != _written)
                 Reload();
         };
-        Closing += (_, _) => Save();
+        Closing += (_, e) =>
+        {
+            Save();
+            // The disk is full, or the file is held: it stays open once, to copy the text out.
+            if (_changed && !_unreadable && !_warned)
+                e.Cancel = _warned = true;
+        };
         Closed += (_, _) => Windows.Remove(_placeId);
         Loaded += (_, _) =>
         {
@@ -64,7 +70,11 @@ public partial class NoteWindow : Window
         if (Windows.TryGetValue(game.PlaceId, out var window))
         {
             if (!overGame)
+            {
+                if (window.WindowState == WindowState.Minimized)
+                    window.WindowState = WindowState.Normal;
                 window.Activate();
+            }
             return window;
         }
         window = Windows[game.PlaceId] = new NoteWindow(game, overGame);
@@ -116,7 +126,7 @@ public partial class NoteWindow : Window
             return;
         try
         {
-            _written = GameNotes.Write(_placeId, NoteBox.Text);
+            _written = GameNotes.Write(_placeId, NoteBox.Text ?? "");
             _changed = false;
             StatusText.Text = L.T("Saved by itself, on this PC.");
         }

@@ -47,6 +47,8 @@ public sealed class FixedWindow
     public int Pid { get; set; }
     public string Title { get; set; } = "";
     public int Opacity { get; set; } = 100;
+    /// <summary>It already kept itself over the others: it stays so when it is let go.</summary>
+    public bool WasOnTop { get; set; }
     /// <summary>It wasn't see-through before, so that goes when it is let go.</summary>
     public bool AddedLayer { get; set; }
 }
@@ -133,6 +135,9 @@ public static class Tools
     }
 
     /// <summary>Something here only works with Blox Code watching the game.</summary>
+    /// <summary>Something on that only looks at Roblox's windows and sound.</summary>
+    public static bool WorksWithoutLog => Current is var data && (data.Bar.On || data.RobloxVolume is not null || data.MuteInBackground || data.MutedNow);
+
     public static bool NeedsWatcher
     {
         get
@@ -278,6 +283,9 @@ public static class GameNotes
     }
 
     public static void Delete(long placeId) => File.Delete(PathOf(placeId));
+
+    /// <summary>There is something written, even if it can't be read right now.</summary>
+    public static bool HasText(long placeId) => new FileInfo(PathOf(placeId)) is { Exists: true, Length: > 0 };
 
     /// <summary>Its first line with something in it, for the list.</summary>
     public static string FirstLine(long placeId)

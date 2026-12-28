@@ -13,7 +13,8 @@ public sealed class PlayCompanion : IDisposable
     private readonly PcNow _pc = new();
     private readonly HashSet<int> _set = new();   // The players whose volume was set, to what it says below.
     private int? _volume;
-    private bool _muted = Tools.Current.MutedNow;   // By a run that ended before it could undo it.
+    private readonly HashSet<int> _silenced = new();
+    private bool _owed = Tools.Current.MutedNow;   // Muted by a run that ended before it could undo it.
     private PlayBar? _bar;
 
     public PlayCompanion()
@@ -28,7 +29,7 @@ public sealed class PlayCompanion : IDisposable
 
     private void Tick(ToolsData data)
     {
-        bool sound = data.MuteInBackground || data.RobloxVolume is not null || _muted;
+        bool sound = data.MuteInBackground || data.RobloxVolume is not null || _silenced.Count > 0 || _owed;
         if (!data.Bar.On && !sound)
         {
             _bar?.Hide();
@@ -71,21 +72,32 @@ public sealed class PlayCompanion : IDisposable
                 if (!_set.Contains(player) && Audio.SetVolume(new[] { player }, volume / 100f))
                     _set.Add(player);
 
-        bool mute = data.MuteInBackground && !playing;
-        if (mute != _muted && players.Count > 0)
-            Mute(players, mute);
+        if (data.MuteInBackground && !playing)
+            Silence(players);
+        else
+            Unsilence(players);
     }
 
-    private void Mute(List<int> players, bool mute)
+    private void Silence(List<int> players)
     {
-        // Noted first: a crash in between must not leave Roblox silent for good.
-        if (mute)
-            Tools.Update(d => d.MutedNow = true);
-        if (!Audio.SetMuted(players, mute))
-            return;   // No sound from it yet; tried again in a second.
-        _muted = mute;
-        if (!mute)
-            Tools.Update(d => d.MutedNow = false);
+        // Each one, as windows opened later make their sound later. No sound from it yet: tried again in a second.
+        foreach (int player in players.Where(p => !_silenced.Contains(p)))
+        {
+            // Noted first: a crash in between must not leave Roblox silent for good.
+            if (!Tools.Current.MutedNow && !Tools.Update(d => d.MutedNow = true))
+                return;
+            if (Audio.SetMuted(new[] { player }, true))
+                _silenced.Add(player);
+        }
+    }
+
+    private void Unsilence(List<int> players)
+    {
+        if ((_silenced.Count == 0 && !_owed) || players.Count == 0 || !Audio.SetMuted(players, false))
+            return;
+        _silenced.Clear();
+        _owed = false;
+        Tools.Update(d => d.MutedNow = false);
     }
 
     /// <summary>Puts the sound back and takes the bar away.</summary>
@@ -93,7 +105,6 @@ public sealed class PlayCompanion : IDisposable
     {
         _timer.Stop();
         _bar?.Close();
-        if (_muted && MultiInstance.PlayerIds() is { Count: > 0 } players)
-            Mute(players, false);
+        Unsilence(MultiInstance.PlayerIds());
     }
 }

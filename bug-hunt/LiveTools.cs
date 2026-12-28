@@ -36,7 +36,7 @@ internal static class LiveTools
         Exception? error = null;
         var ui = new Thread(() =>
         {
-            Process? roblox = null, guide = null;
+            Process? roblox = null, guide = null, second = null;
             try
             {
                 // Only its styles: started for real, it would open the menu.
@@ -74,7 +74,7 @@ internal static class LiveTools
                 Console.WriteLine($"      peso: {with:0.0} ms de processador por segundo com a barrinha e o som, {without:0.0} sem");
                 // Run with DOTNET_TieredCompilation=0: otherwise .NET still improving its own code drowns what the bar costs.
                 expect(Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") != "0" || with - without < 40, $"a barrinha pesa {with - without:0.0} ms por segundo");
-                expect(Until(() => Bar() is { IsVisible: true }, 4), "a barrinha não voltou");
+                expect(Until(() => Bar() is { IsVisible: true }, 4), $"a barrinha não voltou; na frente está o processo {FixedWindows.Foreground().Pid} ({Process.GetProcessById(FixedWindows.Foreground().Pid).ProcessName}), o falso é o {roblox.Id}");
 
                 guide = Start(shell);
                 expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20), "a segunda janela não veio para a frente");
@@ -87,7 +87,32 @@ internal static class LiveTools
                 var fixedWindow = new FixedWindow { Handle = open!.Handle, Pid = open.Pid, Title = open.Title };
                 expect(FixedWindows.Fix(fixedWindow) && FixedWindows.SetOpacity(fixedWindow, 60) && fixedWindow.AddedLayer, "não fixou a janela");
                 FixedWindows.Release(fixedWindow);
-                expect(!fixedWindow.AddedLayer, "não soltou a janela");
+                expect(!fixedWindow.AddedLayer && !FixedWindows.IsOnTop(open.Handle), "não soltou a janela");
+                fixedWindow.WasOnTop = true;   // As if it kept itself over the others before.
+                expect(FixedWindows.Fix(fixedWindow), "não fixou de novo");
+                FixedWindows.Release(fixedWindow);
+                expect(FixedWindows.IsOnTop(open.Handle), "tirou da frente uma janela que já ficava na frente");
+
+                // Another Roblox opened while the sound is off, and left again for the guide.
+                second = Start(fake);
+                expect(Until(() => FixedWindows.Foreground().Pid == second.Id, 20) && Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: false }, 5), "o som não voltou com o segundo Roblox");
+                guide.Kill();
+                guide = Start(shell);
+                expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20) && Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: true } && Audio.Volume(new[] { second.Id }) is { Muted: true }, 5), "um dos dois Roblox ficou com som");
+                second.Kill();
+
+                // Notices that wait for an answer don't cover each other; a plain one goes away for the next.
+                var shown = (List<ToastWindow>)typeof(ToastWindow).GetField("Shown", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+                foreach (string title in new[] { "Um", "Dois", "Três" })
+                    ToastWindow.Show(new Notice(title, "Texto", Button: "Voltar", Run: () => { }));
+                ToastWindow.Show(new Notice("Simples", "Texto"));
+                ToastWindow.Show(new Notice("Quatro", "Texto", Button: "Voltar", Run: () => { }));
+                Until(() => false, 1);
+                expect(shown.Count == 4, $"{shown.Count} avisos na tela");
+                for (int i = 1; i < shown.Count; i++)
+                    expect(shown[i - 1].Top + shown[i - 1].ActualHeight <= shown[i].Top + 1, $"o aviso {i} cobre o {i + 1}");
+                foreach (var toast in shown.ToList())
+                    toast.Close();
 
                 guide.Kill();
                 expect(Until(() => FixedWindows.Foreground().Pid == roblox.Id, 8), "o falso não voltou para a frente");
@@ -105,7 +130,7 @@ internal static class LiveTools
             catch (Exception ex) { error = ex; }
             finally
             {
-                foreach (var process in new[] { roblox, guide })
+                foreach (var process in new[] { roblox, guide, second })
                     if (process is { HasExited: false })
                         process.Kill();
                 File.Delete(Tools.FilePath);
@@ -113,7 +138,7 @@ internal static class LiveTools
         }) { IsBackground = true };
         ui.SetApartmentState(ApartmentState.STA);
         ui.Start();
-        expect(ui.Join(TimeSpan.FromSeconds(100)), "não terminou em 100 s");
+        expect(ui.Join(TimeSpan.FromSeconds(150)), "não terminou em 150 s");
         if (error is not null)
             throw error;
     }

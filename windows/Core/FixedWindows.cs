@@ -56,6 +56,8 @@ public static class FixedWindows
         IsStill(window) && SetWindowPos((IntPtr)window.Handle, TopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate)
         && (Style((IntPtr)window.Handle) & AlwaysOnTop) != 0;
 
+    public static bool IsOnTop(IntPtr window) => (Style(window) & AlwaysOnTop) != 0;
+
     /// <summary>How solid it is, 20 to 100%.</summary>
     public static bool SetOpacity(FixedWindow window, int percent)
     {
@@ -84,7 +86,8 @@ public static class FixedWindows
         if (!IsStill(window))
             return;
         SetOpacity(window, 100);
-        SetWindowPos((IntPtr)window.Handle, NotTopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
+        if (!window.WasOnTop)
+            SetWindowPos((IntPtr)window.Handle, NotTopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
     }
 
     /// <summary>Windows reuses the numbers of closed windows: the same number in the same program is taken for the same window.</summary>

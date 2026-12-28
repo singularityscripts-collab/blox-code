@@ -187,7 +187,7 @@ public static class ActivityWatcher
                         return;   // Every window closed (or Roblox never really started).
                     // No log to read, and nothing that works without one (programs that close with Roblox, for example).
                     if (players > 0 && !any && DateTime.UtcNow - started > TimeSpan.FromSeconds(60)
-                        && !MultiInstance.IsHeld && !Integrations.WantsWatcher && !_options.NeedsWatcher && !Prefetch.IsWanted)
+                        && !MultiInstance.IsHeld && !Integrations.WantsWatcher && !_options.NeedsWatcher && !Prefetch.IsWanted && !Tools.WorksWithoutLog)
                         return;
 
                     EndSessionsOfClosedWindows(players);

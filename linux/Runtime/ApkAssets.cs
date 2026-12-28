@@ -102,7 +102,7 @@ public static class ApkAssets
     public static readonly (string Label, Func<AssetEntry, bool> Match)[] Categories =
     {
         (L.K("All"), _ => true),
-        (L.K("Cursors"), e => e.Path.Contains(L.K("Cursors"), StringComparison.OrdinalIgnoreCase)),
+        (L.K("Cursors"), e => e.Path.Contains("Cursors", StringComparison.OrdinalIgnoreCase)),
         (L.K("Sounds"), e => e.Path.StartsWith("content/sounds/", StringComparison.OrdinalIgnoreCase) || HasExtension(e, ".ogg", ".mp3", ".wav")),
         (L.K("Fonts"), e => HasExtension(e, ".ttf", ".otf", ".json") && e.Path.Contains("fonts", StringComparison.OrdinalIgnoreCase)),
         (L.K("Textures"), e => e.Path.Contains("textures", StringComparison.OrdinalIgnoreCase) && HasExtension(e, ".png", ".jpg", ".dds", ".ktx")),
