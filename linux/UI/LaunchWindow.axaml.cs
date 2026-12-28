@@ -119,7 +119,8 @@ public partial class LaunchWindow : Window
     {
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        Task.Run(() => SoberActivity.RunAsync(App.Http, launchedAt, () => Sober.IsRunning, SoberActivity.Notify, CancellationToken.None))
+        Task.Run(() => SoberActivity.RunAsync(App.Http, launchedAt, () => Sober.IsRunning, SoberActivity.Notify, CancellationToken.None,
+                note => Dispatcher.UIThread.Post(() => NoteWindow.Show(note, overGame: true))))
             .ContinueWith(_ => Dispatcher.UIThread.Post(() => App.Exit()));
     }
 

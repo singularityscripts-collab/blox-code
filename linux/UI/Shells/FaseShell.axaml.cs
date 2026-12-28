@@ -87,7 +87,7 @@ public partial class FaseShell : ShellFrame
     public override void ShowBand(PageBand? band)
     {
         Band.IsVisible = Sky.IsVisible = band is not null;
-        BandMascot.Mood = PageHost.Content is Pages.FastFlagsPage or Pages.FastFlagEditorPage ? MascotMood.Work : MascotMood.Idle;
+        BandMascot.Mood = PageHost.Content is Pages.FastFlagsPage or Pages.FastFlagEditorPage or Pages.ToolsPage ? MascotMood.Work : MascotMood.Idle;
         BandTitle.Text = band?.Title ?? "";
         BandIntro.Text = band?.Description ?? "";
     }

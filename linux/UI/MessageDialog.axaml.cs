@@ -49,6 +49,16 @@ public partial class MessageDialog : Window
     public static Task<bool> AskAsync(Window? owner, string title, string message, string yes, string no, bool danger = false) =>
         RunAsync(owner, new MessageDialog(title, message, yes, no, danger, Array.Empty<string>()));
 
+    /// <summary>Asks for a short piece of text; null when cancelled or left empty.</summary>
+    public static async Task<string?> PromptAsync(Window? owner, string title, string message, string initial, string yes)
+    {
+        var dialog = new MessageDialog(title, message, yes, L.T("Cancel"), false, Array.Empty<string>());
+        dialog.InputBox.IsVisible = true;
+        dialog.InputBox.Text = initial;
+        dialog.Opened += (_, _) => { dialog.InputBox.Focus(); dialog.InputBox.SelectAll(); };
+        return await RunAsync(owner, dialog) && dialog.InputBox.Text?.Trim() is { Length: > 0 } text ? text : null;
+    }
+
     private static async Task<bool> RunAsync(Window? owner, MessageDialog dialog)
     {
         try

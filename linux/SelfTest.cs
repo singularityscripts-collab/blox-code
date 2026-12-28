@@ -492,13 +492,21 @@ public static class SelfTest
                 var launchedAt = DateTime.UtcNow.AddSeconds(-2);
                 var running = System.Diagnostics.Stopwatch.StartNew();
                 using var http = new HttpClient(new FailingHandler());
-                var watch = SoberActivity.RunAsync(http, launchedAt, () => running.Elapsed < TimeSpan.FromSeconds(5), (_, _) => { }, CancellationToken.None);
+                var said = new System.Collections.Concurrent.ConcurrentQueue<string>();
+                var notes = new System.Collections.Concurrent.ConcurrentQueue<GameNote>();
+                Tools.Update(d => d.Notes.Add(new GameNote { PlaceId = 920587237, Game = "x", OpenOnJoin = true }));
+                var watch = SoberActivity.RunAsync(http, launchedAt, () => running.Elapsed < TimeSpan.FromSeconds(5), (title, body, _) => said.Enqueue(title + " " + body), CancellationToken.None, notes.Enqueue);
                 Thread.Sleep(1500);   // the reader has caught up; this join is live
                 File.AppendAllText(log,
                     "2026-11-10T20:03:57.727Z,1.0,1b98,6 [FLog::Output] ! Joining game '0f5c3e2a-1b2c-4d5e-8f90-123456789abc' place 920587237 at 10.0.0.1\n"
                     + "2026-11-10T20:03:58.000Z,1.0,1b98,6 [FLog::Network] UDMUX Address = 128.116.1.2, Port = 53260 | RCC Server Address = 10.0.0.1, Port = 53260\n"
                     + "2026-11-10T20:03:59.000Z,1.0,1b98,6 [FLog::Network] serverId: 10.0.0.1|53260\n");
+                Thread.Sleep(1200);
+                File.AppendAllText(log, "2026-11-10T20:04:59.000Z,1.0,1b98,6 [FLog::Network] Disconnect reason received: 277\n");
                 Expect(watch.Wait(TimeSpan.FromSeconds(15)), "stops when Sober closes");
+                File.Delete(Tools.FilePath);
+                Expect(notes.Count == 1, $"notes opened: {notes.Count}");
+                Expect(said.Count(s => s.Contains("277")) == 1, $"said: {string.Join(" / ", said)}");
                 var played = GameHistory.Load();
                 Expect(played.Count == 1 && played[0].PlaceId == 920587237 && played[0].Name == "Place 920587237", $"history: {played.Count} entries");
                 Expect(played[0].LeftAt is not null, "the visit ends when Sober closes");

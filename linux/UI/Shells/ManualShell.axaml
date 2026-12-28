@@ -72,6 +72,7 @@
                 <RadioButton Theme="{StaticResource Tab}" Tag="FastFlags" IsCheckedChanged="OnNavigate" Content="Graphics" />
                 <RadioButton Theme="{StaticResource Tab}" Tag="Mods" IsCheckedChanged="OnNavigate" Content="Mods" />
                 <RadioButton Theme="{StaticResource Tab}" Tag="Sober" IsCheckedChanged="OnNavigate" Content="Sober" />
+                <RadioButton Theme="{StaticResource Tab}" Tag="Tools" IsCheckedChanged="OnNavigate" Content="Tools" />
                 <RadioButton Theme="{StaticResource SmallTab}" Margin="0,24,0,4" Tag="Appearance" IsCheckedChanged="OnNavigate" Content="Look" />
                 <RadioButton Theme="{StaticResource SmallTab}" Tag="Behaviour" IsCheckedChanged="OnNavigate" Content="Settings" />
                 <RadioButton Theme="{StaticResource SmallTab}" Tag="About" IsCheckedChanged="OnNavigate" Content="About" />

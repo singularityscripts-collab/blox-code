@@ -1,0 +1,26 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+        x:Class="BloxCode.Linux.UI.NoteWindow"
+        Title="Game notes" Width="380" Height="440" MinWidth="280" MinHeight="260" SystemDecorations="None" ShowInTaskbar="True">
+    <!-- One game's notes. Saved by itself; can stay over the game while you play. -->
+    <Grid x:Name="Root">
+    <Border Classes="edge">
+    <DockPanel>
+        <ui:DialogBar DockPanel.Dock="Top" />
+        <DockPanel Margin="20,10,20,16">
+            <TextBlock x:Name="GameText" DockPanel.Dock="Top" Theme="{DynamicResource Text.DialogTitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,10" />
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <CheckBox x:Name="OnTop" DockPanel.Dock="Right" Theme="{StaticResource Toggle}" AutomationProperties.Name="Keep over the game" IsCheckedChanged="OnTopChanged" />
+                <StackPanel>
+                    <TextBlock Text="Keep over the game" Theme="{DynamicResource Text.H2}" />
+                    <TextBlock x:Name="StatusText" Theme="{DynamicResource Text.Muted}" />
+                </StackPanel>
+            </DockPanel>
+            <TextBox x:Name="NoteBox" Theme="{DynamicResource Input}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" Watermark="Codes, goals, prices…" AutomationProperties.Name="Game notes" TextChanged="OnTextChanged" />
+        </DockPanel>
+    </DockPanel>
+    </Border>
+    </Grid>
+</Window>

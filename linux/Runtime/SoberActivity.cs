@@ -16,13 +16,16 @@ public static class SoberActivity
         ? test
         : Path.Combine(Paths.Home, ".var", "app", "org.vinegarhq.Sober", "data", "sober", "sober_logs", "latest.log");
 
-    public static bool IsWanted => Store.Settings.RememberGames || Store.Settings.ShowServerLocation;
+    public static bool IsWanted => Store.Settings.RememberGames || Store.Settings.ShowServerLocation || Tools.NeedsWatcher;
 
     /// <summary>
     /// Follows the log of the Sober started at <paramref name="launchedAt"/> until <paramref name="running"/>
     /// says it closed. Only one watcher at a time; a second launch leaves it to the first.
     /// </summary>
-    public static async Task RunAsync(HttpClient http, DateTime launchedAt, Func<bool> running, Action<string, string> notify, CancellationToken ct)
+    /// <param name="notify">Title, text, and whether to ask for a sound.</param>
+    /// <param name="openNote">Shows a game's notes; called from a worker thread.</param>
+    public static async Task RunAsync(HttpClient http, DateTime launchedAt, Func<bool> running, Action<string, string, bool> notify, CancellationToken ct,
+        Action<GameNote>? openNote = null)
     {
         const string ident = "SoberActivity::Run";
         using var gate = InstanceLock.TryAcquire("activity");
@@ -52,6 +55,7 @@ public static class SoberActivity
         var parser = new ActivityParser();
         bool live = false;
         var seenAt = DateTime.UtcNow;
+        var timers = new TimerClock();
         bool StillRunning()
         {
             if (live && parser.Current is { } current && Store.Settings.RememberGames && DateTime.UtcNow - seenAt >= GameHistory.SeenEvery)
@@ -59,9 +63,24 @@ public static class SoberActivity
                 seenAt = DateTime.UtcNow;
                 GameHistory.Seen(new[] { current }, seenAt);
             }
+            if (live)
+                RingTimers(timers, parser.Current, notify);
             return running();
         }
-        parser.Joined += session => { if (live) _ = OnJoinedAsync(http, session, notify, showNotice: true, ct); };
+        parser.Joined += session =>
+        {
+            if (!live)
+                return;
+            _ = OnJoinedAsync(http, session, notify, showNotice: true, ct);
+            if (Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
+                openNote?.Invoke(note);
+        };
+        parser.Dropped += (session, code) =>
+        {
+            Logger.Info(ident, $"Dropped from place {session.PlaceId}, reason {code}");
+            if (live && Tools.Current.ExplainDrops && Disconnects.Explain(code) is var reason)
+                notify(reason.Title, reason.Body, false);
+        };
         parser.Left += session =>
         {
             Logger.Info(ident, $"Left place {session.PlaceId}");
@@ -91,18 +110,30 @@ public static class SoberActivity
         }
     }
 
-    private static async Task OnJoinedAsync(HttpClient http, GameSession session, Action<string, string> notify, bool showNotice, CancellationToken ct)
+    private static void RingTimers(TimerClock clock, GameSession? playing, Action<string, string, bool> notify)
+    {
+        var data = Tools.Current;
+        if (data.Timers.Count == 0 || clock.Due(data.Timers, playing is null ? Array.Empty<GameSession>() : new[] { playing }, DateTime.UtcNow) is not { Count: > 0 } due)
+            return;
+        notify(string.Join(", ", due.Select(t => t.Name).Distinct()), GameHistory.PlainName(due[0].Game), data.TimerSound);
+    }
+
+    private static async Task OnJoinedAsync(HttpClient http, GameSession session, Action<string, string, bool> notify, bool showNotice, CancellationToken ct)
     {
         Logger.Info("SoberActivity::Joined", $"Joined place {session.PlaceId} ({session.Kind} server)");
         try
         {
             if (Store.Settings.RememberGames)
                 GameHistory.Joined(session, await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct));
-            if (showNotice && Store.Settings.ShowServerLocation)
+            string? where = showNotice && Store.Settings.ShowServerLocation ? await ServerLocation.GetAsync(http, session.Address, ct) : null;
+            if (showNotice && Tools.Current.WarnFarServer && session.Kind == ServerKind.Public
+                && await ServerDistance.MeasureAsync(session.Address, ct) is { IsFar: true } distance)
+                notify(where is null ? L.T("This server is far") : L.F($"This server is far: {where}"),
+                    L.F($"It answers in about {distance.Server:0} ms. One in {distance.NearestCity} would take about {distance.Nearest:0} ms."), false);
+            else if (showNotice && Store.Settings.ShowServerLocation)
             {
-                string? where = await ServerLocation.GetAsync(http, session.Address, ct);
                 notify(session.Kind == ServerKind.Public ? L.T("Connected to a server") : L.T("Connected to a private server"),
-                    where is null ? L.T("Location unknown") : L.F($"Location: {where}"));
+                    where is null ? L.T("Location unknown") : L.F($"Location: {where}"), false);
             }
         }
         catch (OperationCanceledException)
@@ -115,8 +146,12 @@ public static class SoberActivity
     }
 
     /// <summary>A desktop notification (GNOME, KDE, Cinnamon… all take notify-send); silently nothing without it.</summary>
-    public static void Notify(string title, string body)
+    public static void Notify(string title, string body, bool sound)
     {
-        _ = Proc.TryRunAsync("notify-send", new[] { "--app-name=Blox Code", "--icon=bloxcode", title, body }, TimeSpan.FromSeconds(5));
+        var options = new List<string> { "--app-name=Blox Code", "--icon=bloxcode" };
+        if (sound)
+            options.Add("--hint=string:sound-name:message-new-instant");
+        // "--": a timer may be called anything, "-t" included.
+        _ = Proc.TryRunAsync("notify-send", options.Append("--").Append(title).Append(body).ToArray(), TimeSpan.FromSeconds(5));
     }
 }

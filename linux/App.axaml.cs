@@ -183,8 +183,19 @@ public partial class App : Application
                 if (window.Shell.PageHost.Content is not Control { Bounds.Height: > 100 })
                     throw new InvalidOperationException($"{tab.Tag} didn't render in {nextStyle}, {nextTheme}");
                 pages++;
-                SaveShot(window, $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-{tab.Tag}");
+                string shot = $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-{tab.Tag}";
+                SaveShot(window, shot);
+                if ((string?)tab.Tag == "Tools" && (window.Shell.PageHost.Content as UserControl)?.Content is ScrollViewer scroll)
+                {
+                    scroll.ScrollToEnd();
+                    await Task.Delay(60);
+                    SaveShot(window, shot + "2");
+                }
             }
+            var note = UI.NoteWindow.Show(new GameNote { PlaceId = 1, Game = "Blox Fruits" });
+            await Task.Delay(120);
+            SaveShot(note, $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-Note");
+            note.Close();
             window.ShowPage(new UI.Pages.FastFlagEditorPage(window));
             await Task.Delay(120);
         }

@@ -29,6 +29,7 @@ public partial class MainWindow : Window
             ["FastFlags"] = () => new FastFlagsPage(this),
             ["Mods"] = () => new ModsPage(this),
             ["Sober"] = () => new SoberPage(this),
+            ["Tools"] = () => new ToolsPage(this),
             ["Appearance"] = () => new AppearancePage(this),
             ["Behaviour"] = () => new BehaviourPage(this),
             ["About"] = () => new AboutPage(),
