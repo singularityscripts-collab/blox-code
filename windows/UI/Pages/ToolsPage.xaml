@@ -38,6 +38,22 @@
                 </ui:RowsPanel>
             </ui:Section>
 
+            <ui:Section Title="Bar over the game" Description="The time and how the PC is doing, in a corner. It doesn't get in the way of clicks.">
+                <ui:Section.Actions>
+                    <CheckBox x:Name="BarOn" Style="{StaticResource Toggle}" AutomationProperties.Name="Bar over the game" Checked="OnBar" Unchecked="OnBar" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="BarChoices" Margin="0,10,0,0">
+                    <ui:Flow Gap="20">
+                        <CheckBox x:Name="BarClock" Style="{StaticResource Check}" Content="Time" Checked="OnBar" Unchecked="OnBar" />
+                        <CheckBox x:Name="BarSession" Style="{StaticResource Check}" Content="How long you have been playing" Checked="OnBar" Unchecked="OnBar" />
+                        <CheckBox x:Name="BarCpu" Style="{StaticResource Check}" Content="Processor" Checked="OnBar" Unchecked="OnBar" />
+                        <CheckBox x:Name="BarMemory" Style="{StaticResource Check}" Content="Memory" Checked="OnBar" Unchecked="OnBar" />
+                        <CheckBox x:Name="BarBattery" Style="{StaticResource Check}" Content="Battery" Checked="OnBar" Unchecked="OnBar" />
+                    </ui:Flow>
+                    <ui:Flow x:Name="BarCorners" Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:Section>
+
             <ui:Section Title="Timers" Description="A notice every so many minutes, only while that game is open.">
                 <StackPanel>
                     <StackPanel x:Name="TimerList" Margin="0,12,0,0" />
@@ -58,6 +74,50 @@
                     <Button Style="{StaticResource Button.Secondary}" Content="Notes for a game…" Click="OnNewNote" />
                 </ui:Section.Actions>
                 <StackPanel x:Name="NoteList" Margin="0,12,0,0" />
+            </ui:Section>
+
+            <ui:Section Title="My games changed" Description="Mark a game to hear when its makers change it. A small fix counts too.">
+                <ui:Section.Actions>
+                    <Button x:Name="WatchButton" Style="{StaticResource Button.Secondary}" Content="Mark a game…" Click="OnWatchGame" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="WatchList" Margin="0,12,0,0" />
+            </ui:Section>
+
+            <ui:Section Title="Sound">
+                <ui:RowsPanel>
+                    <ui:SettingRow x:Name="MicRow" ui:RowsPanel.Wide="True" Title="Microphone">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="MicButton" Style="{StaticResource Button.Secondary}" Content="Test the microphone" Click="OnMic" />
+                        </ui:SettingRow.Actions>
+                        <StackPanel>
+                            <ProgressBar x:Name="MicLevel" Style="{StaticResource Progress}" Height="10" Maximum="100" Visibility="Collapsed" AutomationProperties.Name="How loud the microphone hears" />
+                            <TextBlock x:Name="MicText" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+                        </StackPanel>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="SpeakerRow" ui:RowsPanel.Wide="True" Title="Speakers or headphones">
+                        <ui:SettingRow.Actions>
+                            <Button x:Name="SpeakerButton" Style="{StaticResource Button.Secondary}" Content="Play on the left, then the right" Click="OnSpeakers" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                    <ui:SettingRow x:Name="VolumeRow" Title="Roblox's volume" Description="Only Roblox's, like in Windows' mixer.">
+                        <ui:SettingRow.Actions>
+                            <TextBlock x:Name="VolumeText" Style="{StaticResource Text.H2}" />
+                        </ui:SettingRow.Actions>
+                        <Slider x:Name="Volume" AutomationProperties.Name="Roblox's volume" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" Margin="0,6,0,0" ValueChanged="OnVolume" />
+                    </ui:SettingRow>
+                    <ui:SettingRow Title="Silent when I switch windows" Description="Roblox goes quiet while another window is in front, and comes back with it.">
+                        <ui:SettingRow.Actions>
+                            <CheckBox x:Name="MuteAway" Style="{StaticResource Toggle}" Checked="OnToggle" Unchecked="OnToggle" />
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
+                </ui:RowsPanel>
+            </ui:Section>
+
+            <ui:Section Title="Window over the game" Description="Keeps a guide or a video over Roblox while you play. Only that window changes, never Roblox's.">
+                <ui:Section.Actions>
+                    <Button x:Name="FixButton" Style="{StaticResource Button.Secondary}" Content="Choose a window…" Click="OnFixWindow" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="FixedList" Margin="0,12,0,0" />
             </ui:Section>
         </ui:PagePanel>
     </ScrollViewer>

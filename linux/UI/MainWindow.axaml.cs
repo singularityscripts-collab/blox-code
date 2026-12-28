@@ -57,7 +57,22 @@ public partial class MainWindow : Window
             if (!_reopening)
                 App.MenuClosed();
         };
+        Opened += async (_, _) => await TellOfChangedGamesAsync();
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>The games marked on the Tools page that changed since the last time.</summary>
+    private static async Task TellOfChangedGamesAsync()
+    {
+        try
+        {
+            if (await GameWatch.CheckAsync(App.Http, now: false, CancellationToken.None) is { Count: > 0 } fresh)
+            {
+                var (title, body) = GameWatch.Describe(fresh);
+                SoberActivity.Notify(title, body, false);
+            }
+        }
+        catch (Exception ex) { Logger.Warn("MainWindow::ChangedGames", ex.Message); }
     }
 
     /// <summary>Opens a page as if its tab was clicked.</summary>

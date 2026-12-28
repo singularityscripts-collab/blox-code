@@ -67,6 +67,12 @@ Old cursors, old character sounds and emoji styles in one click, or your own cur
 
 <p align="center"><img src="docs/images/mods.png" width="760" alt="The Mods page with cursor, sound and emoji presets"></p>
 
+### Tools for while you play
+
+Find out whether the problem is your internet or Roblox, see why you were disconnected, keep timers and notes for each
+game, and hear when your games change. On Windows there is also a bar with the time and how the PC is doing, a microphone
+test, a volume just for Roblox and a way to keep a guide over the game. None of it goes inside Roblox or plays for you.
+
 ### And also
 
 | | Windows | Linux |

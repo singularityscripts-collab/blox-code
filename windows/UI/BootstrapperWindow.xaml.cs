@@ -178,11 +178,20 @@ public partial class BootstrapperWindow : Window
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var dispatcher = app.Dispatcher;
         // Signing out or shutting down mid-game ends this process without its usual goodbye.
-        app.SessionEnding += (_, _) => Optimizer.RestorePlayChanges();
+        var companion = new PlayCompanion();
+        app.SessionEnding += (_, _) =>
+        {
+            Optimizer.RestorePlayChanges();
+            companion.Dispose();
+        };
         Task.Run(() => ActivityWatcher.RunAsync(App.Http, launchedAt,
                 notice => dispatcher.BeginInvoke(() => ToastWindow.Show(notice)),
                 note => dispatcher.BeginInvoke(() => NoteWindow.Show(note, overGame: true))))
-            .ContinueWith(_ => dispatcher.BeginInvoke(() => app.Shutdown()));
+            .ContinueWith(_ => dispatcher.BeginInvoke(() =>
+            {
+                companion.Dispose();
+                app.Shutdown();
+            }));
     }
 
     private async Task RunPreviewAsync()

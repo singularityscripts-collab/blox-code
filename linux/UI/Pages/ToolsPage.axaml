@@ -59,6 +59,13 @@
                 </ui:Section.Actions>
                 <StackPanel x:Name="NoteList" Margin="0,12,0,0" />
             </ui:Section>
+
+            <ui:Section Title="My games changed" Description="Mark a game to hear when its makers change it. A small fix counts too.">
+                <ui:Section.Actions>
+                    <Button x:Name="WatchButton" Theme="{DynamicResource Button.Secondary}" Content="Mark a game…" Click="OnWatchGame" />
+                </ui:Section.Actions>
+                <StackPanel x:Name="WatchList" Margin="0,12,0,0" />
+            </ui:Section>
         </ui:PagePanel>
     </ScrollViewer>
 </UserControl>

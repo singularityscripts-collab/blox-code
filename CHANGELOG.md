@@ -3,7 +3,25 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
-## 1.18.0 — O Linux em português
+## 1.18.0 — A aba Ferramentas, e o Linux em português
+
+### Ferramentas (Windows e Linux)
+
+- **É a sua internet ou é o Roblox?** Um botão testa o roteador, a internet e o Roblox e responde numa frase.
+- **Caiu? Entenda e volte.** O aviso explica a queda e, quando dá, tem um botão para voltar. No Linux, só explica.
+- **Servidor longe:** avisa quando você cai num servidor distante e quanto um mais perto daria. É uma estimativa
+  pela região.
+- **Cronômetros por jogo:** um aviso a cada tantos minutos, só com aquele jogo aberto.
+- **Notas por jogo:** códigos e metas, só no seu PC. Podem abrir junto com o jogo.
+- **Meus jogos mudaram:** marque um jogo e saiba quando os criadores mexerem nele.
+
+### Ferramentas só do Windows
+
+- **Barrinha por cima do jogo:** hora, tempo jogado, processador, memória e bateria, no canto que você escolher.
+  É uma janela à parte: não entra no Roblox e não atrapalha os cliques.
+- **Teste de microfone e de som.** Nada é gravado.
+- **Volume só do Roblox,** e a opção de ficar mudo quando você troca de janela.
+- **Janela por cima do jogo:** deixa um guia ou um vídeo à vista enquanto você joga.
 
 ### Em português (Linux)
 

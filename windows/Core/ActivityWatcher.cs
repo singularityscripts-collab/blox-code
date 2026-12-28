@@ -16,6 +16,9 @@ public static class ActivityWatcher
     private const string LockName = "BloxCode-Activity";
     private const string StopName = "BloxCode-Activity-Stop";
 
+    /// <summary>The game being played, the one joined last when there are several; null between games. Only in the process that watches.</summary>
+    public static GameSession? Playing { get; private set; }
+
     public static bool DiscordAvailable => Updater.DiscordAppId is not null;
 
     public static bool IsWanted =>
@@ -366,6 +369,7 @@ public static class ActivityWatcher
                 follower.Work?.Cancel();
                 follower.Work = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 follower.Session = session;
+                Playing = session;
             }
             _ = OnJoinedAsync(session, showNotice: !lateAttach, follower.Work.Token);
             if (!lateAttach && Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
@@ -380,6 +384,7 @@ public static class ActivityWatcher
             {
                 follower.Work?.Cancel();
                 follower.Session = null;
+                Playing = Latest();
             }
             Logger.Info("ActivityWatcher::Left", $"Left place {session.PlaceId}");
             if (Store.Settings.RememberGames)
@@ -410,6 +415,7 @@ public static class ActivityWatcher
                 {
                     f.Work?.Cancel();
                     f.Session = null;
+                    Playing = Latest();
                 }
                 Logger.Info("ActivityWatcher::Left", $"Window with place {session.PlaceId} closed");
                 if (Store.Settings.RememberGames)
@@ -419,6 +425,9 @@ public static class ActivityWatcher
                 _ = ShowLatestAsync(CancellationToken.None);
         }
 
+        private GameSession? Latest() =>
+            _followers.Values.Select(f => f.Session).OfType<GameSession>().OrderByDescending(s => s.JoinedAt).FirstOrDefault();
+
         /// <summary>Discord shows the game joined last among the windows still in one, or nothing.</summary>
         private async Task ShowLatestAsync(CancellationToken ct)
         {
@@ -426,7 +435,7 @@ public static class ActivityWatcher
                 return;
             GameSession? latest;
             lock (_sync)
-                latest = _followers.Values.Select(f => f.Session).Where(s => s is not null).OrderByDescending(s => s!.JoinedAt).FirstOrDefault();
+                latest = Latest();
             try
             {
                 if (latest is null)

@@ -211,6 +211,16 @@ public static class MultiInstance
         return count;
     }
 
+    /// <summary>The process ids of the Roblox players that are open.</summary>
+    public static List<int> PlayerIds()
+    {
+        var ids = new List<int>();
+        foreach (var player in Process.GetProcessesByName(PlayerProcess))
+            using (player)
+                ids.Add(player.Id);
+        return ids;
+    }
+
     /// <summary>How many Roblox players are open, the hidden tray ones included.</summary>
     public static int RunningPlayers()
     {

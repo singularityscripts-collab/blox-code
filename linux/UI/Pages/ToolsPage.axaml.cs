@@ -28,11 +28,13 @@ public partial class ToolsPage : UserControl
         TimerSound.IsChecked = data.TimerSound;
         RefreshTimers();
         RefreshNotes();
+        RefreshWatched();
         DetachedFromVisualTree += (_, _) => _gone.Cancel();
         // Back from a note: its first line is on the list.
         void Again(object? s, EventArgs e) => RefreshNotes();
         AttachedToVisualTree += (_, _) => _window.Activated += Again;
         DetachedFromVisualTree += (_, _) => _window.Activated -= Again;
+        AttachedToVisualTree += async (_, _) => await CheckWatchedAsync(now: false);
         _ready = true;
     }
 
@@ -245,17 +247,63 @@ public partial class ToolsPage : UserControl
         RefreshNotes();
     }
 
-    /// <summary>One line of a list: what it is, its switch and "Remove".</summary>
-    private static Control Line(string title, string details, bool on, string switchName, Action<bool> turn, Action removed, Control? extra = null, string? label = null)
+    // ===== My games changed =====
+
+    private void RefreshWatched()
+    {
+        WatchList.Children.Clear();
+        foreach (var game in Tools.Current.Watched)
+            WatchList.Children.Add(Line(GameHistory.PlainName(game.Game),
+                game.Updated is { } when ? L.F($"changed {GameHistory.Ago(when)}") : L.T("Roblox hasn't said yet when it changed"), null, "", null,
+                () =>
+                {
+                    Change(d => d.Watched.RemoveAll(w => w.PlaceId == game.PlaceId));
+                    RefreshWatched();
+                }));
+    }
+
+    private void OnWatchGame(object? sender, RoutedEventArgs e) => ChooseGame(WatchButton, async game =>
+    {
+        if (Tools.Current.Watched.Count >= GameWatch.Most)
+        {
+            await MessageDialog.ShowAsync(_window, L.T("That is a lot of games"), L.F($"Blox Code follows up to {GameWatch.Most}. Remove one first."));
+            return;
+        }
+        Change(d =>
+        {
+            if (d.Watched.All(w => w.PlaceId != game.PlaceId))
+                d.Watched.Insert(0, new WatchedGame { PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game });
+        });
+        RefreshWatched();
+        await CheckWatchedAsync(now: true);
+    });
+
+    private async Task CheckWatchedAsync(bool now)
+    {
+        try
+        {
+            await GameWatch.CheckAsync(App.Http, now, _gone.Token);
+            RefreshWatched();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Logger.Warn("ToolsPage::Watched", ex.Message); }
+    }
+
+    /// <summary>One line of a list: what it is, its switch if it has one, and "Remove".</summary>
+    private static Control Line(string title, string details, bool? on, string switchName, Action<bool>? turn, Action removed, Control? extra = null, string? label = null)
     {
         var remove = new Button { Content = L.T("Remove"), Margin = new Thickness(4, 0, -16, 0), VerticalAlignment = VerticalAlignment.Center }.Styled("Button.Ghost");
         AutomationProperties.SetName(remove, L.F($"Remove {title}"));
         remove.Click += (_, _) => removed();
-        var toggle = new CheckBox { IsChecked = on, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        toggle.Theme = Res.Theme("Toggle");
-        AutomationProperties.SetName(toggle, switchName);
-        ToolTip.SetTip(toggle, switchName);
-        toggle.IsCheckedChanged += (_, _) => turn(toggle.IsChecked == true);
+        CheckBox? toggle = null;
+        if (turn is not null)
+        {
+            toggle = new CheckBox { IsChecked = on, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            toggle.Theme = Res.Theme("Toggle");
+            AutomationProperties.SetName(toggle, switchName);
+            ToolTip.SetTip(toggle, switchName);
+            toggle.IsCheckedChanged += (_, _) => turn(toggle.IsChecked == true);
+        }
 
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var says = label is null ? null : new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, -4, 0) }.Styled("Text.Muted");

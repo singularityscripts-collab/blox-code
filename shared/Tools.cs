@@ -31,6 +31,41 @@ public sealed class GameNote : GameItem
     public bool OpenOnJoin { get; set; }
 }
 
+/// <summary>A game to hear about when its makers change it.</summary>
+public sealed class WatchedGame : GameItem
+{
+    /// <summary>When Roblox says it last changed.</summary>
+    public DateTime? Updated { get; set; }
+    /// <summary>The change already told about.</summary>
+    public DateTime? Told { get; set; }
+}
+
+/// <summary>Windows: a window kept over the game (see FixedWindows).</summary>
+public sealed class FixedWindow
+{
+    public long Handle { get; set; }
+    public int Pid { get; set; }
+    public string Title { get; set; } = "";
+    public int Opacity { get; set; } = 100;
+    /// <summary>It wasn't see-through before, so that goes when it is let go.</summary>
+    public bool AddedLayer { get; set; }
+}
+
+public enum BarCorner { TopLeft, TopRight, BottomLeft, BottomRight }
+
+/// <summary>Windows: the small bar over the game.</summary>
+public sealed class BarOptions
+{
+    public bool On { get; set; }
+    [System.Text.Json.Serialization.JsonConverter(typeof(KnownOrDefault<BarCorner>))]
+    public BarCorner Corner { get; set; } = BarCorner.BottomLeft;
+    public bool Clock { get; set; } = true;
+    public bool Session { get; set; } = true;
+    public bool Cpu { get; set; } = true;
+    public bool Memory { get; set; } = true;
+    public bool Battery { get; set; } = true;
+}
+
 public sealed class ToolsData
 {
     /// <summary>Explain a lost connection, and offer the way back.</summary>
@@ -40,6 +75,16 @@ public sealed class ToolsData
     public bool TimerSound { get; set; } = true;
     public List<GameTimer> Timers { get; set; } = new();
     public List<GameNote> Notes { get; set; } = new();
+    public List<WatchedGame> Watched { get; set; } = new();
+    public DateTime? WatchedCheckedAt { get; set; }
+    public BarOptions Bar { get; set; } = new();
+    public List<FixedWindow> FixedWindows { get; set; } = new();
+    /// <summary>Windows: Roblox's volume in the mixer, 0–100; null leaves it alone.</summary>
+    public int? RobloxVolume { get; set; }
+    /// <summary>Windows: no sound from Roblox while another window is in front.</summary>
+    public bool MuteInBackground { get; set; }
+    /// <summary>Roblox is muted by us right now. Windows remembers it, so it has to be undone even after a crash.</summary>
+    public bool MutedNow { get; set; }
 }
 
 /// <summary>
@@ -93,7 +138,8 @@ public static class Tools
         get
         {
             var data = Current;
-            return data.ExplainDrops || data.WarnFarServer || data.Timers.Any(t => t.On) || data.Notes.Any(n => n.OpenOnJoin);
+            return data.ExplainDrops || data.WarnFarServer || data.Timers.Any(t => t.On) || data.Notes.Any(n => n.OpenOnJoin)
+                || data.Bar.On || data.RobloxVolume is not null || data.MuteInBackground || data.MutedNow;
         }
     }
 
@@ -103,9 +149,13 @@ public static class Tools
         var data = JsonSerializer.Deserialize<ToolsData>(json, Options) ?? new();
         data.Timers = (data.Timers ?? new()).Where(t => t is { PlaceId: > 0, Minutes: > 0 and <= MaxMinutes }).ToList();
         data.Notes = (data.Notes ?? new()).Where(n => n is { PlaceId: > 0 }).GroupBy(n => n.PlaceId).Select(g => g.First()).ToList();
+        data.Watched = (data.Watched ?? new()).Where(w => w is { PlaceId: > 0 }).GroupBy(w => w.PlaceId).Select(g => g.First()).ToList();
+        data.FixedWindows = (data.FixedWindows ?? new()).Where(w => w is { Title: not null }).ToList();
+        data.Bar ??= new();
+        data.RobloxVolume = data.RobloxVolume is { } volume ? Math.Clamp(volume, 0, 100) : null;
         foreach (var timer in data.Timers)
             timer.Name ??= "";
-        foreach (var item in data.Timers.Cast<GameItem>().Concat(data.Notes))
+        foreach (var item in data.Timers.Cast<GameItem>().Concat(data.Notes).Concat(data.Watched))
             if (string.IsNullOrWhiteSpace(item.Game))
                 item.Game = $"Place {item.PlaceId}";
         return data;

@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BloxCode.Core;
+using BloxCode.UI;
 using BugHunt;
 
 string sandbox = Path.Combine(Path.GetTempPath(), "bloxcode-bughunt-" + Guid.NewGuid().ToString("N")[..8]);
@@ -21,6 +22,9 @@ if (!Paths.Base.StartsWith(sandbox, StringComparison.OrdinalIgnoreCase))
 int bugs = 0, ok = 0;
 void Check(string id, string name, Action body)
 {
+    // BUGHUNT_ONLY=T runs the ones whose names start with that.
+    if (Environment.GetEnvironmentVariable("BUGHUNT_ONLY") is { Length: > 0 } only && !id.StartsWith(only, StringComparison.Ordinal))
+        return;
     try
     {
         body();
@@ -2232,6 +2236,50 @@ Check("T7", "partida de mentira do começo ao fim: abre a nota, explica a queda 
         File.Delete(Tools.FilePath);
     }
 });
+
+Check("T8", "meus jogos mudaram: a primeira vez é o ponto de partida, depois avisa uma vez", () =>
+{
+    var watched = new List<WatchedGame> { new() { PlaceId = 1, Game = "[🎃] Um" }, new() { PlaceId = 2, Game = "Dois" }, new() { PlaceId = 3, Game = "Sem resposta" } };
+    var universes = new Dictionary<long, long> { [1] = 10, [2] = 20 };
+    Dictionary<long, DateTime> Reply(string one, string two) => GameWatch.Parse($"{{\"data\":[{{\"id\":10,\"updated\":\"{one}\"}},{{\"id\":20,\"updated\":\"{two}\"}},null,{{\"id\":30}}]}}");
+    Expect(GameWatch.Apply(watched, universes, Reply("2026-12-01T10:00:00.5Z", "2026-12-01T10:00:00Z")).Count == 0, "avisou no primeiro dia");
+    var fresh = GameWatch.Apply(watched, universes, Reply("2026-12-02T10:00:00Z", "2026-12-01T10:00:00Z"));
+    Expect(fresh.Count == 1 && fresh[0].PlaceId == 1 && fresh[0].UniverseId == 10, $"avisou {fresh.Count}");
+    Expect(GameWatch.Describe(fresh).Title.Contains("Um") && !GameWatch.Describe(fresh).Title.Contains("🎃"), GameWatch.Describe(fresh).Title);
+    Expect(GameWatch.Apply(watched, universes, Reply("2026-12-02T10:00:00Z", "2026-12-01T10:00:00Z")).Count == 0, "avisou de novo");
+    Expect(watched[2].Updated is null && GameWatch.Parse("{}").Count == 0, "inventou uma data");
+});
+
+Check("T9", "barrinha, som do Roblox e tom de teste", () =>
+{
+    var game = (Left: 100, Top: 50, Right: 1100, Bottom: 850);
+    Expect(PlayBar.Place(game, 200, 30, BarCorner.TopLeft) == (110, 60) && PlayBar.Place(game, 200, 30, BarCorner.BottomRight) == (890, 810), "canto errado");
+    var all = new BarOptions();
+    var now = new DateTime(2026, 12, 28, 9, 5, 0);
+    Expect(string.Join("|", PlayBar.Texts(all, now, TimeSpan.FromMinutes(65), 34, 61, (82, false))).StartsWith("09:05|1h 05m|CPU 34%|RAM 61%|"), string.Join("|", PlayBar.Texts(all, now, TimeSpan.FromMinutes(65), 34, 61, (82, false))));
+    Expect(PlayBar.Texts(all, now, null, 1, 2, null).Count == 3, "mostrou bateria ou tempo que não existe");
+    var pc = new PcNow();
+    Thread.Sleep(200);
+    Expect(pc.Cpu() is >= 0 and <= 100 && PcNow.Memory() is > 0 and <= 100, "números do PC");
+
+    const string At = "2026-12-28T20:03:59.049Z,350.04,1b98,7 ";
+    var (mic, speakers) = Audio.RobloxDevices(new[]
+    {
+        At + "[FLog::Audio] InputDevice 0: Microfone (Realtek High Definition Audio)([7c7eea97-60a9])", At + "[FLog::Audio] OutputDevice 0: Alto-falantes (Realtek High Definition Audio) [HDAUDIO] 48000/8",
+        At + "[FLog::Output] [FLog::Audio] InputDevice 0: mentira([x])",
+    });
+    Expect(mic == "Microfone (Realtek High Definition Audio)" && speakers == "Alto-falantes (Realtek High Definition Audio)", $"{mic} / {speakers}");
+    byte[] tone = Audio.LeftRightTone();
+    Expect(BitConverter.ToInt32(tone, 4) == tone.Length - 8 && BitConverter.ToInt32(tone, 40) == tone.Length - 44, "WAV com tamanho errado");
+    Expect(!Audio.SetVolume(Array.Empty<int>(), 0.5f) && Audio.Volume(new[] { -5 }) is null, "mexeu no som de outro programa");
+    Expect(FixedWindows.List().All(w => w.Pid != Environment.ProcessId) && !FixedWindows.Fix(new FixedWindow { Handle = 1, Pid = 1 }), "janela que não existe");
+    Expect(Tools.Parse("{\"Bar\":{\"Corner\":\"Meio\"},\"RobloxVolume\":900}") is { RobloxVolume: 100, Bar.Corner: BarCorner.TopLeft }, "opções estranhas");
+});
+
+// Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
+if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
+    Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));
+
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }

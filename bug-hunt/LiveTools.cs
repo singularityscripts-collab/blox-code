@@ -1,0 +1,146 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Threading;
+using BloxCode.Core;
+using BloxCode.UI;
+
+/// <summary>The parts of the Tools page that need real windows and real sound, tried on a stand-in for Roblox.</summary>
+internal static class LiveTools
+{
+    // A window that plays a very quiet sound over and over, so it has a slider in the mixer.
+    private const string Script = """
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $f = New-Object System.Windows.Forms.Form; $f.Text = 'BloxCodeTeste'; $f.Size = '900,600'; $f.StartPosition = 'CenterScreen'; $f.BackColor = 'DarkSlateGray'
+        $p = New-Object System.Media.SoundPlayer $env:BLOXCODE_TONE; $f.Add_Shown({ $f.Activate(); $p.PlayLooping() }); [void]$f.ShowDialog()
+        """;
+
+    public static void Run(string sandbox, Action<bool, string> expect)
+    {
+        // It would lower and mute a real one too.
+        expect(MultiInstance.RunningPlayers() == 0, "feche o Roblox antes deste teste");
+        string shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), fake = Path.Combine(sandbox, "RobloxPlayerBeta.exe");
+        File.Copy(shell, fake, overwrite: true);
+        byte[] tone = Audio.LeftRightTone();
+        for (int i = 44; i + 1 < tone.Length; i += 2)
+            BitConverter.TryWriteBytes(tone.AsSpan(i), (short)(BitConverter.ToInt16(tone, i) / 60));
+        string wav = Path.Combine(sandbox, "tom.wav");
+        File.WriteAllBytes(wav, tone);
+
+        Process Start(string exe)
+        {
+            var info = new ProcessStartInfo(exe) { ArgumentList = { "-NoProfile", "-STA", "-Command", Script }, UseShellExecute = false, CreateNoWindow = true };
+            info.Environment["BLOXCODE_TONE"] = wav;
+            return Process.Start(info)!;
+        }
+
+        Exception? error = null;
+        var ui = new Thread(() =>
+        {
+            Process? roblox = null, guide = null;
+            try
+            {
+                // Only its styles: started for real, it would open the menu.
+                var hooks = Dispatcher.CurrentDispatcher.Hooks;
+                void Drop(object? s, DispatcherHookEventArgs e) => e.Operation.Abort();
+                hooks.OperationPosted += Drop;
+                var app = new BloxCode.App();
+                hooks.OperationPosted -= Drop;
+                app.InitializeComponent();
+                ThemeManager.Apply(AppTheme.Dark);
+                Tools.Update(d => (d.Bar.On, d.Bar.Corner, d.RobloxVolume, d.MuteInBackground) = (true, BarCorner.TopRight, 35, true));
+                roblox = Start(fake);
+                using var companion = new PlayCompanion();
+                PlayBar? Bar() => (PlayBar?)typeof(PlayCompanion).GetField("_bar", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(companion);
+
+                expect(Until(() => Bar() is { IsVisible: true }, 20), $"a barrinha não apareceu; na frente está o processo {FixedWindows.Foreground().Pid}, o falso é o {roblox.Id}");
+                expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { } v && Math.Abs(v.Volume - 0.35) < 0.01 && !v.Muted, 10), $"volume: {Audio.Volume(new[] { roblox.Id })}");
+                expect(FixedWindows.Foreground().Pid == roblox.Id, "a barrinha tomou o teclado do jogo");
+                Shoot(Path.Combine(Path.GetTempPath(), "bloxcode-barra.png"));
+
+                double Weigh()
+                {
+                    var me = Process.GetCurrentProcess();
+                    var spent = me.TotalProcessorTime;
+                    Thread.Sleep(0);
+                    Until(() => false, 6);
+                    me.Refresh();
+                    return (me.TotalProcessorTime - spent).TotalMilliseconds / 6;
+                }
+                Weigh();   // The first seconds are the program warming up.
+                double with = Weigh();
+                Tools.Update(d => (d.Bar.On, d.RobloxVolume, d.MuteInBackground) = (false, null, false));
+                double without = Weigh();
+                Tools.Update(d => (d.Bar.On, d.RobloxVolume, d.MuteInBackground) = (true, 35, true));
+                Console.WriteLine($"      peso: {with:0.0} ms de processador por segundo com a barrinha e o som, {without:0.0} sem");
+                // Run with DOTNET_TieredCompilation=0: otherwise .NET still improving its own code drowns what the bar costs.
+                expect(Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") != "0" || with - without < 40, $"a barrinha pesa {with - without:0.0} ms por segundo");
+                expect(Until(() => Bar() is { IsVisible: true }, 4), "a barrinha não voltou");
+
+                guide = Start(shell);
+                expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20), "a segunda janela não veio para a frente");
+                expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: true }, 5) && Tools.Current.MutedNow, "não ficou mudo ao trocar de janela");
+                expect(Until(() => Bar() is { IsVisible: false }, 4), "a barrinha ficou por cima de outra janela");
+                expect(Audio.Volume(new[] { guide.Id }) is not { Muted: true }, "calou o programa errado");
+
+                var open = FixedWindows.List().FirstOrDefault(w => w.Pid == guide.Id);
+                expect(open is not null && FixedWindows.List().All(w => w.Pid != roblox.Id), "lista de janelas errada");
+                var fixedWindow = new FixedWindow { Handle = open!.Handle, Pid = open.Pid, Title = open.Title };
+                expect(FixedWindows.Fix(fixedWindow) && FixedWindows.SetOpacity(fixedWindow, 60) && fixedWindow.AddedLayer, "não fixou a janela");
+                FixedWindows.Release(fixedWindow);
+                expect(!fixedWindow.AddedLayer, "não soltou a janela");
+
+                guide.Kill();
+                expect(Until(() => FixedWindows.Foreground().Pid == roblox.Id, 8), "o falso não voltou para a frente");
+                expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: false }, 5) && !Tools.Current.MutedNow, "o som não voltou");
+
+                Console.WriteLine($"      microfone: {Audio.Default(microphone: true)}; saída: {Audio.Default(microphone: false)}");
+                if (Audio.Default(microphone: true) is not null)
+                    using (var level = new Audio.MicrophoneLevel())
+                    {
+                        float loudest = 0;
+                        Until(() => { loudest = Math.Max(loudest, level.Peak); return false; }, 2);
+                        Console.WriteLine($"      nível ouvido: {loudest:0.0000}");
+                    }
+            }
+            catch (Exception ex) { error = ex; }
+            finally
+            {
+                foreach (var process in new[] { roblox, guide })
+                    if (process is { HasExited: false })
+                        process.Kill();
+                File.Delete(Tools.FilePath);
+            }
+        }) { IsBackground = true };
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        expect(ui.Join(TimeSpan.FromSeconds(100)), "não terminou em 100 s");
+        if (error is not null)
+            throw error;
+    }
+
+    /// <summary>Waits with the interface alive.</summary>
+    private static bool Until(Func<bool> done, int seconds)
+    {
+        for (var t = Stopwatch.StartNew(); t.Elapsed.TotalSeconds < seconds;)
+        {
+            if (done())
+                return true;
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+        return done();
+    }
+
+    private static void Shoot(string path)
+    {
+        if (FixedWindows.Inside(FixedWindows.Foreground().Window) is not { } area)
+            return;
+        using var picture = new System.Drawing.Bitmap(area.Right - area.Left, area.Bottom - area.Top);
+        using (var g = System.Drawing.Graphics.FromImage(picture))
+            g.CopyFromScreen(area.Left, area.Top, 0, 0, picture.Size);
+        picture.Save(path);
+    }
+}

@@ -55,6 +55,7 @@ public partial class MainWindow : Window
                 App.MenuClosed();
         };
         JumpLists.Refresh();
+        Loaded += async (_, _) => await TellOfChangedGamesAsync();
     }
 
     /// <summary>Opens a page as if its tab was clicked.</summary>
@@ -71,6 +72,20 @@ public partial class MainWindow : Window
             return;
         _page = page;
         ShowPage(create());
+    }
+
+    /// <summary>The games marked on the Tools page that changed since the last time.</summary>
+    private static async Task TellOfChangedGamesAsync()
+    {
+        try
+        {
+            if (await GameWatch.CheckAsync(App.Http, now: false, CancellationToken.None) is { Count: > 0 } fresh)
+            {
+                var (title, body) = GameWatch.Describe(fresh);
+                ToastWindow.Show(new Notice(title, body));
+            }
+        }
+        catch (Exception ex) { Logger.Warn("MainWindow::ChangedGames", ex.Message); }
     }
 
     private bool _reopening;

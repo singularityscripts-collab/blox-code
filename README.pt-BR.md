@@ -70,6 +70,12 @@ fonte. **Restaurar** traz os originais de volta.
 
 <p align="center"><img src="docs/images/mods.pt.png" width="760" alt="A página Mods com presets de cursor, som e emoji"></p>
 
+### Ferramentas para a hora de jogar
+
+Descubra se o problema é a sua internet ou o Roblox, entenda por que caiu, crie cronômetros e notas para cada jogo e
+saiba quando seus jogos mudaram. No Windows, tem também uma barrinha com a hora e como está o PC, teste de microfone,
+volume só do Roblox e um jeito de deixar um guia por cima do jogo. Nada disso entra no Roblox nem joga por você.
+
 ### E também
 
 | | Windows | Linux |
