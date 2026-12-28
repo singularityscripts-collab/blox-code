@@ -33,6 +33,7 @@ public partial class ToolsPage : UserControl
             (bar.On, bar.Clock, bar.Session, bar.Cpu, bar.Memory, bar.Battery);
         BarChoices.Visibility = bar.On ? Visibility.Visible : Visibility.Collapsed;
         BuildCorners(bar.Corner);
+        ShowPrograms();
         RefreshTimers();
         RefreshNotes();
         RefreshWatched();
@@ -55,6 +56,51 @@ public partial class ToolsPage : UserControl
         Unloaded += (_, _) => _window.Activated -= Again;
         Loaded += async (_, _) => await CheckWatchedAsync(now: false);
         _ready = true;
+    }
+
+    // ---- The other programs ----------------------------------------------------------------------
+
+    private void ShowPrograms()
+    {
+        foreach (var program in Companion.All)
+        {
+            var button = new Button { VerticalAlignment = VerticalAlignment.Center };
+            var row = new SettingRow { Title = program.Name, Description = L.T(program.Description), Actions = button };
+            void Refresh(string? news = null)
+            {
+                button.Content = program.IsInstalled ? L.T("Open") : L.T("Download");
+                AutomationProperties.SetName(button, program.IsInstalled ? L.F($"Open {program.Name}") : L.F($"Download {program.Name}"));
+                button.SetResourceReference(StyleProperty, program.IsInstalled ? "Button.Primary" : "Button.Secondary");
+                button.IsEnabled = true;
+                row.Description = news ?? L.T(program.Description);
+            }
+            button.Click += async (_, _) =>
+            {
+                if (program.IsInstalled)
+                {
+                    if (!program.Open())
+                        Refresh(L.T("It didn't open. Try again."));
+                    return;
+                }
+                if (program.Warning is { } warning && !MessageDialog.Ask(_window, L.F($"Download {program.Name}?"), L.T(warning), L.T("Download anyway"), L.T("Not now"), danger: true))
+                    return;
+                button.IsEnabled = false;
+                button.Content = L.T("Downloading…");
+                // Kept until it ends even if another page is opened: half of it is good for nothing.
+                try
+                {
+                    await program.InstallAsync(App.Http, new Progress<int>(percent => button.Content = L.F($"Downloading {percent}%")), CancellationToken.None);
+                    Refresh();
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("ToolsPage::Download", $"{program.Id}: {ex.Message}");
+                    Refresh(Companion.Explain(ex));
+                }
+            };
+            Refresh();
+            Programs.Children.Add(row);
+        }
     }
 
     private void Change(Action<ToolsData> change)

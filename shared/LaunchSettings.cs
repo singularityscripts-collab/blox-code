@@ -20,6 +20,9 @@ public sealed class LaunchSettings
     public bool Force { get; private set; }
     public string? Channel { get; private set; }
 
+    /// <summary>This launch keeps the Roblox windows that are open (Blox Contas asks for it), whatever the settings say.</summary>
+    public bool Several { get; private set; }
+
     /// <summary>Running as a freshly downloaded update that must replace the installed copy.</summary>
     public bool Upgrade { get; private set; }
 
@@ -87,6 +90,9 @@ public sealed class LaunchSettings
                 case "channel":
                     if (i + 1 < args.Length)
                         s.Channel = args[++i];
+                    break;
+                case "several":
+                    s.Several = true;
                     break;
                 case "upgrade":
                     s.Upgrade = true;

@@ -76,6 +76,9 @@ Descubra se o problema é a sua internet ou o Roblox, entenda por que caiu, crie
 saiba quando seus jogos mudaram. No Windows, tem também uma barrinha com a hora e como está o PC, teste de microfone,
 volume só do Roblox e um jeito de deixar um guia por cima do jogo. Nada disso entra no Roblox nem joga por você.
 
+No Windows, a mesma aba baixa dois programas à parte: o **Blox Turbo**, que deixa o PC mais leve, e o **Blox Contas**, que
+guarda várias contas. Abrir várias contas ao mesmo tempo vai contra as regras do Roblox e pode dar banimento; vem desligado.
+
 ### E também
 
 | | Windows | Linux |

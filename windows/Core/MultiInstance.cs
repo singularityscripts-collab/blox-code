@@ -40,6 +40,10 @@ public static class MultiInstance
 
     public static bool IsHeld => _held is not null;
 
+    /// <summary>Asked for on the command line, for this launch only.</summary>
+    public static bool ThisLaunch { get; set; }
+    public static bool IsWanted => Store.Settings.MultiInstance || ThisLaunch;
+
     public enum Outcome { Held, TookOverFromRoblox, Failed }
 
     /// <summary>Takes the singleton name for this process (kept until it exits). Safe to call more than once.</summary>

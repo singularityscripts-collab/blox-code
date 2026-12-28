@@ -6,6 +6,10 @@
         <ui:PagePanel Margin="{StaticResource Page.End}">
             <ui:PageBand Title="Tools" Description="Help for while you play." />
 
+            <ui:Section Title="Other programs" Description="Made by Blox Code, each in a window of its own. They come from GitHub and update by themselves.">
+                <ui:RowsPanel x:Name="Programs" />
+            </ui:Section>
+
             <ui:Section Title="Is it the internet or is it Roblox?" Description="Tests your network, your internet and Roblox, and says which one is failing.">
                 <ui:Section.Actions>
                     <Button x:Name="CheckButton" Style="{StaticResource Button.Primary}" Content="Test now" Click="OnCheck" />

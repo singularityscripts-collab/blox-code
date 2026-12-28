@@ -56,6 +56,7 @@ public partial class App : Application
         Updater.AfterUpgrade = Installer.RefreshAfterUpgrade;
 
         var launch = LaunchSettings.Parse(args);
+        MultiInstance.ThisLaunch = launch.Several;
 
         if (launch.Upgrade)
         {

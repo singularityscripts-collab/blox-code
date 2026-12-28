@@ -67,28 +67,34 @@ public static partial class Updater
     /// </summary>
     public static async Task<UpdateInfo?> CheckAsync(HttpClient http, TimeSpan patience, CancellationToken ct)
     {
-        const string ident = "Updater::Check";
-        if (Repository is not { } repository)
-            return null;
+        return Repository is { } repository ? await LatestAsync(http, repository, AssetName, patience, Current, ct) : null;
+    }
 
+    /// <summary>
+    /// A repository's latest release with a file of that name, or null when there is none or it isn't newer than
+    /// <paramref name="current"/>. Null there means that whatever is out is wanted.
+    /// </summary>
+    public static async Task<UpdateInfo?> LatestAsync(HttpClient http, string repository, string assetName, TimeSpan patience, Version? current, CancellationToken ct)
+    {
+        const string ident = "Updater::Check";
         string? tag = await WithinAsync(patience, token => LatestTagAsync(http, repository, token), ct);
         if (tag is null || !TryParseTag(tag, out var latest))
         {
             Logger.Warn(ident, $"{repository} has no release to compare with ({tag ?? "none"})");
             return null;
         }
-        if (latest <= Current)
+        if (latest <= current)
         {
-            Logger.Info(ident, $"Up to date ({Current}, latest {latest})");
+            Logger.Info(ident, $"Up to date ({current}, latest {latest})");
             return null;
         }
 
         byte[] release = await WithinAsync(TimeSpan.FromSeconds(15), token => GetReleaseAsync(http, repository, tag, token), ct);
-        var info = ReadRelease(release, tag, AssetName, $"{TestServer ?? "https://github.com"}/{repository}/releases/download/");
+        var info = ReadRelease(release, tag, assetName, $"{TestServer ?? "https://github.com"}/{repository}/releases/download/");
         if (info is null)
-            Logger.Warn(ident, $"{tag} has no {AssetName}");
+            Logger.Warn(ident, $"{tag} has no {assetName}");
         else
-            Logger.Info(ident, $"Update available: {Current} -> {info.Version}");
+            Logger.Info(ident, $"{repository}: {current?.ToString() ?? "nothing"} -> {info.Version}");
         return info;
     }
 
@@ -178,12 +184,12 @@ public static partial class Updater
     [GeneratedRegex(@"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")]
     private static partial Regex RepositoryName();
 
-    public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo info, IProgress<(long Done, long Total)> progress, CancellationToken ct)
+    public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo info, IProgress<(long Done, long Total)> progress, CancellationToken ct, string? name = null)
     {
         Directory.CreateDirectory(UpdatesFolder);
         // A name of its own per download: two links opened together each fetch the update without
         // tripping over the other's half-written (or already running) file. Leftovers go on a later start.
-        string path = Path.Combine(UpdatesFolder, $"BloxCode-{info.Version}-{Guid.NewGuid().ToString("N")[..8]}{AssetExtension}");
+        string path = Path.Combine(UpdatesFolder, $"{name ?? "BloxCode"}-{info.Version}-{Guid.NewGuid().ToString("N")[..8]}{AssetExtension}");
 
         for (int attempt = 1; ; attempt++)
         {

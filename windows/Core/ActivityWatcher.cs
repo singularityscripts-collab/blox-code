@@ -22,7 +22,7 @@ public static class ActivityWatcher
     public static bool DiscordAvailable => Updater.DiscordAppId is not null;
 
     public static bool IsWanted =>
-        Store.Settings.ShowServerLocation || Store.Settings.RememberGames || Store.Settings.MultiInstance
+        Store.Settings.ShowServerLocation || Store.Settings.RememberGames || MultiInstance.IsWanted
         || (Store.Settings.DiscordRichPresence && DiscordAvailable) || Integrations.WantsWatcher || Store.Settings.BreakReminderMinutes > 0
         || Store.Settings.Optimizer.NeedsWatcher || Prefetch.IsWanted || Tools.NeedsWatcher;
 

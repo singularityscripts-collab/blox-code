@@ -113,7 +113,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         // Installing or updating Roblox can hand roblox:// links back to Roblox itself; take them back.
         Installer.ReclaimLinksFromRoblox();
         // Before the player starts: it must find the singleton name already taken.
-        if (Store.Settings.MultiInstance && !Studio)
+        if (MultiInstance.IsWanted && !Studio)
             MultiInstance.Acquire();
         StartRoblox(versionDir);
         Report(BootstrapPhase.Done, L.F($"{AppName} is running"), 1);
@@ -616,7 +616,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     {
         // Multi-instance: a window already open from this folder would take this launch over
         // (Roblox's NoReload), so the new one starts from a folder of its own.
-        bool multi = Store.Settings.MultiInstance && !Studio;
+        bool multi = MultiInstance.IsWanted && !Studio;
         string folder = multi ? MultiInstance.PlayerFolder(versionDir) : versionDir;
         var psi = new ProcessStartInfo(Path.Combine(folder, Executable))
         {

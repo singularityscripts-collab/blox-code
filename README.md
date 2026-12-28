@@ -73,6 +73,9 @@ Find out whether the problem is your internet or Roblox, see why you were discon
 game, and hear when your games change. On Windows there is also a bar with the time and how the PC is doing, a microphone
 test, a volume just for Roblox and a way to keep a guide over the game. None of it goes inside Roblox or plays for you.
 
+On Windows the same page downloads two separate programs: **Blox Turbo**, which makes the PC lighter, and **Blox Contas**,
+which keeps several accounts. Opening several accounts at once goes against Roblox's rules and can get them banned; it is off by default.
+
 ### And also
 
 | | Windows | Linux |

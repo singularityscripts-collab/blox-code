@@ -2276,6 +2276,74 @@ Check("T9", "barrinha, som do Roblox e tom de teste", () =>
     Expect(Tools.Parse("{\"Bar\":{\"Corner\":\"Meio\"},\"RobloxVolume\":900}") is { RobloxVolume: 100, Bar.Corner: BarCorner.TopLeft }, "opções estranhas");
 });
 
+Check("T12", "-several vale só para esta abertura e não muda a configuração", () =>
+{
+    Expect(LaunchSettings.Parse(new[] { "roblox-player:1+launchmode:play", "-several" }).Several && !LaunchSettings.Parse(new[] { "roblox-player:1+launchmode:play" }).Several, "não leu a opção");
+    bool saved = Store.Settings.MultiInstance;
+    Store.Settings.MultiInstance = false;
+    try
+    {
+        Expect(!MultiInstance.IsWanted, "ligado sem pedir");
+        MultiInstance.ThisLaunch = true;
+        Expect(MultiInstance.IsWanted && !Store.Settings.MultiInstance, "não ligou, ou mudou a configuração");
+    }
+    finally { MultiInstance.ThisLaunch = false; Store.Settings.MultiInstance = saved; }
+});
+
+Check("T11", "programas à parte: baixa do GitHub só o arquivo certo, instala e não repete", () =>
+{
+    // The pretend program: this very test, asked to act as an installer.
+    byte[] program = File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "where.exe"));
+    string sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(program)), digest = "sha256:" + sha;
+    bool published = false;
+    var blox = Companion.All.Single(c => c.Id == "BloxContas");
+    Expect(blox.Warning is { } w && w.Contains("ban") && Companion.All.Single(c => c.Id == "BloxTurbo").Warning is null, "o aviso de banimento");
+    Expect(blox.Executable.StartsWith(sandbox, StringComparison.OrdinalIgnoreCase) && !blox.IsInstalled, "fora da pasta de teste");
+    using var listener = new System.Net.HttpListener();
+    int port = Random.Shared.Next(20000, 60000);
+    listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+    listener.Start();
+    _ = Task.Run(async () =>
+    {
+        while (true)
+        {
+            System.Net.HttpListenerContext c;
+            try { c = await listener.GetContextAsync(); } catch { return; }
+            string path = c.Request.Url!.AbsolutePath;
+            byte[] body = Array.Empty<byte>();
+            if (!published) c.Response.StatusCode = 404;
+            else if (path.EndsWith("/blox-contas/releases/latest")) { c.Response.StatusCode = 302; c.Response.RedirectLocation = "/singularityscripts-collab/blox-contas/releases/tag/v1.0.0"; }
+            else if (path.EndsWith("/tags/v1.0.0")) body = System.Text.Encoding.UTF8.GetBytes("{\"tag_name\":\"v1.0.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"BloxContas.exe\",\"state\":\"uploaded\",\"size\":" + program.Length + ",\"digest\":\"" + digest + "\"}]}");
+            else if (path.EndsWith("/BloxContas.exe")) body = program;
+            c.Response.ContentLength64 = body.Length;
+            try { if (c.Request.HttpMethod != "HEAD") await c.Response.OutputStream.WriteAsync(body); c.Response.Close(); } catch { }
+        }
+    });
+    using var http = new System.Net.Http.HttpClient();
+    string Try() { try { blox.InstallAsync(http, new Progress<int>(), CancellationToken.None).GetAwaiter().GetResult(); return ""; } catch (Exception ex) { return Companion.Explain(ex); } }
+    Environment.SetEnvironmentVariable("BLOXCODE_UPDATE_SERVER", $"http://127.0.0.1:{port}");
+    try
+    {
+        L.Use(AppLanguage.English);
+        Expect(Try() == "It isn't out yet. Try again another day.", "sem release: " + Try());
+        published = true;
+        digest = "sha256:" + new string('0', 64);
+        Expect(Try().Contains("thrown away") && !blox.IsInstalled, "aceitou outro arquivo");
+        digest = "sha256:" + sha;
+        // where.exe runs and installs nothing: that has to be said, not taken as done.
+        Expect(Try() == "It was downloaded but didn't install. Try again.", "disse que instalou");
+        Expect(Directory.GetFiles(Updater.UpdatesFolder).Length == 0, "deixou o arquivo baixado");
+        Directory.CreateDirectory(Path.GetDirectoryName(blox.Executable)!);
+        File.WriteAllBytes(blox.Executable, program);
+        Expect(blox.IsInstalled && blox.Open(), "não abre");
+    }
+    finally
+    {
+        Environment.SetEnvironmentVariable("BLOXCODE_UPDATE_SERVER", null);
+        listener.Close();
+    }
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));

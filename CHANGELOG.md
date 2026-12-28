@@ -23,6 +23,15 @@ recebe cada versão automaticamente na próxima vez que abrir.
 - **Volume só do Roblox,** e a opção de ficar mudo quando você troca de janela.
 - **Janela por cima do jogo:** deixa um guia ou um vídeo à vista enquanto você joga.
 
+### Dois programas novos (Windows)
+
+Ficam na aba **Ferramentas**, com um botão **Baixar**. Cada um abre na própria janela e se atualiza sozinho.
+
+- **Blox Turbo:** deixa o PC mais leve. Tem limpeza, o que abre com o Windows, espaço no disco e um modo para jogar que
+  devolve tudo depois.
+- **Blox Contas:** guarda várias contas do Roblox, cada uma com a sua entrada. Abrir várias ao mesmo tempo vem desligado,
+  vai contra as regras do Roblox e **pode dar banimento**. O aviso aparece antes de baixar.
+
 ### Em português (Linux)
 
 - **O Blox Code do Linux agora fala português.** Ele segue o idioma do seu Linux, e você pode trocar em
