@@ -17,6 +17,7 @@ public sealed class DiscordRpc : IDisposable
 
     private readonly string _appId;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly SemaphoreSlim _turn = new(1, 1);
     private NamedPipeClientStream? _pipe;
     private CancellationTokenSource? _readLoop;
     private JsonObject? _activity;
@@ -25,6 +26,27 @@ public sealed class DiscordRpc : IDisposable
 
     public bool IsConnected => _pipe is { IsConnected: true };
 
+    /// <summary>What the pipes are called, before the number; tests use another name than the real Discord's.</summary>
+    public static string PipeName { get; set; } = "discord-ipc-";
+
+    /// <summary>There is a status to show, and Discord, closed when it was sent, is open now.</summary>
+    public bool CanCatchUp => _activity is not null && !IsConnected && !_refused && Pipes().Count > 0;
+    private bool _refused;
+
+    /// <summary>The pipes there are, lowest number first. Trying each of the ten by its name took 2.5 seconds without Discord.</summary>
+    private static List<string> Pipes()
+    {
+        try
+        {
+            return Directory.GetFiles(@"\\.\pipe\", PipeName + "?").Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Logger.Warn("DiscordRpc::Pipes", ex.Message);
+            return Enumerable.Range(0, 10).Select(i => PipeName + i).ToList();
+        }
+    }
+
     /// <summary>The Discord user it connected as, once the handshake is answered.</summary>
     public string? UserName { get; private set; }
 
@@ -32,9 +54,9 @@ public sealed class DiscordRpc : IDisposable
     public async Task<bool> ConnectAsync(CancellationToken ct)
     {
         Disconnect();
-        for (int i = 0; i < 10; i++)
+        foreach (string name in Pipes())
         {
-            var pipe = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
+            var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
             try
             {
                 await pipe.ConnectAsync(250, ct);
@@ -47,14 +69,12 @@ public sealed class DiscordRpc : IDisposable
                     _pipe = pipe;
                     _readLoop = new CancellationTokenSource();
                     _ = ReadLoopAsync(pipe, _readLoop.Token);
-                    Logger.Info("DiscordRpc::Connect", $"Connected on discord-ipc-{i}");
-                    // Discord restarted while we waited: put the status back.
-                    if (_activity is not null)
-                        await SendActivityAsync(_activity, ct);
+                    Logger.Info("DiscordRpc::Connect", $"Connected on {name}");
                     return true;
                 }
 
-                Logger.Warn("DiscordRpc::Connect", $"discord-ipc-{i} refused the handshake: {reply?.ToJsonString()}");
+                _refused = true;
+                Logger.Warn("DiscordRpc::Connect", $"{name} refused the handshake: {reply?.ToJsonString()}");
                 pipe.Dispose();
                 return false;
             }
@@ -70,9 +90,22 @@ public sealed class DiscordRpc : IDisposable
     public async Task SetActivityAsync(JsonObject? activity, CancellationToken ct)
     {
         _activity = activity?.DeepClone().AsObject();
-        if (!IsConnected && !await ConnectAsync(ct))
-            return;
-        await SendActivityAsync(activity, ct);
+        await CatchUpAsync(ct);
+    }
+
+    /// <summary>Sends what is to be shown now, connecting first if needed; see also <see cref="CanCatchUp"/>.</summary>
+    public async Task CatchUpAsync(CancellationToken ct)
+    {
+        // One at a time: leaving a game and joining the next come together, and the "nothing" of the
+        // first, still connecting, would arrive after the second and leave the profile empty.
+        await _turn.WaitAsync(ct);
+        try
+        {
+            if (!IsConnected && !await ConnectAsync(ct))
+                return;
+            await SendActivityAsync(_activity, ct);
+        }
+        finally { _turn.Release(); }
     }
 
     private async Task SendActivityAsync(JsonObject? activity, CancellationToken ct)
@@ -174,5 +207,6 @@ public sealed class DiscordRpc : IDisposable
     {
         Disconnect();
         _writeLock.Dispose();
+        _turn.Dispose();
     }
 }

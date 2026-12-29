@@ -225,8 +225,17 @@ public static class ActivityWatcher
             {
                 _lastReclaim = DateTime.UtcNow;
                 Installer.ReclaimLinksFromRoblox();
+                // Discord opened (or restarted) in the middle of the game: until the next one it would show nothing.
+                if (discord?.CanCatchUp == true)
+                    _ = CatchUpAsync(discord, ct);
             }
             return false;
+        }
+
+        private static async Task CatchUpAsync(DiscordRpc discord, CancellationToken ct)
+        {
+            try { await discord.CatchUpAsync(ct); }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
         }
 
         private DateTime _notedAt = DateTime.UtcNow;
