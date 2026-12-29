@@ -19,6 +19,7 @@ recebe cada versão automaticamente na próxima vez que abrir.
 - **Meus jogos mudaram:** volta a conferir mesmo que o relógio do PC tenha sido corrigido, e avisa também com a aba aberta.
 - **Barrinha, volume e mudo** funcionam mesmo quando o Roblox não escreve o registro dele.
 - **Modo de energia:** em notebook, o que mudou com o carregador ligado volta ao normal mesmo se você tirar da tomada.
+- **Várias contas pelo Blox Contas:** se não der para abrir ao lado, o Blox Code avisa em vez de tomar a janela aberta.
 - **Desinstalar** não deixa mais uma pasta vazia para trás.
 
 ## 1.18.0 — A aba Ferramentas, e o Linux em português

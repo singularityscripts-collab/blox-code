@@ -113,8 +113,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         // Installing or updating Roblox can hand roblox:// links back to Roblox itself; take them back.
         Installer.ReclaimLinksFromRoblox();
         // Before the player starts: it must find the singleton name already taken.
-        if (MultiInstance.IsWanted && !Studio)
-            MultiInstance.Acquire();
+        if (MultiInstance.IsWanted && !Studio && MultiInstance.Acquire() == MultiInstance.Outcome.Failed && MultiInstance.ThisLaunch)
+            throw new NoRoomBesideException();
         StartRoblox(versionDir);
         Report(BootstrapPhase.Done, L.F($"{AppName} is running"), 1);
     }

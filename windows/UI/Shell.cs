@@ -21,7 +21,8 @@ public static class Shell
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            Logger.Warn("Shell::Open", $"{target}: {ex.Message}");
+            // Of an address, only the site: the rest may hold a code for one use.
+            Logger.Warn("Shell::Open", $"{(Uri.TryCreate(target, UriKind.Absolute, out var uri) && !uri.IsFile ? $"{uri.Scheme}://{uri.Host}" : target)}: {ex.Message}");
             MessageDialog.Show(owner, L.T("Couldn't open that"), $"{target}\n\n{ex.Message}");
         }
     }

@@ -11,6 +11,9 @@ public sealed class DamagedDownloadException(string message) : Exception(message
 /// <summary>Roblox runs from the very folder that has to be replaced.</summary>
 public sealed class RobloxOpenException(string app) : IOException(L.F($"{app} is still open from this version. Close it and try again."));
 
+/// <summary>This launch was to open beside another window, and could only take its place: it would close someone's game.</summary>
+public sealed class NoRoomBesideException() : IOException(L.T("Another Roblox window couldn't be opened beside the one that is open."));
+
 /// <summary>
 /// Why a launch failed, for the person looking at the window: what happened and what to do about it.
 /// The technical text goes to the log.
@@ -39,6 +42,9 @@ public sealed record LaunchProblem(string What, string Fix)
 
         if (Find<RobloxOpenException>() is { } open)
             return new(open.Message, L.T("It may be hidden next to the clock: right-click its icon there and choose Quit."));
+
+        if (Find<NoRoomBesideException>() is { } beside)
+            return new(beside.Message, L.T("The game that is open stays as it is. Close it to open this one, or restart the PC and try again."));
 
         if (Find<IOException>(e => e.HResult is SharingViolation or LockViolation) is not null)
             return new(L.T("Another program is using one of Roblox's files."),

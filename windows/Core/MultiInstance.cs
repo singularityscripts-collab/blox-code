@@ -108,6 +108,8 @@ public static class MultiInstance
                 Logger.Warn(ident, $"Couldn't prepare {folder}: {ex.Message}");
             }
         }
+        if (ThisLaunch)
+            throw new NoRoomBesideException();   // Asked for by Blox Contas: the open window is another account's.
         Logger.Warn(ident, "No free window slot; this launch goes to an open window");
         return versionDir;
     }

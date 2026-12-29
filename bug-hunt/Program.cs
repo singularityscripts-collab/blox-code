@@ -1875,6 +1875,7 @@ Check("P1", "cada falha de launch vira uma explicação e uma solução em lingu
         ("disco cheio", Io(0x80070070), "disk is full"),
         ("arquivo em uso", Io(0x80070020), "Another program"),
         ("roblox aberto", new RobloxOpenException("Roblox"), "still open"),
+        ("sem lugar ao lado", new NoRoomBesideException(), "beside"),
         ("sem permissão", new UnauthorizedAccessException("texto técnico"), "didn't let Blox Code"),
         ("antivírus", new System.ComponentModel.Win32Exception(225), "antivirus"),
         ("exe estragado", new System.ComponentModel.Win32Exception(193), "damaged"),
