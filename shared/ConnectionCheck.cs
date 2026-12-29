@@ -85,7 +85,7 @@ public static class ConnectionCheck
             return new(false, null, PingResult.None, false, PingResult.None, false, null);
 
         // At the same time: a hiccup shows in all of them, and it takes three seconds instead of twelve.
-        var (gateway, wired) = Router();
+        var (gateway, wired) = await Task.Run(Router, ct);   // Windows takes a tenth of a second to list the networks: not on the window's thread.
         var router = gateway is not null ? PingAsync(gateway, Pings, ct) : Task.FromResult(PingResult.None);
         var internet = PingAsync(IPAddress.Parse("1.1.1.1"), Pings, ct);
         var internetWorks = AnswersAsync("one.one.one.one", ct);
@@ -104,8 +104,11 @@ public static class ConnectionCheck
     {
         try
         {
+            // The network the internet goes through comes first: Hamachi and virtual machines add others, with "routers" nobody goes by.
+            var mine = AddressTowards(IPAddress.Parse("1.1.1.1"));
             var (network, address) = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
+                .OrderByDescending(n => mine is not null && n.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(mine)))
                 .SelectMany(n => n.GetIPProperties().GatewayAddresses, (n, g) => (Network: n, g.Address))
                 .FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
             // To .NET on Linux a Wi-Fi card is an Ethernet one; the system's own folder tells them apart.
@@ -117,6 +120,18 @@ public static class ConnectionCheck
             Logger.Warn("ConnectionCheck::Router", ex.Message);
             return (null, false);
         }
+    }
+
+    /// <summary>This PC's own address on the way to another; asks the system's routes, sends nothing.</summary>
+    public static IPAddress? AddressTowards(IPAddress target)
+    {
+        try
+        {
+            using var socket = new Socket(target.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+            socket.Connect(target, 53);
+            return (socket.LocalEndPoint as IPEndPoint)?.Address;
+        }
+        catch (SocketException) { return null; }   // No way there: no network.
     }
 
     /// <summary>A few pings, a quarter of a second apart.</summary>
