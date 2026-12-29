@@ -223,13 +223,9 @@ public static class GameHistory
 
     private static void Update(Action<List<PlayedGame>> change)
     {
-        using var gate = new Mutex(false, LockName);
-        bool owned = false;
+        using var gate = Store.CrossProcessLock(LockName, seconds: 5);
         try
         {
-            try { owned = gate.WaitOne(TimeSpan.FromSeconds(5)); }
-            catch (AbandonedMutexException) { owned = true; }
-
             var list = LoadForChange();
             change(list);
             SafeFile.WriteText(FilePath, JsonSerializer.Serialize(list, Options));
@@ -237,11 +233,6 @@ public static class GameHistory
         catch (Exception ex)
         {
             Logger.Warn("GameHistory::Update", ex.Message);
-        }
-        finally
-        {
-            if (owned)
-                gate.ReleaseMutex();
         }
     }
 }

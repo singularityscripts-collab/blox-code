@@ -170,13 +170,9 @@ public static class Tools
     /// <summary>Changes the file as it is now, whoever wrote it last. False when it couldn't be read or written.</summary>
     public static bool Update(Action<ToolsData> change)
     {
-        using var gate = new Mutex(false, LockName);
-        bool owned = false;
+        using var gate = Store.CrossProcessLock(LockName, seconds: 5);
         try
         {
-            try { owned = gate.WaitOne(TimeSpan.FromSeconds(5)); }
-            catch (AbandonedMutexException) { owned = true; }
-
             ToolsData data;
             try { data = File.Exists(FilePath) ? Parse(SafeFile.ReadText(FilePath)) : new(); }
             catch (JsonException ex)
@@ -196,11 +192,6 @@ public static class Tools
         {
             Logger.Warn("Tools::Update", ex.Message);
             return false;
-        }
-        finally
-        {
-            if (owned)
-                gate.ReleaseMutex();
         }
     }
 }

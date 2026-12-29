@@ -386,13 +386,13 @@ public static class Store
     }
 
     /// <summary>A named lock shared by every Blox Code process; best effort, never blocks for long.</summary>
-    public static IDisposable? CrossProcessLock(string name)
+    public static IDisposable? CrossProcessLock(string name, int seconds = 2)
     {
         try
         {
-            var mutex = new Mutex(false, name);
+            var mutex = OpenMutex(name);
             bool owned;
-            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(2)); }
+            try { owned = mutex.WaitOne(TimeSpan.FromSeconds(seconds)); }
             catch (AbandonedMutexException) { owned = true; }
             return new Releaser(mutex, owned);
         }
@@ -401,6 +401,15 @@ public static class Store
             return null;
         }
     }
+
+    /// <summary>
+    /// A mutex this person's Blox Code processes share. On Linux a plain name counts only inside one
+    /// session of the system's, and desktops give each program they open its own: Blox Code from the
+    /// menu and from a link would each hold a lock of its own.
+    /// </summary>
+    private static Mutex OpenMutex(string name) => OperatingSystem.IsWindows()
+        ? new Mutex(false, name)
+        : new Mutex(false, name, new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
 
     private sealed class Releaser(Mutex mutex, bool owned) : IDisposable
     {
