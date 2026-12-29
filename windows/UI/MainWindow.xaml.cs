@@ -48,6 +48,7 @@ public partial class MainWindow : Window
 
         RefreshMascots();
         RefreshFooter();
+        SourceInitialized += (_, _) => App.MarkMenu(new System.Windows.Interop.WindowInteropHelper(this).Handle);
         Closing += (_, _) => Store.SaveSettings();
         Closed += (_, _) =>
         {
