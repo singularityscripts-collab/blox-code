@@ -233,7 +233,7 @@ public abstract class HomePage : UserControl
         menu.Items.Add(GraphicsMenu(game.PlaceId));
         Add(home.Pinned ? L.T("Unpin from Home") : L.T("Pin to Home"), () => TogglePin(game, home.Pinned));
         Add(L.T("Create a desktop shortcut"), async () => await CreateShortcutAsync(game));
-        Add(L.T("Open the game page"), () => Process.Start(new ProcessStartInfo(RobloxGames.GamePage(game.PlaceId)) { UseShellExecute = true }));
+        Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(game.PlaceId)));
         Add(L.T("Remove from recent"), () =>
         {
             GameHistory.Forget(game.PlaceId);
