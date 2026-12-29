@@ -16,6 +16,12 @@ public static class Diagnostics
     {
         var report = new StringBuilder();
         void Line(string key, string? value) => report.Append(key).Append(": ").AppendLine(value ?? "(none)");
+        // Flatpak stuck or broken is just when a report is wanted: that line tells it, and the rest still comes.
+        async Task Ask(string key, Func<Task<string?>> ask)
+        {
+            try { Line(key, await ask()); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { Line(key, $"error: {ex.Message}"); }
+        }
 
         Line("Blox Code", $"{Updater.Current} ({(Paths.IsAppImage ? "AppImage" : "not an AppImage")}, {(DesktopIntegration.IsInstalled ? "installed" : "not installed")})");
         Line("Running from", Paths.Process);
@@ -27,10 +33,13 @@ public static class Diagnostics
         if (Sober.Flatpak is { } flatpak)
         {
             Line("Flatpak", (await Proc.TryRunAsync(flatpak.File, flatpak.Prefix.Append("--version"), TimeSpan.FromSeconds(10), ct))?.Output.Trim());
-            var status = await Sober.DetectAsync(ct);
-            Line("Sober", $"{status.State} {status.Version} {status.Installation}".Trim());
+            await Ask("Sober", async () =>
+            {
+                var status = await Sober.DetectAsync(ct);
+                return $"{status.State} {status.Version} {status.Installation}".Trim();
+            });
             Line("Remotes", (await Proc.TryRunAsync(flatpak.File, flatpak.Prefix.Concat(new[] { "remotes", "--columns=name,options" }), TimeSpan.FromSeconds(10), ct))?.Output.Trim().Replace('\n', ';'));
-            Line("NVIDIA GL extensions", string.Join(", ", await Sober.NvidiaGlExtensionsAsync(ct)));
+            await Ask("NVIDIA GL extensions", async () => string.Join(", ", await Sober.NvidiaGlExtensionsAsync(ct)));
         }
         else
         {
@@ -38,7 +47,7 @@ public static class Diagnostics
         }
 
         Line("NVIDIA driver", Sober.NvidiaDriver());
-        Line("NVIDIA check", await Sober.CheckNvidiaAsync(ct) ?? "ok");
+        await Ask("NVIDIA check", async () => await Sober.CheckNvidiaAsync(ct) ?? "ok");
         Line("Sober running", Sober.IsRunning.ToString());
         Line("Fast Flags", Store.Settings.FastFlags.Count.ToString());
         Line("Mods", $"{ModSync.ListMods().Count} in Modifications, {Store.State.ModManifest.Count} in Sober's overlay");
