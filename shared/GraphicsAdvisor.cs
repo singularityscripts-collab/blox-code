@@ -7,8 +7,11 @@ public enum GpuVendor { Unknown, Intel, Amd, Nvidia }
 /// <summary>A graphics adapter as the system reports it; VRAM is null when it can't be read.</summary>
 public sealed partial record GpuInfo(string Name, GpuVendor Vendor, long? VramBytes)
 {
+    /// <summary>Set when the system says it better than the name does (Linux, where the name is only the maker's).</summary>
+    public bool? SharesMemory { get; init; }
+
     /// <summary>Shares the computer's memory instead of having its own: Intel's (bar Arc cards) and AMD's APUs.</summary>
-    public bool IsIntegrated => Vendor switch
+    public bool IsIntegrated => SharesMemory ?? Vendor switch
     {
         // Discrete Intel cards are Arc A/B (A750, B580); "Arc Graphics" alone is the built-in one.
         GpuVendor.Intel => !DiscreteArc().IsMatch(Name),
@@ -119,10 +122,9 @@ public static class GraphicsAdvisor
     }
 
     /// <summary>Linux: PCI vendor from sysfs; AMD reports its VRAM there, NVIDIA its model in /proc.</summary>
-    private static List<GpuInfo> FromSysfs()
+    public static List<GpuInfo> FromSysfs(string drm = "/sys/class/drm")
     {
         var gpus = new List<GpuInfo>();
-        const string drm = "/sys/class/drm";
         if (!Directory.Exists(drm))
             return gpus;
 
@@ -141,7 +143,9 @@ public static class GraphicsAdvisor
                 GpuVendor.Intel => L.T("Intel graphics"),
                 _ => L.T("Graphics card"),
             };
-            gpus.Add(new GpuInfo(name, vendor, vram));
+            // AMD's name here is a text of ours, in the interface's language: nothing to tell a card from a chip by.
+            // Only the old driver, for the oldest ones, doesn't say how much memory there is.
+            gpus.Add(new GpuInfo(name, vendor, vram) { SharesMemory = vendor == GpuVendor.Amd ? vram is null or < 1L << 30 : null });
         }
         return gpus;
     }
