@@ -232,6 +232,7 @@ public partial class App : Application
     /// <summary>The menu closed (maybe into a launch): another start may open a menu again.</summary>
     public static void MenuClosed()
     {
+        FinishFlagSync();
         _menu?.Dispose();
         _menu = null;
     }
@@ -256,6 +257,7 @@ public partial class App : Application
 
     public static void Exit(int code = 0)
     {
+        FinishFlagSync();
         _menu?.Dispose();
         _menu = null;
         if (Desktop is { } desktop)
@@ -289,22 +291,29 @@ public partial class App : Application
         if (_flagSync is null)
         {
             _flagSync = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-            _flagSync.Tick += (_, _) =>
-            {
-                _flagSync.Stop();
-                try
-                {
-                    if (Directory.Exists(Sober.AppDir) || File.Exists(Sober.ConfigFile))
-                        SoberConfig.ApplyFastFlags();
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("App::FlagSync", ex.Message);
-                }
-            };
+            _flagSync.Tick += (_, _) => FinishFlagSync();
         }
         _flagSync.Stop();
         _flagSync.Start();
+    }
+
+    /// <summary>Writes what is still waiting; closing the menu saves too, and the program may end before the timer.</summary>
+    private static void FinishFlagSync()
+    {
+        if (_flagSync is not { IsEnabled: true })
+            return;
+        _flagSync.Stop();
+        if (Store.Uninstalled)
+            return;
+        try
+        {
+            if (Directory.Exists(Sober.AppDir) || File.Exists(Sober.ConfigFile))
+                SoberConfig.ApplyFastFlags();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("App::FlagSync", ex.Message);
+        }
     }
 
     /// <summary>
