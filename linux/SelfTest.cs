@@ -144,6 +144,104 @@ public static class SelfTest
                 Expect(GraphicsAdvisor.Recommend(new GpuInfo("AMD Radeon RX 6600", GpuVendor.Amd, 8L << 30)) == GraphicsPreset.High, "8 GB card -> High");
             });
 
+            Check("graphics cards on Linux: an AMD card isn't taken for a built-in chip", () =>
+            {
+                string drm = Path.Combine(sandbox, "drm");
+                GpuInfo Card(string vendor, long? vram)
+                {
+                    string device = Path.Combine(drm, "card1", "device");
+                    Directory.CreateDirectory(device);
+                    File.WriteAllText(Path.Combine(device, "vendor"), vendor + "\n");
+                    if (vram is { } bytes)
+                        File.WriteAllText(Path.Combine(device, "mem_info_vram_total"), bytes + "\n");
+                    var found = GraphicsAdvisor.FromSysfs(drm).Single();
+                    Directory.Delete(drm, recursive: true);
+                    return found;
+                }
+                foreach (var language in new[] { AppLanguage.Portuguese, AppLanguage.English })
+                {
+                    SystemLanguage.Use(language);
+                    var card = Card("0x1002", 8L << 30);
+                    Expect(!card.IsIntegrated && GraphicsAdvisor.Recommend(card) == GraphicsPreset.High, $"8 GB AMD card -> High ({language}, {GraphicsAdvisor.Recommend(card)})");
+                    var chip = Card("0x1002", 512L << 20);
+                    Expect(chip.IsIntegrated && GraphicsAdvisor.Recommend(chip) == GraphicsPreset.Low, $"AMD built-in chip -> Low ({language})");
+                    Expect(GraphicsAdvisor.Recommend(Card("0x1002", 2L << 30)) == GraphicsPreset.Medium, $"2 GB AMD card -> Medium ({language})");
+                    Expect(Card("0x1002", null).IsIntegrated, $"not known: the careful answer ({language})");
+                    Expect(Card("0x8086", null).IsIntegrated, $"Intel ({language})");
+                }
+            });
+
+            Check("break reminder: the hours the PC slept with a game open aren't play", () =>
+            {
+                var reminder = new BreakReminder(TimeSpan.FromHours(1));
+                var now = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+                int said = 0;
+                void Play(TimeSpan length)
+                {
+                    for (var end = now + length; now < end; now += TimeSpan.FromSeconds(2))
+                        if (reminder.Tick(playing: true, now, out _))
+                            said++;
+                }
+                Play(TimeSpan.FromMinutes(20));
+                now += TimeSpan.FromHours(9);
+                Play(TimeSpan.FromMinutes(1));
+                Expect(said == 0, $"{said} reminders right after waking up");
+                Play(TimeSpan.FromMinutes(60));
+                Expect(said == 1, $"{said} reminders after an hour awake");
+            });
+
+            Check("a state file with a value of the wrong kind doesn't stop saving for good", () =>
+            {
+                File.WriteAllText(Paths.StateFile, "{ \"ModManifest\": \"oops\", \"FromTheFuture\": 1 }");
+                Store.State.SoberFlagsImported = true;
+                Expect(!Throws(() => Store.SaveState()) && Store.SaveState(), "saves");
+                Store.Load();
+                Expect(Store.State.SoberFlagsImported && Store.State.ModManifest.Count == 0, "and reads back");
+                Store.State.SoberFlagsImported = false;
+                Store.SaveState();
+            });
+
+            Check("read-only files among the mods don't stop a preset or a restored backup", () =>
+            {
+                string mods = Path.Combine(Paths.Cache, "read-only-test");
+                const string rel = "content/sounds/action_jump.mp3";
+                string jump = Path.Combine(mods, "content", "sounds", "action_jump.mp3");
+                var sounds = ModPresets.OldCharacterSounds;
+                void Own(string text)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(jump)!);
+                    SafeFile.AllowChanges(jump);
+                    File.WriteAllText(jump, text);
+                    new FileInfo(jump).IsReadOnly = true;
+                }
+                Own("first");
+                ModPresets.Set(sounds, true, mods);
+                Own("second");   // Swapped in while the preset had the first one set aside.
+                ModPresets.Set(sounds, true, mods);
+                Expect(ModPresets.OwnerOf(rel, mods) == sounds, "on over a read-only file, twice");
+                ModPresets.Set(sounds, false, mods);
+                Expect(File.ReadAllText(jump) == "second", "the user's own file came back");
+                SafeFile.DeleteFolder(mods);
+
+                string mod = Path.Combine(Paths.Modifications, "content", "sounds", "ouch.ogg"), zip = Path.Combine(sandbox, "backup.zip");
+                Directory.CreateDirectory(Path.GetDirectoryName(mod)!);
+                File.WriteAllText(mod, "saved");
+                Backup.WriteAsync(zip).GetAwaiter().GetResult();
+                File.WriteAllText(mod, "later");
+                new FileInfo(mod).IsReadOnly = true;
+                Backup.RestoreAsync(zip).GetAwaiter().GetResult();
+                Expect(File.ReadAllText(mod) == "saved", "restored over a read-only file");
+                SafeFile.DeleteFolder(Path.Combine(Paths.Modifications, "content"));
+            });
+
+            Check("another launcher's settings that aren't settings don't stop the import", () =>
+            {
+                string other = Path.Combine(sandbox, "Fishstrap");
+                Directory.CreateDirectory(other);
+                File.WriteAllText(Path.Combine(other, "Settings.json"), "[]");
+                Expect(!Throws(() => LauncherImport.Import(new ImportSource("Fishstrap", other, 0, 0, true))), "imports the rest");
+            });
+
             Check("pick-a-file mods and the custom font", () =>
             {
                 string mods = Path.Combine(Paths.Cache, "catalog-test");
@@ -348,6 +446,28 @@ public static class SelfTest
                 Expect(Store.State.ModManifest.Count == 0, "manifest empty");
 
                 Expect(!ModSync.IsSafe("../evil") && !ModSync.IsSafe("/etc/passwd") && !ModSync.IsSafe("a//b") && ModSync.IsSafe("a/b.png"), "path safety");
+            });
+
+            Check("a mod that couldn't be copied doesn't lose the user's own file", () =>
+            {
+                string mods = Path.Combine(sandbox, "m"), overlay = Path.Combine(sandbox, "o"), kept = Path.Combine(sandbox, "k");
+                foreach (string dir in new[] { mods, overlay })
+                    Directory.CreateDirectory(Path.Combine(dir, "content"));
+                string mod = Path.Combine(mods, "content", "a.png"), target = Path.Combine(overlay, "content", "a.png");
+                File.WriteAllText(mod, "mod");
+                File.WriteAllText(target, "the user's");
+                // The copy fails: a folder is where it is prepared.
+                string inTheWay = Path.Combine(overlay, "content", "a.png.bloxcode-tmp");
+                Directory.CreateDirectory(inTheWay);
+                Store.State.ModManifest.Clear();
+                Expect(ModSync.Sync(mods, overlay, kept).Failed.Count == 1, "the copy failed");
+                Directory.Delete(inTheWay);
+                File.Delete(mod);
+                ModSync.Sync(mods, overlay, kept);
+                Expect(File.Exists(target) && File.ReadAllText(target) == "the user's", "their file is back");
+                Expect(Store.State.ModManifest.Count == 0, "nothing left to undo");
+                File.WriteAllText(Path.Combine(mods, "content", "b.png.bloxcode-tmp"), "half a copy");
+                Expect(ModSync.ListMods(mods).Count == 0, "a copy cut short isn't a mod");
             });
 
             Check("APK assets are listed safely", () =>
@@ -555,6 +675,24 @@ public static class SelfTest
                 Environment.SetEnvironmentVariable("BLOXCODE_SOBER_LOG", null);
             });
 
+            Check("Sober slow to show up is still followed", () =>
+            {
+                string log = Path.Combine(sandbox, "sober_logs", "slow.log");
+                File.WriteAllText(log, "[FLog::Output] first line\n");
+                Environment.SetEnvironmentVariable("BLOXCODE_SOBER_LOG", log);
+                GameHistory.Clear();
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using var http = new HttpClient(new FailingHandler());
+                var watch = SoberActivity.RunAsync(http, DateTime.UtcNow, () => clock.Elapsed.TotalSeconds is > 2 and < 7, (_, _, _) => { }, CancellationToken.None);
+                Thread.Sleep(4500);
+                File.AppendAllText(log,
+                    "2026-11-10T20:03:57.727Z,1.0,1b98,6 [FLog::Output] ! Joining game '0f5c3e2a-1b2c-4d5e-8f90-123456789abc' place 42 at 10.0.0.1\n"
+                    + "2026-11-10T20:03:59.000Z,1.0,1b98,6 [FLog::Network] serverId: 10.0.0.1|53260\n");
+                Expect(watch.Wait(TimeSpan.FromSeconds(15)), "stops when Sober closes");
+                Environment.SetEnvironmentVariable("BLOXCODE_SOBER_LOG", null);
+                Expect(GameHistory.Load() is [{ PlaceId: 42 }], $"history: {GameHistory.Load().Count} entries");
+            });
+
             // Optional live check against Roblox's web APIs and ipinfo.io: BLOXCODE_LIVE_ACTIVITY=1.
             if (Environment.GetEnvironmentVariable("BLOXCODE_LIVE_ACTIVITY") == "1")
             {
@@ -691,6 +829,11 @@ public static class SelfTest
                     Expect(!File.Exists(Paths.Application) && !File.Exists(DesktopIntegration.DesktopFile) && !File.Exists(DesktopIntegration.IconFile(256)), "files removed");
                     Expect(!MimeApps.Read(DesktopIntegration.MimeAppsFile).ContainsKey("x-scheme-handler/roblox")
                            || Proc.Which("xdg-mime") is not null, "links no longer point at Blox Code");
+                    // The settings window is still open then, and saves as it closes.
+                    Store.SaveSettings();
+                    Store.SaveState();
+                    Expect(!File.Exists(Paths.SettingsFile) && !File.Exists(Paths.StateFile), "the settings don't come back");
+                    Store.Uninstalled = false;
                 }
                 finally
                 {
