@@ -32,9 +32,11 @@ public static class Installer
     /// <summary>The command currently registered for roblox-player:, if any.</summary>
     public static string? CurrentProtocolHandler() => ProtocolHandler("roblox-player");
 
-    private static string? ProtocolHandler(string protocol)
+    private static string? ProtocolHandler(string protocol) => ProtocolHandler(protocol, Registry.CurrentUser);
+
+    private static string? ProtocolHandler(string protocol, RegistryKey user)
     {
-        using var key = Registry.CurrentUser.OpenSubKey($@"Software\Classes\{protocol}\shell\open\command");
+        using var key = user.OpenSubKey($@"Software\Classes\{protocol}\shell\open\command");
         return key?.GetValue("") as string;
     }
 
@@ -238,6 +240,17 @@ public static class Installer
             command.SetValue("", $"\"{Paths.Application}\" -player \"%1\"");
     }
 
+    /// <summary>
+    /// Drops the links that still point at us; another launcher may have taken over. Each on its own, as
+    /// Roblox may take only one: the other, left behind, would point at a program that isn't there.
+    /// </summary>
+    private static void RemoveProtocols(RegistryKey user)
+    {
+        foreach (string protocol in Protocols)
+            if (IsOurs(ProtocolHandler(protocol, user)))
+                user.DeleteSubKeyTree($@"Software\Classes\{protocol}", throwOnMissingSubKey: false);
+    }
+
     /// <summary>What uninstalling takes with it: the whole BloxCode folder, so the mods and settings too.</summary>
     public static string UninstallWarning =>
         L.F($"This removes Blox Code, its shortcuts and the Roblox files it downloaded, along with your settings, Fast Flags and mods (the files in {Paths.Modifications}). Copy anything you want to keep first.");
@@ -249,16 +262,16 @@ public static class Installer
         // While the notes on what to put back still exist.
         try { Optimizer.RestoreSystem(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
 
-        // Only drop the protocol keys if they still point at us; another launcher may have taken over.
-        if (IsDefaultLauncher)
-            foreach (string protocol in Protocols)
-                Registry.CurrentUser.DeleteSubKeyTree($@"Software\Classes\{protocol}", throwOnMissingSubKey: false);
-
-        Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
-
-        foreach (string lnk in new[] { DesktopShortcut, StartMenuShortcut, PlayShortcut })
+        // In a test folder: these belong to the real installation, not to this copy.
+        if (!Paths.IsXdg)
         {
-            try { File.Delete(lnk); } catch { }
+            RemoveProtocols(Registry.CurrentUser);
+            Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
+
+            foreach (string lnk in new[] { DesktopShortcut, StartMenuShortcut, PlayShortcut })
+            {
+                try { File.Delete(lnk); } catch { }
+            }
         }
 
         // Junctions first, so nothing can walk through them into the version folders.
