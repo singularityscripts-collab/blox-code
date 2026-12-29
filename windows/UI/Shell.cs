@@ -42,7 +42,8 @@ public static class Shell
         try
         {
             await Diagnostics.WriteAsync(dialog.FileName);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{dialog.FileName}\""));
+            string explorer = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer, $"/select,\"{dialog.FileName}\""))?.Dispose();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

@@ -164,12 +164,14 @@ public static class MultiInstance
         Directory.CreateDirectory(InstancesFolder);
 
         // mklink /J needs no administrator rights or developer mode, unlike a symbolic link.
-        var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        psi.ArgumentList.Add("/c");
-        psi.ArgumentList.Add("mklink");
-        psi.ArgumentList.Add("/J");
-        psi.ArgumentList.Add(folder);
-        psi.ArgumentList.Add(versionDir);
+        // Always in quotes: to cmd, a user folder called "Ana&Leo" would be the end of the command.
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c mklink /J \"{folder}\" \"{versionDir}\"")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
         using var mklink = Process.Start(psi) ?? throw new InvalidOperationException("cmd.exe didn't start");
         string error = mklink.StandardError.ReadToEnd();
         mklink.WaitForExit(10000);
