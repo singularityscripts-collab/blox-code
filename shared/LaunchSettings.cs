@@ -39,6 +39,7 @@ public sealed class LaunchSettings
             ForwardArgs = args.Where(a => !IsFlag(a, "upgrade") && !IsFlag(a, "noupdate")).ToArray(),
         };
 
+        bool fromLink = false;
         for (int i = 0; i < args.Length; i++)
         {
             string arg = args[i];
@@ -47,6 +48,7 @@ public sealed class LaunchSettings
             {
                 s.Mode = LaunchMode.Studio;
                 s.RobloxArgs = arg;
+                fromLink = true;
                 continue;
             }
 
@@ -54,6 +56,15 @@ public sealed class LaunchSettings
             {
                 s.Mode = LaunchMode.Player;
                 s.RobloxArgs = arg;
+                fromLink = true;
+                continue;
+            }
+
+            // A link on some page with a quote in it could close the text early and go on as options of
+            // its own: "-uninstall -quiet" would remove Blox Code. Neither goes with a link otherwise.
+            if (fromLink && arg.TrimStart('-', '/').ToLowerInvariant() is ("uninstall" or "upgrade"))
+            {
+                Logger.Warn("LaunchSettings::Parse", $"Ignoring {arg} after a link");
                 continue;
             }
 
@@ -62,12 +73,18 @@ public sealed class LaunchSettings
                 case "player":
                     s.Mode = LaunchMode.Player;
                     if (i + 1 < args.Length && !args[i + 1].StartsWith('-'))
+                    {
                         s.RobloxArgs = args[++i];
+                        fromLink = RobloxLink.IsRobloxUri(s.RobloxArgs);
+                    }
                     break;
                 case "studio":
                     s.Mode = LaunchMode.Studio;
                     if (i + 1 < args.Length && !args[i + 1].StartsWith('-'))
+                    {
                         s.RobloxArgs = args[++i];
+                        fromLink = RobloxLink.IsStudioUri(s.RobloxArgs);
+                    }
                     break;
                 case "menu":
                 case "settings":
