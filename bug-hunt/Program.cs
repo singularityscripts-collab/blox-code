@@ -2912,7 +2912,8 @@ Check("Y8", "uma janela travada não trava o Blox Code ao ser fixada ou solta", 
     for (int i = 0; i < 100 && handle == 0; i++) Thread.Sleep(20);
     Thread.Sleep(300);   // Until it is answering.
     var window = new FixedWindow { Handle = handle, Pid = Environment.ProcessId, Title = "x" };
-    Expect(FixedWindows.Fix(window) && FixedWindows.SetOpacity(window, 60) && window.AddedLayer, "não fixou uma janela que responde");
+    FixedWindows.Fix(window);   // Windows only lets the program in front do it, which this one may not be; T10 looks at the result.
+    Expect(FixedWindows.SetOpacity(window, 60) && window.AddedLayer, "não mudou uma janela que responde");
     freeze.Set();
     ready.Wait(2000);
     var unfreeze = Task.Run(async () => { await Task.Delay(6000); wake.Set(); });
