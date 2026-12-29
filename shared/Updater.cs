@@ -397,7 +397,13 @@ public static partial class Updater
             return;
         foreach (string file in Directory.EnumerateFiles(UpdatesFolder))
         {
-            try { File.Delete(file); } catch { }
+            try
+            {
+                // Written to just now: another Blox Code is downloading it, or about to start it.
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromMinutes(2))
+                    File.Delete(file);
+            }
+            catch { }
         }
     }
 
