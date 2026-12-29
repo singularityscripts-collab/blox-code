@@ -3,6 +3,27 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.18.2 — Varredura de bugs
+
+### Consertado
+
+- **Atualizar não deixa mais o Blox Code pela metade,** nem com o disco cheio ou se faltar luz.
+- **Cancelar um reparo do Roblox** não deixa mais um Roblox quebrado: ele termina na próxima vez que você jogar.
+- **Configurações, histórico e ferramentas** não voltam mais ao padrão quando um antivírus segura o arquivo.
+- **Discord:** aberto no meio do jogo, agora mostra o que você está jogando, e trocar de jogo não apaga mais o status.
+- **Tempo de jogo** continua certo quando outra janela do Blox Code assume no meio da partida.
+- **Mods "somente leitura",** comuns em zip e pen drive, podem ser trocados e removidos.
+- **Liberar espaço** não mexe mais em um Roblox que está sendo instalado.
+- **Otimizar:** o botão não trava mais se você trocar de objetivo enquanto ele calcula.
+- **É a sua internet ou é o Roblox?** Testa a rede certa em PCs com Hamachi ou máquina virtual.
+- **Linux:** cancelar na fila funciona, e listas com a mesma flag duas vezes são aceitas.
+
+### Mais leve e mais seguro
+
+- A barrinha, o volume do Roblox e o Bit parado gastam menos do PC.
+- Um link do Roblox não consegue mais desinstalar nem trocar o Blox Code.
+- No Linux, o relatório não leva mais a entrada da conta, os jogos nem o seu nome de usuário, como já era no Windows.
+
 ## 1.18.1 — Revisão geral da 1.18
 
 ### Consertado
