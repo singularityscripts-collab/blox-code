@@ -23,6 +23,9 @@ public static class ModSync
     /// <summary>Files directly in Modifications that are notes, not mods.</summary>
     private static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase) { "README.txt" };
 
+    /// <summary>What a copy is called until it is whole; one left behind (no room, the power went) isn't a mod.</summary>
+    private const string Unfinished = ".bloxcode-tmp";
+
     /// <summary>Mods as overlay-relative paths with forward slashes, sorted.</summary>
     public static List<string> ListMods(string? modsDir = null)
     {
@@ -33,7 +36,7 @@ public static class ModSync
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
         return Directory.EnumerateFiles(modsDir, "*", options)
             .Select(f => Path.GetRelativePath(modsDir, f).Replace('\\', '/'))
-            .Where(rel => !Ignored.Contains(rel) && IsSafe(rel) && !Path.GetFileName(rel).StartsWith('.'))
+            .Where(rel => !Ignored.Contains(rel) && IsSafe(rel) && !Path.GetFileName(rel).StartsWith('.') && !rel.EndsWith(Unfinished, StringComparison.Ordinal))
             .OrderBy(rel => rel, StringComparer.Ordinal)
             .ToList();
     }
@@ -105,7 +108,7 @@ public static class ModSync
 
                     if (!IsSame(source, target))
                     {
-                        string temp = target + ".bloxcode-tmp";
+                        string temp = target + Unfinished;
                         File.Copy(source, temp, overwrite: true);
                         File.SetLastWriteTimeUtc(temp, File.GetLastWriteTimeUtc(source));
                         File.Move(temp, target, overwrite: true);
@@ -117,7 +120,8 @@ public static class ModSync
                 {
                     Logger.Warn(ident, $"Couldn't apply {rel}: {ex.Message}");
                     failed.Add(rel);
-                    if (previous.Contains(rel))
+                    // Also when the user's own file is already set aside: forgotten here, it would never go back.
+                    if (previous.Contains(rel) || (File.Exists(Combine(backupDir, rel)) && !File.Exists(Combine(overlayDir, rel))))
                         placed.Add(rel);
                 }
             }
