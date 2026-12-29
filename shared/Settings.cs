@@ -24,6 +24,7 @@ public sealed class Settings
 {
     public const string DefaultChannel = "production";
 
+    [JsonConverter(typeof(KnownOrDefault<AppTheme>))]
     public AppTheme Theme { get; set; } = AppTheme.System;
     /// <summary>Windows: the interface's style. A name this version doesn't know reads as the default.</summary>
     [JsonConverter(typeof(KnownOrDefault<AppStyle>))]
@@ -38,6 +39,7 @@ public sealed class Settings
     public bool ConfirmLaunches { get; set; }
     public bool AutoUpdate { get; set; } = true;
     /// <summary>The interface's language; System follows Windows, or the desktop on Linux.</summary>
+    [JsonConverter(typeof(KnownOrDefault<AppLanguage>))]
     public AppLanguage Language { get; set; } = AppLanguage.System;
     /// <summary>Windows: show the game being played on the Discord profile.</summary>
     public bool DiscordRichPresence { get; set; } = true;
@@ -54,13 +56,16 @@ public sealed class Settings
     /// <summary>Windows: a Roblox version-… to stay on instead of the channel's latest; null follows the channel.</summary>
     public string? PinnedVersion { get; set; }
     /// <summary>The highlight colour across the app and the launch window.</summary>
+    [JsonConverter(typeof(KnownOrDefault<AccentColor>))]
     public AccentColor Accent { get; set; } = AccentColor.Mint;
     /// <summary>Up to 1.15, on by default, so what is saved says nothing. Kept for going back to those versions; see <see cref="FrameBackdrop"/>.</summary>
+    [JsonConverter(typeof(KnownOrDefault<WindowBackdrop>))]
     public WindowBackdrop Backdrop { get; set; } = WindowBackdrop.Acrylic;
     /// <summary>Windows: what shows through the window's frame, where the system supports it.</summary>
     [JsonConverter(typeof(KnownOrDefault<WindowBackdrop>))]
     public WindowBackdrop FrameBackdrop { get; set; } = WindowBackdrop.Off;
     /// <summary>Windows: the launch window's look.</summary>
+    [JsonConverter(typeof(KnownOrDefault<LaunchTheme>))]
     public LaunchTheme LaunchTheme { get; set; } = LaunchTheme.Bit;
     /// <summary>Windows: an .ico for the Blox Code shortcuts and windows; null keeps Bit.</summary>
     public string? CustomIcon { get; set; }
