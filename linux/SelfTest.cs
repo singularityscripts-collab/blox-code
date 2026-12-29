@@ -262,6 +262,23 @@ public static class SelfTest
                 Expect(SoberConfig.Load()["fflags"]!.AsObject().ContainsKey("FFlagMine") == false, "deleted flag leaves Sober (no re-import)");
             });
 
+            Check("pasted flags: the same one twice is fine, in a whole Sober config too", () =>
+            {
+                var flags = UI.Pages.AddFlagDialog.Parse("{ \"DFIntA\": 1, \"DFIntA\": 2, \"FFlagB\": true }");
+                Expect(flags.Count == 2 && flags["DFIntA"] == "2", "last one wins");
+                Expect(UI.Pages.AddFlagDialog.Parse("{ \"use_opengl\": false, \"fflags\": { \"DFIntA\": 1, \"DFIntA\": 3 } }") is { Count: 1 } inside && inside["DFIntA"] == "3", "inside fflags");
+                Expect(UI.Pages.AddFlagDialog.Parse("\"FFlagB\": true,")["FFlagB"] == "True", "loose lines");
+            });
+
+            Check("Sober config: a key written twice counts once, the last one", () =>
+            {
+                string twice = Path.Combine(Paths.Base, "twice.json");
+                Directory.CreateDirectory(Paths.Base);
+                File.WriteAllText(twice, "{ \"use_opengl\": false, \"use_opengl\": true }");
+                Expect(SoberConfig.GetBool(SoberConfig.Load(twice), "use_opengl", false), "the last value");
+                File.Delete(twice);
+            });
+
             Check("Sober config: invalid JSON is reported and left alone", () =>
             {
                 File.WriteAllText(Sober.ConfigFile, "{ \"fflags\": { oops ");

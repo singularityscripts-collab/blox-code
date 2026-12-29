@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -123,13 +122,14 @@ public partial class AddFlagDialog : Window
     private void OnJsonChanged(object? sender, TextChangedEventArgs e) => UpdateImport();
 
     /// <summary>Accepts flag JSON, and also a whole Sober config.json (its "fflags" object).</summary>
-    private static Dictionary<string, string> Parse(string text)
+    internal static Dictionary<string, string> Parse(string text)
     {
         try
         {
-            if (JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip })
-                is JsonObject { } root && root["fflags"] is JsonObject fflags)
-                text = fflags.ToJsonString();
+            // Not as a JsonNode, which gives up on a list with the same flag twice; pasted lists often have one.
+            using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("fflags", out var fflags) && fflags.ValueKind == JsonValueKind.Object)
+                text = fflags.GetRawText();
         }
         catch (JsonException)
         {

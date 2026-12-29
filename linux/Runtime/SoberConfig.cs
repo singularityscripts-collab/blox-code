@@ -74,7 +74,8 @@ public static class SoberConfig
 
             try
             {
-                return JsonNode.Parse(text, documentOptions: ReadOptions) as JsonObject
+                using var doc = JsonDocument.Parse(text, ReadOptions);
+                return ToNode(doc.RootElement) as JsonObject
                        ?? throw new SoberConfigException(L.T("Sober's config.json isn't a JSON object."));
             }
             catch (JsonException ex)
@@ -82,6 +83,23 @@ public static class SoberConfig
                 string where = ex.LineNumber is { } line ? L.F($" (line {line + 1})") : "";
                 throw new SoberConfigException(L.F($"Sober's config.json isn't valid JSON{where}, so Sober won't open either. Fix it, or reset it on the Sober page."), ex);
             }
+        }
+    }
+
+    /// <summary>Takes the last of a key written twice by hand; JsonNode.Parse fails on it later, at the first look inside.</summary>
+    private static JsonNode? ToNode(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var all = new JsonObject();
+                foreach (var property in element.EnumerateObject())
+                    all[property.Name] = ToNode(property.Value);
+                return all;
+            case JsonValueKind.Array:
+                return new JsonArray(element.EnumerateArray().Select(ToNode).ToArray());
+            default:
+                return JsonValue.Create(element.Clone());   // Null for a JSON null.
         }
     }
 

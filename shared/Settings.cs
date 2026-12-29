@@ -365,7 +365,8 @@ public static class Store
     {
         try
         {
-            return File.Exists(path) ? JsonNode.Parse(SafeFile.ReadText(path)) as JsonObject : null;
+            // The same name twice is damage too; left in, it would only come out later, as another kind of error.
+            return File.Exists(path) ? JsonNode.Parse(SafeFile.ReadText(path), documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) as JsonObject : null;
         }
         catch (JsonException)
         {
