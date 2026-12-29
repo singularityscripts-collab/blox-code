@@ -51,6 +51,7 @@ public static class Diagnostics
         string temp = path + ".tmp";
         try
         {
+            File.Delete(temp);   // Left by one that was cut short.
             using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
                 Add(zip, "report.txt", report);

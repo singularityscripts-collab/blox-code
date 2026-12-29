@@ -47,8 +47,9 @@ public static class GameShortcuts
             File.WriteAllBytes(path, Ico(Resize(source, 256)));
             return path;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or NotSupportedException or InvalidOperationException or ArgumentException)
+        catch (Exception ex)
         {
+            // A damaged picture fails in many ways, and so does a disk; the shortcut is made all the same.
             Logger.Warn("GameShortcuts::Icon", $"place {placeId}: {ex.Message}");
             return null;
         }
