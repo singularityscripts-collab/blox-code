@@ -3,7 +3,7 @@ namespace BloxCode.Core;
 /// <summary>
 /// "Time for a break?": counts continuous play (any game, any window) and says when another
 /// <paramref name="every"/> has gone by. Ten minutes without a game starts the count over, so a
-/// quick restart or a teleport doesn't.
+/// quick restart or a teleport doesn't. The PC asleep with the game open counts as without one.
 /// </summary>
 public sealed class BreakReminder(TimeSpan every)
 {
@@ -11,6 +11,7 @@ public sealed class BreakReminder(TimeSpan every)
 
     private DateTime? _since;
     private DateTime? _idleSince;
+    private DateTime? _last;
     private int _reminded;
 
     /// <summary>Call regularly; true when it is time to remind, with how long play has gone on.</summary>
@@ -19,6 +20,14 @@ public sealed class BreakReminder(TimeSpan every)
         played = TimeSpan.Zero;
         if (every <= TimeSpan.Zero)
             return false;
+
+        // Asked every few seconds: this long without a call is the PC asleep, not somebody playing.
+        if (now - _last >= Pause)
+        {
+            _since = null;
+            _reminded = 0;
+        }
+        _last = now;
 
         if (!playing)
         {
