@@ -35,12 +35,19 @@ public static class SoberActivity
             return;
         }
 
-        // Sober writes latest.log afresh for each run; wait (up to a minute) until this run's is there.
+        // A slow PC takes a while to show Sober running: it gets a minute. Then Sober writes latest.log
+        // afresh for each run; wait (up to another minute) until this run's is there.
         string path = LogPath;
         var deadline = DateTime.UtcNow.AddMinutes(1);
-        while (!(File.Exists(path) && File.GetLastWriteTimeUtc(path) >= launchedAt.AddSeconds(-5)))
+        bool seen = false;
+        while (true)
         {
-            if (DateTime.UtcNow > deadline || !running())
+            bool up = running();
+            if (up && File.Exists(path) && File.GetLastWriteTimeUtc(path) >= launchedAt.AddSeconds(-5))
+                break;
+            if (up && !seen)
+                (seen, deadline) = (true, DateTime.UtcNow.AddMinutes(1));
+            if (DateTime.UtcNow > deadline || (seen && !up))
             {
                 Logger.Info(ident, $"No fresh Sober log at {path}");
                 return;
