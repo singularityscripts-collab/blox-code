@@ -40,7 +40,16 @@ public sealed class BitMascot : FrameworkElement
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         SnapsToDevicePixels = true;
         DeriveShades();
-        _beat = new Beat(this, 130, () => { _frame++; InvalidateVisual(); }, () => { _frame = 0; InvalidateVisual(); }) { Wanted = true };
+        _beat = new Beat(this, 130, Next, () => { _frame = 0; InvalidateVisual(); }) { Wanted = true };
+    }
+
+    /// <summary>The next frame, painted only when it isn't the one already there: standing still, half of them are.</summary>
+    private void Next()
+    {
+        var before = Pose(Mood, _frame, true);
+        _frame++;
+        if (!before.SequenceEqual(Pose(Mood, _frame, true)))
+            InvalidateVisual();
     }
 
     public static readonly DependencyProperty UnitProperty = DependencyProperty.Register(
