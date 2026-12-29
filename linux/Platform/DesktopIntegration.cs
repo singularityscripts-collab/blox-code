@@ -261,6 +261,7 @@ public static class DesktopIntegration
 
         await RefreshDatabaseAsync();
         Logger.Info(ident, "Uninstalled; removing data");
+        Store.Uninstalled = true;
 
         foreach (string dir in new[] { Paths.Base, Paths.Config, Paths.StateDir, Paths.Cache }.Distinct())
         {

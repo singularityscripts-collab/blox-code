@@ -447,10 +447,18 @@ public static class Store
 
     private static bool Write<T>(string path, T value) => Write(path, JsonSerializer.Serialize(value, Options));
 
+    /// <summary>
+    /// Blox Code was uninstalled and its files are gone. The window it was done from still saves as it
+    /// closes, which would leave the settings behind.
+    /// </summary>
+    public static bool Uninstalled { get; set; }
+
     private static bool Write(string path, string json)
     {
         lock (Sync)
         {
+            if (Uninstalled)
+                return false;
             try
             {
                 if (!KeepUnread(path))
