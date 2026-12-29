@@ -7,7 +7,8 @@ namespace BloxCode.Linux.Platform;
 
 /// <summary>
 /// "Export diagnostics": one zip with versions, the Sober setup and recent logs, to send when
-/// something goes wrong on a machine nobody else can look at. Holds no cookies or Roblox account data.
+/// something goes wrong on a machine nobody else can look at. It leaves out the user
+/// name, the games played and the Roblox account; see <see cref="ReportPrivacy"/>.
 /// </summary>
 public static class Diagnostics
 {
@@ -55,10 +56,10 @@ public static class Diagnostics
         {
             var entry = zip.CreateEntry("report.txt");
             await using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false)))
-                await writer.WriteAsync(report);
+                await writer.WriteAsync(ReportPrivacy.Mask(report));
+            await using (var writer = new StreamWriter(zip.CreateEntry("bloxcode/Settings.json").Open(), new UTF8Encoding(false)))
+                await writer.WriteAsync(ReportPrivacy.Mask(ReportPrivacy.SettingsText()));
 
-            AddFile(zip, Paths.SettingsFile, "bloxcode/Settings.json");
-            AddFile(zip, Paths.StateFile, "bloxcode/State.json");
             AddFile(zip, Sober.ConfigFile, "sober/config.json");
             AddFile(zip, Sober.SoberLog, "logs/sober.log");
             AddFile(zip, "/etc/os-release", "system/os-release");
@@ -87,7 +88,7 @@ public static class Diagnostics
             using var target = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
             // Sober's log may hold the link it was opened with, and with it the ticket that signs in to the account.
             while (source.ReadLine() is { } line)
-                target.WriteLine(Logger.Mask(line));
+                target.WriteLine(ReportPrivacy.Mask(line));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

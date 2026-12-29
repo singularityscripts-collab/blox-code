@@ -297,14 +297,14 @@ public static class SelfTest
             {
                 string log = Path.Combine(Paths.Base, "ticket-sober.log"), zipped = Path.Combine(Paths.Base, "ticket.zip");
                 Directory.CreateDirectory(Paths.Base);
-                File.WriteAllText(log, "first line\nopening roblox-player:1+launchmode:play+gameinfo:SECRET123+launchtime:1\nlast line\n");
+                File.WriteAllText(log, "first line\nopening roblox-player:1+launchmode:play+gameinfo:SECRET123+launchtime:1\nopened /home/maria/x, Joined place 920587237\nlast line\n");
                 using (var zip = System.IO.Compression.ZipFile.Open(zipped, System.IO.Compression.ZipArchiveMode.Create))
                     Diagnostics.AddFile(zip, log, "sober.log");
                 using (var zip = System.IO.Compression.ZipFile.OpenRead(zipped))
                 using (var reader = new StreamReader(zip.GetEntry("sober.log")!.Open()))
                 {
                     string text = reader.ReadToEnd();
-                    Expect(!text.Contains("SECRET123") && text.Contains("first line") && text.Contains("last line"), text);
+                    Expect(!text.Contains("SECRET123") && !text.Contains("maria") && !text.Contains("920587237") && text.Contains("first line") && text.Contains("last line"), text);
                 }
                 File.Delete(log);
                 File.Delete(zipped);

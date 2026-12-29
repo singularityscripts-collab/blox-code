@@ -1,8 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace BloxCode.Core;
@@ -57,7 +54,7 @@ public static class Diagnostics
             using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
             {
                 Add(zip, "report.txt", report);
-                Add(zip, "Settings.json", SettingsText());
+                Add(zip, "Settings.json", ReportPrivacy.SettingsText());
                 if (Directory.Exists(Paths.Logs))
                     foreach (string log in Directory.EnumerateFiles(Paths.Logs, "*.log").OrderByDescending(File.GetLastWriteTimeUtc).Take(MaxLogs))
                         if (ReadShared(log) is { } text)
@@ -72,32 +69,7 @@ public static class Diagnostics
         Logger.Info("Diagnostics::Write", path);
     }
 
-    /// <summary>The settings without what says which games are played or which programs are used.</summary>
-    private static string SettingsText()
-    {
-        var options = new JsonSerializerOptions { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
-        var json = JsonSerializer.SerializeToNode(Store.Settings, options)!.AsObject();
-        json[nameof(Settings.PinnedGames)] = Store.Settings.PinnedGames.Count;
-        json[nameof(Settings.GameProfiles)] = Store.Settings.GameProfiles.Count;
-        json[nameof(Settings.Integrations)] = Store.Settings.Integrations.Count;
-        json[nameof(Settings.CustomIcon)] = Store.Settings.CustomIcon is not null;
-        if (json[nameof(Settings.Optimizer)] is JsonObject optimizer)
-            optimizer[nameof(OptimizerSettings.BackgroundApps)] = Store.Settings.Optimizer.BackgroundApps.Count;
-        return json.ToJsonString(options);
-    }
-
-    /// <summary>
-    /// Takes the Windows user name out of folder paths (also as JSON writes them, with \\), and place
-    /// IDs, server IDs and addresses out of the lines that say which game was joined.
-    /// </summary>
-    public static string Mask(string text)
-    {
-        text = Logger.Mask(text);
-        text = Regex.Replace(text, @"(?i)(\\{1,2}Users\\{1,2})[^\\/:*?""<>|\r\n]+", "$1***");
-        text = Regex.Replace(text, @"(?i)((?:placeId|universeId|userId|browserTrackerId)(?:=|:|%3D)\s*|\bplace )\d+", "$1***");
-        text = Regex.Replace(text, @"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", "***");
-        return Regex.Replace(text, @"\b(?:\d{1,3}\.){3}\d{1,3}\b(?!\.\d)", "***");
-    }
+    public static string Mask(string text) => ReportPrivacy.Mask(text);
 
     /// <summary>Drops the log lines that name the person's other programs and the games they made shortcuts for.</summary>
     public static string WithoutPrograms(string log) =>
