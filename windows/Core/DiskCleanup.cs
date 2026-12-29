@@ -46,6 +46,8 @@ public static class DiskCleanup
 
     private static IEnumerable<Target> Targets()
     {
+        // The settings window may be open since before another Blox Code updated Roblox: the version to keep is the one on disk.
+        Store.SaveState();
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (Store.State.VersionGuid is { } current) keep.Add(current);
         if (Store.Settings.PinnedVersion is { } pinned) keep.Add(pinned);
