@@ -15,7 +15,7 @@ namespace BloxCode.Linux.UI;
 /// for each group, with its <see cref="SettingRow"/>s in a <see cref="RowsPanel"/>. How each one looks is
 /// in Controls.axaml (shared) and Manual.axaml / Fase.axaml. The Windows app has the same pieces.
 /// </summary>
-[PseudoClasses(":untitled", ":undescribed")]
+[PseudoClasses(":untitled", ":undescribed", ":acting")]
 public abstract class Block : ContentControl
 {
     public static readonly StyledProperty<string> TitleProperty = AvaloniaProperty.Register<Block, string>(nameof(Title), "");
@@ -43,7 +43,10 @@ public abstract class Block : ContentControl
         else if (change.Property == DescriptionProperty)
             PseudoClasses.Set(":undescribed", string.IsNullOrEmpty(Description));
         else if (change.Property == ActionsProperty)
+        {
+            PseudoClasses.Set(":acting", Actions is not null);
             Slot(change);
+        }
     }
 
     /// <summary>What is put in a slot belongs to the block, as its Content does, and inherits from it.</summary>
