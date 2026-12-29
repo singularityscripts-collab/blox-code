@@ -1,10 +1,13 @@
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Threading;
 using BloxCode.Core;
 
 namespace BloxCode.UI;
 
 /// <summary>
-/// The Tools page's things that follow the game second by second: the bar over it and its sound.
+/// The Tools page's things that follow the game: the bar over it and its sound. The numbers change once a second; when the
+/// game's window moves, or another one comes to the front, Windows says so and nothing waits for the clock.
 /// Lives in the process that stays while Roblox runs, on the interface's thread.
 /// </summary>
 public sealed class PlayCompanion : IDisposable
@@ -20,16 +23,73 @@ public sealed class PlayCompanion : IDisposable
     private List<int> _players = new();
     private int _front;
     private DateTime _listedAt;
+    private IntPtr _game;    // The Roblox window that was in front last: the bar stays with it.
+    private int _gamePid;
+    private bool _ticking;
+    private readonly WhenChanged _onFront, _onMoved;   // Kept: Windows calls them for as long as the hooks live.
+    private readonly IntPtr _frontHook;
+    private IntPtr _movedHook;
 
     public PlayCompanion()
     {
-        _timer.Tick += (_, _) =>
+        _timer.Tick += (_, _) => Look();
+        _onFront = (_, _, _, _, _, _, _) => _timer.Dispatcher.BeginInvoke(Look);
+        _onMoved = (_, _, window, thing, _, _, _) =>
         {
-            try { Tick(Tools.Current); }
-            catch (Exception ex) { Logger.Warn("PlayCompanion::Tick", ex.Message); }
+            if (window == _game && thing == 0 && _bar is { IsVisible: true })
+                Stick();
         };
+        _frontHook = SetWinEventHook(0x3, 0x3, IntPtr.Zero, _onFront, 0, 0, 0);   // FOREGROUND
         _timer.Start();
     }
+
+    private void Look()
+    {
+        if (_ticking)
+            return;   // Asking about the sound lets other messages in.
+        _ticking = true;
+        try { Tick(Tools.Current); }
+        catch (Exception ex) { Logger.Warn("PlayCompanion::Tick", ex.Message); }
+        finally { _ticking = false; }
+    }
+
+    /// <summary>Puts the bar where the game is now; false when the game isn't on the screen.</summary>
+    private bool Stick()
+    {
+        if (_bar is null || FixedWindows.Seen(_game) is not { } inside)
+        {
+            _bar?.Hide();
+            return false;
+        }
+        _bar.PlaceIn(_game, inside, Tools.Current.Bar.Corner);
+        return true;
+    }
+
+    private void Follow(IntPtr window, int pid)
+    {
+        _game = window;
+        if (pid == _gamePid)
+            return;
+        if (_movedHook != IntPtr.Zero)
+            UnhookWinEvent(_movedHook);
+        _gamePid = pid;
+        _movedHook = pid == 0 ? IntPtr.Zero : SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, _onMoved, pid, 0, 0);   // LOCATIONCHANGE
+    }
+
+    /// <summary>The boxes Roblox shows its errors in are its windows too, but not the game.</summary>
+    private static bool IsBox(IntPtr window)
+    {
+        var name = new StringBuilder(16);
+        _ = GetClassName(window, name, name.Capacity);
+        return name.ToString() == "#32770";
+    }
+
+    private delegate void WhenChanged(IntPtr hook, uint what, IntPtr window, int thing, int child, uint thread, uint time);
+
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint first, uint last, IntPtr module, WhenChanged call, int pid, int thread, uint how);
+    [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint which);
 
     private void Tick(ToolsData data)
     {
@@ -49,7 +109,11 @@ public sealed class PlayCompanion : IDisposable
             // The notes of the game opened over it are ours, and are still playing.
             Sound(data, players, inFront || pid == Environment.ProcessId);
 
-        if (data.Bar.On && inFront && FixedWindows.Inside(window) is { } game)
+        if (inFront && GetAncestor(window, 3) is var whole && !IsBox(whole))   // ROOTOWNER
+            Follow(whole, pid);
+        else if (_gamePid != 0 && !players.Contains(_gamePid))
+            Follow(IntPtr.Zero, 0);
+        if (data.Bar.On && _game != IntPtr.Zero && FixedWindows.Seen(_game) is not null)
         {
             var playing = ActivityWatcher.Playing;
             var texts = PlayBar.Texts(data.Bar, DateTime.Now, playing is null ? null : DateTime.UtcNow - playing.JoinedAt, _pc.Cpu(), PcNow.Memory(), PcNow.Battery());
@@ -59,7 +123,7 @@ public sealed class PlayCompanion : IDisposable
                 _bar.Say(texts);
                 if (!_bar.IsVisible)
                     _bar.Show();
-                _bar.PlaceIn(game, data.Bar.Corner);
+                Stick();
                 return;
             }
         }
@@ -111,6 +175,8 @@ public sealed class PlayCompanion : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        UnhookWinEvent(_frontHook);
+        Follow(IntPtr.Zero, 0);
         _bar?.Close();
         Unsilence(MultiInstance.PlayerIds());
     }

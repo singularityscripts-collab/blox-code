@@ -3,9 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:BloxCode.UI"
         Title="Blox Code" SizeToContent="WidthAndHeight" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True" IsHitTestVisible="False" Focusable="False"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" IsHitTestVisible="False" Focusable="False"
         FontFamily="{StaticResource Font.Sans}" FontWeight="Medium" TextOptions.TextFormattingMode="Display" Opacity="0.88">
-    <!-- A window of its own over the game: nothing is drawn inside Roblox, and clicks go through it. -->
+    <!-- A window of its own just over the game: nothing is drawn inside Roblox, and clicks go through it. Not over
+         everything: what covers the game covers the bar too. -->
     <ui:StyleBox Background="{DynamicResource Brush.Sidebar}" Padding="12,6">
         <StackPanel x:Name="Items" Orientation="Horizontal" />
     </ui:StyleBox>

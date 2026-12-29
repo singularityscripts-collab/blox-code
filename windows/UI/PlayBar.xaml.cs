@@ -59,8 +59,8 @@ public partial class PlayBar : Window
         }
     }
 
-    /// <summary>In a corner of the game's window, given in screen pixels.</summary>
-    public void PlaceIn((int Left, int Top, int Right, int Bottom) game, BarCorner corner)
+    /// <summary>In a corner of the game's window, whose inside is given in screen pixels, and just over that window: under whatever covers it.</summary>
+    public void PlaceIn(IntPtr window, (int Left, int Top, int Right, int Bottom) game, BarCorner corner)
     {
         UpdateLayout();
         var handle = new WindowInteropHelper(this).Handle;
@@ -68,8 +68,29 @@ public partial class PlayBar : Window
             return;
         var (x, y) = Place(game, me.Right - me.Left, me.Bottom - me.Top, corner);
         if (x != me.Left || y != me.Top)
-            SetWindowPos(handle, -1, x, y, 0, 0, 0x1 | 0x10);   // NOSIZE | NOACTIVATE
+            SetWindowPos(handle, 0, x, y, 0, 0, 0x1 | 0x4 | 0x10);   // NOSIZE | NOZORDER | NOACTIVATE
+        PutJustOver(handle, window);
     }
+
+    private static void PutJustOver(IntPtr bar, IntPtr game)
+    {
+        const uint Order = 0x1 | 0x2 | 0x10;   // NOSIZE | NOMOVE | NOACTIVATE
+        bool gameOnTop = IsOnTop(game);
+        var above = GetWindow(game, 3);        // The one just over the game.
+        if (above == bar && IsOnTop(bar) == gameOnTop)
+            return;
+        if (above != IntPtr.Zero && above != bar && IsOnTop(above) == gameOnTop)
+        {
+            SetWindowPos(bar, above, 0, 0, 0, 0, Order);
+            return;
+        }
+        // Nothing of its kind over the game: first among them. Windows only takes a window there by way of the ones kept over all.
+        SetWindowPos(bar, -1, 0, 0, 0, 0, Order);
+        if (!gameOnTop)
+            SetWindowPos(bar, -2, 0, 0, 0, 0, Order);
+    }
+
+    private static bool IsOnTop(IntPtr window) => (GetWindowLong(window, -20) & 0x8) != 0;
 
     public static (int X, int Y) Place((int Left, int Top, int Right, int Bottom) game, int width, int height, BarCorner corner) => (
         corner is BarCorner.TopLeft or BarCorner.BottomLeft ? game.Left + Gap : game.Right - width - Gap,
@@ -77,6 +98,7 @@ public partial class PlayBar : Window
 
     private struct Edges { public int Left, Top, Right, Bottom; }
 
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint which);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Edges edges);
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);

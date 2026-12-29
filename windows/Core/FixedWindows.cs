@@ -121,6 +121,10 @@ public static class FixedWindows
     }
 
     /// <summary>The inside of a window, in screen pixels; null when it is minimized or gone.</summary>
+    /// <summary>The same, and null too for a window that is hidden, or on another of Windows' desktops.</summary>
+    public static (int Left, int Top, int Right, int Bottom)? Seen(IntPtr window) =>
+        IsWindowVisible(window) && !IsCloaked(window) ? Inside(window) : null;
+
     public static (int Left, int Top, int Right, int Bottom)? Inside(IntPtr window)
     {
         var corner = new Point();

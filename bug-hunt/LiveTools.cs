@@ -57,6 +57,35 @@ internal static class LiveTools
                 expect(FixedWindows.Foreground().Pid == roblox.Id, "a barrinha tomou o teclado do jogo");
                 Shoot(Path.Combine(Path.GetTempPath(), "bloxcode-barra.png"));
 
+                var game = FixedWindows.Foreground().Window;
+                IntPtr Handle() => new System.Windows.Interop.WindowInteropHelper(Bar()!).Handle;
+                var barHandle = Handle();   // Asked here: the window answers only to its own thread.
+                // How far the bar is from its corner of the game, in pixels.
+                int Off()
+                {
+                    GetWindowRect(barHandle, out var bar);
+                    var inside = FixedWindows.Inside(game)!.Value;
+                    var place = PlayBar.Place(inside, bar.Right - bar.Left, bar.Bottom - bar.Top, BarCorner.TopRight);
+                    return Math.Max(Math.Abs(place.X - bar.Left), Math.Abs(place.Y - bar.Top));
+                }
+                expect(!FixedWindows.IsOnTop(Handle()) && InFront(Handle(), game) && Off() < 2, "a barrinha não está logo acima do jogo");
+                // Dragged: looked at a frame after each step.
+                GetWindowRect(game, out var from);
+                var behind = new List<int>();
+                var drag = Task.Run(() =>
+                {
+                    for (int i = 1; i <= 60; i++)
+                    {
+                        SetWindowPos(game, 0, from.Left - i * 4, from.Top + i, 0, 0, 0x1 | 0x4 | 0x10);
+                        Thread.Sleep(16);
+                        behind.Add(Off());
+                    }
+                });
+                expect(Until(() => drag.IsCompleted, 10), "não arrastou");
+                drag.GetAwaiter().GetResult();
+                Console.WriteLine($"      arrastando: certa em {behind.Count(o => o < 2)} de {behind.Count} passos, no pior a {behind.Max()} pontos");
+                expect(behind.Count(o => o < 2) >= 48 && Off() < 2, "a barrinha ficou para trás");
+
                 double Weigh()
                 {
                     var me = Process.GetCurrentProcess();
@@ -79,7 +108,17 @@ internal static class LiveTools
                 guide = Start(shell);
                 expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20), "a segunda janela não veio para a frente");
                 expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: true }, 5) && Tools.Current.MutedNow, "não ficou mudo ao trocar de janela");
-                expect(Until(() => Bar() is { IsVisible: false }, 4), "a barrinha ficou por cima de outra janela");
+                // The bar stays with the game, under the window that came over it. That one is moved aside, so both are seen.
+                var ahead = FixedWindows.Foreground().Window;
+                expect(InFront(ahead, Handle()) && InFront(Handle(), game) && !FixedWindows.IsOnTop(Handle()), "a barrinha ficou por cima de outra janela");
+                SetWindowPos(ahead, 0, 40, 40, 500, 300, 0x4 | 0x10);
+                Until(() => false, 2);   // The clock goes round meanwhile.
+                expect(Bar() is { IsVisible: true } && InFront(ahead, Handle()) && InFront(Handle(), game) && Off() < 2, "a barrinha saiu do jogo com outro programa na frente");
+                ShowWindow(game, 6);
+                expect(Until(() => Bar() is { IsVisible: false }, 1), "a barrinha ficou na tela com o jogo minimizado");
+                ShowWindow(game, 4);     // Back, without coming to the front.
+                expect(Until(() => Bar() is { IsVisible: true }, 3) && Off() < 2, "a barrinha não voltou com o jogo");
+                SetForegroundWindow(ahead);
                 expect(Audio.Volume(new[] { guide.Id }) is not { Muted: true }, "calou o programa errado");
 
                 var open = FixedWindows.List().FirstOrDefault(w => w.Pid == guide.Id);
@@ -157,6 +196,21 @@ internal static class LiveTools
             Dispatcher.PushFrame(frame);
         }
         return done();
+    }
+
+    private struct Edges { public int Left, Top, Right, Bottom; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Edges edges);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint which);
+
+    private static bool InFront(IntPtr one, IntPtr other)
+    {
+        for (var next = one; next != IntPtr.Zero; next = GetWindow(next, 2))
+            if (next == other)
+                return one != other;
+        return false;
     }
 
     private static void Shoot(string path)

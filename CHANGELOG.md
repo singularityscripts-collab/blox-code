@@ -3,6 +3,14 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.19.1 — A barrinha fica presa no Roblox
+
+### Consertado
+
+- **Barrinha por cima do jogo:** acompanha a janela do Roblox na hora, em vez de esperar até um segundo, e não aparece
+  mais por cima de outros programas. O que cobre o jogo cobre a barrinha também.
+- Ela também não aparece mais em cima das janelas de erro do Roblox.
+
 ## 1.19.0 — Mais estável e mais claro
 
 ### Consertado
