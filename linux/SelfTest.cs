@@ -190,6 +190,24 @@ public static class SelfTest
                 Expect(said == 1, $"{said} reminders after an hour awake");
             });
 
+            Check("the lock between two Blox Codes can be taken, and only by one", () =>
+            {
+                using (var mine = Store.CrossProcessLock("BloxCode-SelfTest"))
+                {
+                    Expect(mine is not null, "taken");
+                    bool waited = false;
+                    var other = new Thread(() =>
+                    {
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        using var second = Store.CrossProcessLock("BloxCode-SelfTest", seconds: 1);
+                        waited = clock.ElapsedMilliseconds > 800;
+                    });
+                    other.Start();
+                    other.Join();
+                    Expect(waited, "the second one waits");
+                }
+            });
+
             Check("a state file with a value of the wrong kind doesn't stop saving for good", () =>
             {
                 File.WriteAllText(Paths.StateFile, "{ \"ModManifest\": \"oops\", \"FromTheFuture\": 1 }");
