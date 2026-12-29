@@ -204,8 +204,11 @@ public partial class HomeManual : HomePage
 
     // ===== Room =====
 
-    // The parts of step 1 around the tiles: the title with the page's margin, and the link with its label and message.
-    private const double Above = 112, Below = 20 + 27 + 44 + 24;
+    /// <summary>The smallest picture, for the lowest window.</summary>
+    public const double Tiny = 64;
+
+    // Under the tiles of step 1: the link with its label and message.
+    private const double Below = 20 + 27 + 44 + 24;
 
     /// <summary>The largest tiles that leave every game in sight, and the model in what is left of its column.</summary>
     private void Fit()
@@ -235,16 +238,24 @@ public partial class HomeManual : HomePage
             Week.Text = WeekShort;
 
         int count = Games.Items.Count;
-        double room = height - Above - Below;
-        foreach (var (side, least, pitch) in new[] { (220.0, 20.0, 264.0), (158, 16, 202), (116, 16, 160), (86, 12, 130) })
+        double top = low ? 72 : 80;
+        StepOne.RowDefinitions[0].Height = new GridLength(top);
+        double room = height - 32 - top - Below;
+        foreach (var (side, least, line) in new[] { (220.0, 20.0, 264.0), (158, 16, 202), (116, 16, 160), (86, 12, 130), (Tiny, 12, 98) })
         {
-            double gap = least;
+            double gap = least, pitch = line;
             int across = Math.Max(1, (int)((first + gap + .5) / (side + gap)));
             // The smallest ones leave no room for names: up to 6 games, three to a line, give them more.
-            if (side == 86 && count <= 6 && across > 3)
+            if (side <= 86 && count <= 6 && across >= 3)
                 (across, gap) = (3, Math.Floor((first + gap) / 3) - side);
+            // A second line of a name takes its room from the rows.
+            if (Games.Items.OfType<GameTile>().Any(t => t.IsLong(side + gap - 10, side < 100)))
+                pitch += side < 100 ? side > Tiny ? 4 : 14 : 20;
+            // When not all of them fit, their bar has a place of its own.
+            if (side == Tiny && Math.Ceiling(count / (double)across) * pitch > room + 1)
+                gap = Math.Max(least, Math.Floor((first - 2) / across) - side);
             double tall = Math.Ceiling(count / (double)across) * pitch;
-            if (tall > room + 1 && side > 86)
+            if (tall > room + 1 && side > Tiny)
                 continue;
             foreach (var tile in Games.Items.OfType<GameTile>())
                 tile.Lay(side, gap, pitch);
@@ -308,11 +319,19 @@ public sealed class GameTile : ListBoxItem
             SetValue(ArtProperty, HomeGame.Paint(picture));
     }
 
+    /// <summary>Its name takes more than a line that wide.</summary>
+    public bool IsLong(double wide, bool small)
+    {
+        var line = new TextBlock { Text = Game.Name, FontFamily = FontFamily, FontWeight = FontWeight.Bold, FontSize = small ? 13.5 : 15 };
+        line.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return line.DesiredSize.Width > wide - (small ? 0 : 28);   // The mark of the chosen one goes beside it.
+    }
+
     /// <summary>Picture's side, distance to the next one (the name goes over it, but for the last 10), and height of a row.</summary>
     public void Lay(double side, double gap, double pitch)
     {
         SetValue(SideProperty, side);
-        SetValue(MarkProperty, side > 150 ? 44.0 : side > 100 ? 36.0 : 32.0);
+        SetValue(MarkProperty, side > 150 ? 44.0 : side > 100 ? 36.0 : side > HomeManual.Tiny ? 32.0 : 28.0);
         SetValue(IsSmallProperty, side < 100);
         // 6 before the picture, which its ring goes into, and the rest after it.
         Padding = new Thickness(6, 8, 4, 0);
