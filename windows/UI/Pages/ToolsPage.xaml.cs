@@ -585,7 +585,7 @@ public partial class ToolsPage : UserControl
         var mine = new FixedWindow { Handle = window.Handle, Pid = window.Pid, Title = window.Title, WasOnTop = FixedWindows.IsOnTop(window.Handle) };
         if (!FixedWindows.Fix(mine))
         {
-            MessageDialog.Show(_window, L.T("Windows didn't allow it"), L.T("That window belongs to a program opened as administrator, or it was closed."));
+            MessageDialog.Show(_window, L.T("Windows didn't allow it"), L.T("That window belongs to a program opened as administrator, isn't answering, or was closed."));
             return;
         }
         Change(d => d.FixedWindows.Add(mine));
