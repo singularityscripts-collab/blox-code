@@ -2661,6 +2661,96 @@ Check("W14", "vários Robloxes com um nome de usuário que tem \"&\"", () =>
     Directory.Delete(folder);
 });
 
+Check("W15", "Discord: sem ele não espera, aberto no meio do jogo mostra, e o jogo novo vence o \"nada\" do anterior", () =>
+{
+    string real = DiscordRpc.PipeName;
+    DiscordRpc.PipeName = "bughunt-discord-" + Guid.NewGuid().ToString("N")[..8] + "-";
+    static JsonObject Game(string name) => new() { ["details"] = name };
+    static async Task<(int Op, string Body)> ReadFrame(Stream pipe)
+    {
+        byte[] head = new byte[8];
+        await pipe.ReadExactlyAsync(head);
+        byte[] body = new byte[BitConverter.ToInt32(head, 4)];
+        await pipe.ReadExactlyAsync(body);
+        return (BitConverter.ToInt32(head), System.Text.Encoding.UTF8.GetString(body));
+    }
+    try
+    {
+        using var rpc = new DiscordRpc("1");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        rpc.SetActivityAsync(Game("Primeiro"), CancellationToken.None).GetAwaiter().GetResult();
+        Expect(clock.ElapsedMilliseconds < 1000, $"esperou {clock.ElapsedMilliseconds} ms por um Discord fechado");
+        Expect(!rpc.CanCatchUp, "achou um Discord que não existe");
+
+        var frames = new List<string>();
+        using var server = new System.IO.Pipes.NamedPipeServerStream(DiscordRpc.PipeName + "0", System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+        Expect(rpc.CanCatchUp, "não percebeu o Discord que abriu");
+        var serving = Task.Run(async () =>
+        {
+            await server.WaitForConnectionAsync();
+            await ReadFrame(server);
+            await Task.Delay(300);   // Discord thinks about it; meanwhile the player is already in the next game.
+            byte[] ready = System.Text.Encoding.UTF8.GetBytes("{\"evt\":\"READY\",\"data\":{\"user\":{\"username\":\"fulano\"}}}");
+            await server.WriteAsync(BitConverter.GetBytes(1).Concat(BitConverter.GetBytes(ready.Length)).Concat(ready).ToArray());
+            while (true)
+            {
+                string body = (await ReadFrame(server)).Body;
+                lock (frames) frames.Add(body);
+            }
+        });
+        var left = rpc.SetActivityAsync(null, CancellationToken.None);
+        var joined = rpc.SetActivityAsync(Game("Segundo"), CancellationToken.None);
+        Expect(Task.WhenAll(left, joined).Wait(5000), "não terminou");
+        Thread.Sleep(200);
+        lock (frames) Expect(rpc.IsConnected && frames.Count > 0 && frames[^1].Contains("Segundo"), "o perfil ficou com: " + frames.LastOrDefault());
+    }
+    finally { DiscordRpc.PipeName = real; }
+});
+
+Check("W16", "tema de uma versão mais nova não apaga o resto das configurações", () =>
+{
+    Store.Load();
+    foreach (string name in new[] { "Theme", "Accent", "LaunchTheme", "Language" })
+    {
+        File.WriteAllText(Paths.SettingsFile, "{\"" + name + "\": \"DoFuturo\", \"BreakReminderMinutes\": 45}");
+        Store.Load();
+        Expect(Store.Settings.BreakReminderMinutes == 45, $"um {name} desconhecido apagou tudo");
+    }
+    Store.Settings.Theme = AppTheme.Dark;
+    Store.Settings.Accent = AccentColor.Rose;
+    Store.Settings.BreakReminderMinutes = 0;
+    Store.SaveSettings();
+    Store.Load();
+    Expect(Store.Settings is { Theme: AppTheme.Dark, Accent: AccentColor.Rose }, "o tema escolhido não voltou");
+    Store.Settings.Theme = AppTheme.System;
+    Store.Settings.Accent = AccentColor.Mint;
+    Store.SaveSettings();
+});
+
+Check("W17", "lista de pacotes estragada vira um erro explicado, e nada além de um código vira nome de arquivo", () =>
+{
+    const string sum = "0123456789abcdef0123456789abcdef";
+    Expect(PackageManifest.Parse($"v0\r\nRobloxApp.zip\r\n{sum}\r\n10\r\n20\r\n").Single() is { PackedSize: 10, Size: 20 }, "não leu a lista certa");
+    foreach (string bad in new[] { $"{sum}\nmuito\n20", "../../../fora\n10\n20", $"{sum[1..]}\n10\n20", $"{sum}\n-1\n20" })
+    {
+        Exception? error = null;
+        try { PackageManifest.Parse("v0\nRobloxApp.zip\n" + bad); } catch (Exception ex) { error = ex; }
+        Expect(error is InvalidDataException, $"\"{bad.Split('\n')[0]}\": {error?.GetType().Name ?? "aceitou"}");
+    }
+});
+
+Check("W18", "abrir outro Blox Code não apaga a atualização que um está baixando", () =>
+{
+    Directory.CreateDirectory(Updater.UpdatesFolder);
+    string fresh = Path.Combine(Updater.UpdatesFolder, "BloxCode-nova.exe"), old = Path.Combine(Updater.UpdatesFolder, "BloxCode-velha.exe");
+    File.WriteAllText(fresh, "x");
+    File.WriteAllText(old, "x");
+    File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddMinutes(-10));
+    Updater.CleanupUpdatesFolder();
+    Expect(File.Exists(fresh) && !File.Exists(old), "apagou a nova ou deixou a velha");
+    File.Delete(fresh);
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));
