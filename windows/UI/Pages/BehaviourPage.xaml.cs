@@ -120,7 +120,9 @@ public partial class BehaviourPage : UserControl
         var found = LauncherImport.Find();
         ImportRow.Description = found.Count == 0
             ? L.T("Corestrap (once Bloxstrap), Fishstrap, Voidstrap or Froststrap: none found on this PC.")
-            : string.Join("; ", found.Select(s => L.F($"{s.Name}: {s.Flags} flags, {s.Mods} mod files")));
+            : string.Join("; ", found.Select(s => s.Flags + s.Mods == 0
+                ? L.F($"{s.Name}: only its settings")
+                : L.F($"{s.Name}: {s.Flags} flags, {s.Mods} mod files")));
         foreach (var source in found)
         {
             var button = new Button { Content = L.F($"From {source.Name}"), };

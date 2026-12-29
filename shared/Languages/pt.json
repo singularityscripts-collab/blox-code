@@ -1324,6 +1324,7 @@
   "{0}. It is muted in Windows.": "{0}. Está mudo no Windows.",
   "{0}. The last Roblox started with another one: {1}.": "{0}. O último Roblox começou com outro: {1}.",
   "{0}. You can drop a file here.": "{0}. Dá para soltar um arquivo aqui.",
+  "{0}: only its settings": "{0}: só as configurações dele",
   "{0}: {1} flags, {2} mod files": "{0}: {1} flags, {2} arquivos de mods",
   "{0}: {1}": "{0}: {1}",
   "{0}h ago": "há {0} h",

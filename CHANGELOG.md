@@ -3,6 +3,34 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.19.0 — Mais estável e mais claro
+
+### Consertado
+
+- **Abrir o Roblox duas vezes seguidas** durante uma instalação não reinstala mais tudo nem pede para fechar o Roblox.
+- **Liberar espaço** não apaga mais a versão nova do Roblox por engano, nem mexe em um Roblox aberto.
+- **O Roblox abre** mesmo com um antivírus segurando um arquivo, ou com as Fast Flags marcadas como "somente leitura".
+- **Wi-Fi com página de login:** o aviso não culpa mais o canal que você escolheu.
+- **Janela por cima do jogo:** uma janela travada não trava mais o Blox Code junto.
+- **Abrir o Blox Code já aberto** traz a janela certa, sem tirar do tamanho máximo.
+- **Configurações e histórico:** um valor estragado em um arquivo não impede mais o programa de salvar.
+- **Mods e backup:** arquivos "somente leitura" não param mais a troca de mods nem a restauração.
+- **Lembrete de pausa:** não dispara vários avisos quando o PC volta da suspensão.
+- **Desinstalar** não deixa mais um link do Roblox apontando para um programa que não existe.
+- **Linux:** o arquivo original do Sober não se perde mais quando um mod falha, o jogo entra no histórico também em PC
+  lento, a placa AMD é reconhecida em qualquer idioma, e desinstalar apaga as configurações.
+
+### Interface
+
+- **Início:** o nome do jogo aparece inteiro, e na janela pequena cabem mais jogos.
+- **Menu do estilo Manual:** todas as páginas cabem na janela baixa.
+- **Cronômetros:** cada campo tem o seu nome.
+- As frases não encostam mais nos botões.
+
+### Mais leve
+
+- A página Mods com milhares de arquivos abre quase na hora. Antes congelava a janela por uns 3 segundos.
+
 ## 1.18.2 — Varredura de bugs
 
 ### Consertado
