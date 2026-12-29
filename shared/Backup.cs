@@ -103,6 +103,7 @@ public static class Backup
                     continue;
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                SafeFile.AllowChanges(target);
                 entry.ExtractToFile(target, overwrite: true);
                 copied++;
             }

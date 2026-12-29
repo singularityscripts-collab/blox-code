@@ -66,7 +66,7 @@ public static class LauncherImport
             if (!target.StartsWith(Path.GetFullPath(Paths.Modifications), StringComparison.OrdinalIgnoreCase) || File.Exists(target))
                 continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
+            SafeFile.Copy(file, target);
             mods++;
         }
 

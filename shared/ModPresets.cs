@@ -125,11 +125,12 @@ public static class ModPresets
                 if (!File.Exists(target))
                 {
                     if (File.Exists(kept))
-                        File.Delete(kept);   // The user has taken their own file out since.
+                        SafeFile.Delete(kept);   // The user has taken their own file out since.
                 }
                 else if (OwnerOf(rel, modsDir) is null)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
+                    SafeFile.AllowChanges(kept);
                     File.Move(target, kept, overwrite: true);
                 }
                 SafeFile.AllowChanges(target);
@@ -260,6 +261,7 @@ public static class ModPresets
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string temp = target + ".bloxcode-tmp";
         await File.WriteAllBytesAsync(temp, data, ct);
+        SafeFile.AllowChanges(target);
         File.Move(temp, target, overwrite: true);
         Logger.Info("ModPresets::SetEmoji", $"{style} ({data.Length} bytes)");
     }
