@@ -16,6 +16,10 @@ public sealed class PlayCompanion : IDisposable
     private readonly HashSet<int> _silenced = new();
     private bool _owed = Tools.Current.MutedNow;   // Muted by a run that ended before it could undo it.
     private PlayBar? _bar;
+    private static readonly TimeSpan ListEvery = TimeSpan.FromSeconds(3);
+    private List<int> _players = new();
+    private int _front;
+    private DateTime _listedAt;
 
     public PlayCompanion()
     {
@@ -35,8 +39,11 @@ public sealed class PlayCompanion : IDisposable
             _bar?.Hide();
             return;
         }
-        var players = MultiInstance.PlayerIds();
         var (window, pid) = FixedWindows.Foreground();
+        // Asking Windows for its whole list of programs is most of what a round costs: only when another window came to the front, or now and then.
+        if (pid != _front || DateTime.UtcNow - _listedAt >= ListEvery)
+            (_players, _front, _listedAt) = (MultiInstance.PlayerIds(), pid, DateTime.UtcNow);
+        var players = _players;
         bool inFront = players.Contains(pid);
         if (sound)
             // The notes of the game opened over it are ours, and are still playing.
