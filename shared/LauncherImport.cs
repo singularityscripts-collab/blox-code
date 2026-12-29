@@ -120,6 +120,8 @@ public static class LauncherImport
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(file));
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return 0;
             int count = 0;
             bool? Bool(string key) => root.TryGetProperty(key, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
 
