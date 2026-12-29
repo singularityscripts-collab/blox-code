@@ -2553,6 +2553,114 @@ Check("W7", "\"Liberar espaço\" não mexe no Roblox que outro Blox Code está i
     Expect(!Directory.Exists(dir) && !File.Exists(package), "não limpou depois");
 });
 
+Check("W8", "um link com aspas não consegue desinstalar o Blox Code", () =>
+{
+    // What Windows makes of: BloxCode.exe -player "roblox-player:1" -uninstall -quiet
+    foreach (var args in new[] { new[] { "-player", "roblox-player:1", "-uninstall", "-quiet" }, new[] { "roblox://x", "/uninstall" }, new[] { "-player", "roblox-player:1", "-upgrade" } })
+    {
+        var s = LaunchSettings.Parse(args);
+        Expect(s.Mode == LaunchMode.Player && !s.Upgrade, string.Join(' ', args) + " virou " + s.Mode);
+    }
+    Expect(LaunchSettings.Parse(new[] { "-uninstall", "-quiet" }) is { Mode: LaunchMode.Uninstall, Quiet: true }, "a desinstalação de verdade parou");
+    Expect(LaunchSettings.Parse(new[] { "-player", "roblox-player:1", "-several" }).Several, "o -several do Blox Contas parou");
+});
+
+Check("W9", "uma linha do registro do Roblox lida pela metade espera o resto", () =>
+{
+    string dir = Path.Combine(sandbox, "W9");
+    Directory.CreateDirectory(dir);
+    string log = Path.Combine(dir, "0.700_20261228T200000Z_Player_W9_last.log");
+    string join = Line($"[FLog::Output] ! Joining game '{Job}' place 77 at 10.0.0.1"), rest = Line("[FLog::Network] serverId: 128.116.1.1|53260");
+    using var writer = new StreamWriter(new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+    var parser = new ActivityParser();
+    using var stop = new CancellationTokenSource();
+    var lines = new List<string>();
+    writer.Write("primeira\r\n" + join[..70]);
+    var caughtUp = new ManualResetEventSlim();
+    var task = RobloxLog.FollowAsync(log, l => { lock (lines) lines.Add(l); parser.Feed(l); }, () => true, DateTime.UtcNow, stop.Token, dir, () => caughtUp.Set(), followNewer: false);
+    Expect(caughtUp.Wait(3000), "não terminou de ler");
+    lock (lines) Expect(lines.Count == 1 && lines[0] == "primeira", "entregou a linha pela metade: " + string.Join(" / ", lines));
+    writer.Write(join[70..] + "\r\n" + rest + "\n");
+    for (int i = 0; i < 60 && parser.Current is null; i++) Thread.Sleep(50);
+    stop.Cancel();
+    try { task.Wait(2000); } catch (AggregateException) { }
+    Expect(parser.Current is { PlaceId: 77 }, "não percebeu a entrada no jogo");
+});
+
+Check("W10", "Blox Code que começa a olhar no meio da partida sabe desde quando ela dura", () =>
+{
+    DateTime JoinedAt(DateTime stamp)
+    {
+        var parser = new ActivityParser();
+        string at = stamp.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture) + ",1.0,1b98,6 ";
+        parser.Feed(at + $"[FLog::Output] ! Joining game '{Job}' place 77 at 10.0.0.1");
+        parser.Feed(at + "[FLog::Network] serverId: 128.116.1.1|53260");
+        return parser.Current!.JoinedAt;
+    }
+    var now = DateTime.UtcNow;
+    var joined = JoinedAt(now.AddMinutes(-40));
+    Expect(Math.Abs((now - joined).TotalMinutes - 40) < 0.1 && joined.Kind == DateTimeKind.Utc, $"contou {(now - joined).TotalMinutes:0.0} minutos em vez de 40");
+    Expect((JoinedAt(now.AddDays(-3)) - now).Duration() < TimeSpan.FromMinutes(1), "aceitou uma hora de dias atrás");
+    Expect((JoinedAt(now.AddHours(2)) - now).Duration() < TimeSpan.FromMinutes(1), "aceitou uma hora no futuro");
+});
+
+Check("W11", "site que não responde não prende o histórico, e Cancelar continua cancelando", () =>
+{
+    var patience = RobloxGames.Patience;
+    RobloxGames.Patience = TimeSpan.FromMilliseconds(300);
+    try
+    {
+        using var http = new HttpClient(new Silence());
+        var game = RobloxGames.GetAsync(http, 123456789, null, CancellationToken.None);
+        var where = ServerLocation.GetAsync(http, "128.116.77.77", CancellationToken.None);
+        Expect(Task.WhenAll(game, where).Wait(5000), "continuou esperando");
+        Expect(game.Result is null && where.Result is null, "inventou uma resposta");
+        RobloxGames.Patience = TimeSpan.FromSeconds(30);
+        using var cancel = new CancellationTokenSource(100);
+        bool cancelled = false;
+        try { RobloxGames.GetAsync(http, 123456789, null, cancel.Token).GetAwaiter().GetResult(); } catch (OperationCanceledException) { cancelled = true; }
+        Expect(cancelled, "o cancelamento virou outra coisa");
+    }
+    finally { RobloxGames.Patience = patience; }
+});
+
+Check("W12", "baixar a próxima versão do Roblox desiste quando a internet some", () =>
+{
+    Store.Load();
+    var (version, stall) = (Store.State.VersionGuid, Prefetch.StallTimeout);
+    Store.State.VersionGuid = "version-00000000000000aa";
+    Prefetch.StallTimeout = TimeSpan.FromMilliseconds(300);
+    try
+    {
+        using var http = new HttpClient(new Silence());
+        var run = Prefetch.RunAsync(http, CancellationToken.None);
+        Expect(Task.WhenAny(run, Task.Delay(15000)).Result == run && run.IsFaulted, "continuou esperando");
+    }
+    finally { Store.State.VersionGuid = version; Prefetch.StallTimeout = stall; }
+});
+
+Check("W13", "Discord diz quem fez o jogo na língua escolhida", () =>
+{
+    var session = new GameSession(1, Job, "1.2.3.4", ServerKind.Public, 1, DateTime.UtcNow);
+    var game = new GameInfo(1, "Obby", "Fulano", null);
+    L.Use(AppLanguage.Portuguese);
+    string? state = ActivityWatcher.BuildActivity(session, game)["state"]?.GetValue<string>();
+    L.Use(AppLanguage.English);
+    Expect(state == "de Fulano", "veio " + state);
+    Expect(ActivityWatcher.BuildActivity(session, game)["state"]?.GetValue<string>() == "by Fulano", "o inglês mudou");
+});
+
+Check("W14", "vários Robloxes com um nome de usuário que tem \"&\"", () =>
+{
+    string home = Path.Combine(sandbox, "Ana&Leo"), version = Path.Combine(home, "Versions", "v"), folder = Path.Combine(home, "Instances", "1");
+    Directory.CreateDirectory(version);
+    Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+    File.WriteAllText(Path.Combine(version, "RobloxPlayerBeta.exe"), "x");
+    typeof(MultiInstance).GetMethod("EnsureJunction", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { folder, version });
+    Expect(File.Exists(Path.Combine(folder, "RobloxPlayerBeta.exe")), "a pasta da segunda janela não foi criada");
+    Directory.Delete(folder);
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));

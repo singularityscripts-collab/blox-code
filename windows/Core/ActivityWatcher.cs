@@ -174,32 +174,16 @@ public static class ActivityWatcher
                 while (true)
                 {
                     ct.ThrowIfCancellationRequested();
-                    Optimize(started);
-                    foreach (string log in RobloxLog.PlayerLogs(launchedAt))
-                        lock (_sync)
-                            if (!_followers.ContainsKey(log))
-                                Start(log, ct);
-
-                    int players = _running.Count();
-                    bool any;
-                    lock (_sync) any = _followers.Count > 0;
-                    if (players == 0 && (any || DateTime.UtcNow - started > TimeSpan.FromSeconds(15)))
-                        return;   // Every window closed (or Roblox never really started).
-                    // No log to read, and nothing that works without one (programs that close with Roblox, for example).
-                    if (players > 0 && !any && DateTime.UtcNow - started > TimeSpan.FromSeconds(60)
-                        && !MultiInstance.IsHeld && !Integrations.WantsWatcher && !_options.NeedsWatcher && !Prefetch.IsWanted && !Tools.WorksWithoutLog)
-                        return;
-
-                    EndSessionsOfClosedWindows(players);
-                    NoteOpenVisits();
-                    RemindOfBreak();
-                    RingTimers();
-                    // Roblox's player and updater register roblox: links for themselves as they start or
-                    // update; taking them back only at Blox Code's next start left links opening plain Roblox.
-                    if (DateTime.UtcNow - _lastReclaim > ReclaimEvery)
+                    try
                     {
-                        _lastReclaim = DateTime.UtcNow;
-                        Installer.ReclaimLinksFromRoblox();
+                        if (Round(started, ct))
+                            return;
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        // One bad round (a log deleted as it was listed, say) must not end the watching:
+                        // the history, the timers and what the Optimize page changed all hang on it.
+                        Logger.Warn("ActivityWatcher::Round", ex.Message);
                     }
                     await Task.Delay(Optimizer.IsQuiet ? 4000 : 2000, ct);
                 }
@@ -210,6 +194,39 @@ public static class ActivityWatcher
                     foreach (var f in _followers.Values)
                         f.Work?.Cancel();
             }
+        }
+
+        /// <summary>One look at the windows and logs there are now; true when there is nothing left to watch.</summary>
+        private bool Round(DateTime started, CancellationToken ct)
+        {
+            Optimize(started);
+            foreach (string log in RobloxLog.PlayerLogs(launchedAt))
+                lock (_sync)
+                    if (!_followers.ContainsKey(log))
+                        Start(log, ct);
+
+            int players = _running.Count();
+            bool any;
+            lock (_sync) any = _followers.Count > 0;
+            if (players == 0 && (any || DateTime.UtcNow - started > TimeSpan.FromSeconds(15)))
+                return true;   // Every window closed (or Roblox never really started).
+            // No log to read, and nothing that works without one (programs that close with Roblox, for example).
+            if (players > 0 && !any && DateTime.UtcNow - started > TimeSpan.FromSeconds(60)
+                && !MultiInstance.IsHeld && !Integrations.WantsWatcher && !_options.NeedsWatcher && !Prefetch.IsWanted && !Tools.WorksWithoutLog)
+                return true;
+
+            EndSessionsOfClosedWindows(players);
+            NoteOpenVisits();
+            RemindOfBreak();
+            RingTimers();
+            // Roblox's player and updater register roblox: links for themselves as they start or
+            // update; taking them back only at Blox Code's next start left links opening plain Roblox.
+            if (DateTime.UtcNow - _lastReclaim > ReclaimEvery)
+            {
+                _lastReclaim = DateTime.UtcNow;
+                Installer.ReclaimLinksFromRoblox();
+            }
+            return false;
         }
 
         private DateTime _notedAt = DateTime.UtcNow;
@@ -410,9 +427,12 @@ public static class ActivityWatcher
             }
             foreach (var f in ended)
             {
-                var session = f.Session!;
+                GameSession? session;
                 lock (_sync)
                 {
+                    session = f.Session;
+                    if (session is null)
+                        continue;   // Its log said so in the meantime.
                     f.Work?.Cancel();
                     f.Session = null;
                     Playing = Latest();
@@ -524,7 +544,7 @@ public static class ActivityWatcher
             ["buttons"] = buttons,
         };
         string state = session.Kind != ServerKind.Public ? L.T("In a private server")
-            : game?.Creator is { Length: > 0 } creator ? $"by {creator}" : "";
+            : game?.Creator is { Length: > 0 } creator ? L.F($"by {creator}") : "";
         if (state.Length >= 2)
             activity["state"] = Clip(state, 128);
         return activity;

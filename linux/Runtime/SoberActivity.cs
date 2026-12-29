@@ -53,6 +53,13 @@ public static class SoberActivity
         if (Store.Settings.RememberGames)
             GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
         var parser = new ActivityParser();
+        CancellationTokenSource? work = null;   // What is still being asked about the game open now.
+        CancellationToken ForThisGame()
+        {
+            work?.Cancel();
+            work = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            return work.Token;
+        }
         bool live = false;
         var seenAt = DateTime.UtcNow;
         var timers = new TimerClock();
@@ -71,7 +78,7 @@ public static class SoberActivity
         {
             if (!live)
                 return;
-            _ = OnJoinedAsync(http, session, notify, showNotice: true, ct);
+            _ = OnJoinedAsync(http, session, notify, showNotice: true, ForThisGame());
             if (Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
                 openNote?.Invoke(note);
         };
@@ -83,6 +90,8 @@ public static class SoberActivity
         };
         parser.Left += session =>
         {
+            // Noted down after the leave, a visit would go on in the history until Sober closed.
+            work?.Cancel();
             Logger.Info(ident, $"Left place {session.PlaceId}");
             if (live && Store.Settings.RememberGames)
                 GameHistory.Left(session);
@@ -99,11 +108,12 @@ public static class SoberActivity
             {
                 live = true;
                 if (parser.Current is { } current)
-                    _ = OnJoinedAsync(http, current, notify, showNotice: false, ct);
+                    _ = OnJoinedAsync(http, current, notify, showNotice: false, ForThisGame());
             });
         }
         finally
         {
+            work?.Cancel();
             if (Store.Settings.RememberGames)
                 GameHistory.CloseDangling(DateTime.UtcNow);
             Logger.Info(ident, "Sober closed");
@@ -124,7 +134,11 @@ public static class SoberActivity
         try
         {
             if (Store.Settings.RememberGames)
-                GameHistory.Joined(session, await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct));
+            {
+                var game = await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct);
+                ct.ThrowIfCancellationRequested();
+                GameHistory.Joined(session, game);
+            }
             string? where = showNotice && Store.Settings.ShowServerLocation ? await ServerLocation.GetAsync(http, session.Address, ct) : null;
             if (showNotice && Tools.Current.WarnFarServer && session.Kind == ServerKind.Public
                 && await ServerDistance.MeasureAsync(session.Address, ct) is { IsFar: true } distance)

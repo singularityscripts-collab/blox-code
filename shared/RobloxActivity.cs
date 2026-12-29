@@ -116,7 +116,7 @@ public sealed partial class ActivityParser
         else if (line.Contains("serverId:", StringComparison.Ordinal) && JoinedRegex().IsMatch(line))
         {
             _joining = false;
-            Current = new GameSession(_placeId, _jobId, _address, _kind, _universeId, DateTime.UtcNow);
+            Current = new GameSession(_placeId, _jobId, _address, _kind, _universeId, WhenOf(line) ?? DateTime.UtcNow);
             _kind = ServerKind.Public;
             _last = Current;
             Joined?.Invoke(Current);
@@ -127,6 +127,18 @@ public sealed partial class ActivityParser
             _joining = false;
             _kind = ServerKind.Public;
         }
+    }
+
+    /// <summary>
+    /// The moment the line was written: a watcher that starts in the middle of a game reads about the
+    /// join later than it happened. Null when it says nothing a session open now could have.
+    /// </summary>
+    private static DateTime? WhenOf(string line)
+    {
+        int end = line.IndexOf(',');
+        return end > 0 && DateTime.TryParse(line.AsSpan(0, end), System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var when)
+               && DateTime.UtcNow - when is { Ticks: >= 0, TotalHours: < 24 } ? when : null;
     }
 
     private static bool IsLeaving(string line) =>
@@ -195,13 +207,26 @@ public static class RobloxLog
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
         var nextCheck = DateTime.UtcNow;
+        var buffer = new char[4096];
+        // Roblox may be caught halfway through a line: it waits here for the rest, which would mean nothing alone.
+        var pending = new System.Text.StringBuilder();
 
         while (!ct.IsCancellationRequested)
         {
-            string? line = await reader.ReadLineAsync(ct);
-            if (line is not null)
+            int read = await reader.ReadAsync(buffer.AsMemory(), ct);
+            if (read > 0)
             {
-                onLine(line);
+                for (int start = 0; start < read;)
+                {
+                    int length = buffer.AsSpan(start, read - start).IndexOf('\n');
+                    pending.Append(buffer, start, length < 0 ? read - start : length);
+                    if (length < 0)
+                        break;
+                    start += length + 1;
+                    string line = pending.ToString();
+                    pending.Clear();
+                    onLine(line.TrimEnd('\r'));
+                }
                 continue;
             }
 
@@ -232,19 +257,26 @@ public sealed record GameInfo(long UniverseId, string Name, string Creator, stri
 
 public static class RobloxGames
 {
+    /// <summary>How long the web gets to tell about a game, or where a server is.</summary>
+    public static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(12);
+
     private static readonly Dictionary<long, GameInfo> Cache = new();
 
     public static async Task<GameInfo?> GetAsync(HttpClient http, long placeId, long? universeId, CancellationToken ct)
     {
+        // The history and Discord wait for this: with a server that never answers, they do without.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(Patience);
+        var stop = limit.Token;
         try
         {
-            long universe = universeId ?? (await http.GetFromJsonAsync<UniverseReply>($"https://apis.roblox.com/universes/v1/places/{placeId}/universe", ct))?.UniverseId
+            long universe = universeId ?? (await http.GetFromJsonAsync<UniverseReply>($"https://apis.roblox.com/universes/v1/places/{placeId}/universe", stop))?.UniverseId
                 ?? throw new InvalidDataException("no universe for this place");
             lock (Cache)
                 if (Cache.TryGetValue(universe, out var cached))
                     return cached;
 
-            var games = await http.GetFromJsonAsync<DataReply<GameReply>>($"https://games.roblox.com/v1/games?universeIds={universe}", ct);
+            var games = await http.GetFromJsonAsync<DataReply<GameReply>>($"https://games.roblox.com/v1/games?universeIds={universe}", stop);
             if (games?.Data.FirstOrDefault() is not { } game)
                 return null;
 
@@ -252,10 +284,10 @@ public static class RobloxGames
             try
             {
                 var icons = await http.GetFromJsonAsync<DataReply<IconReply>>(
-                    $"https://thumbnails.roblox.com/v1/games/icons?universeIds={universe}&returnPolicy=PlaceHolder&size=512x512&format=Png&isCircular=false", ct);
+                    $"https://thumbnails.roblox.com/v1/games/icons?universeIds={universe}&returnPolicy=PlaceHolder&size=512x512&format=Png&isCircular=false", stop);
                 icon = icons?.Data.FirstOrDefault(i => i.State == "Completed")?.ImageUrl;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 Logger.Warn("RobloxGames::Icon", ex.Message);
             }
@@ -265,7 +297,7 @@ public static class RobloxGames
                 Cache[universe] = info;
             return info;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             Logger.Warn("RobloxGames::Get", $"place {placeId}: {ex.Message}");
             return null;
@@ -297,13 +329,15 @@ public static class ServerLocation
                 return cached;
         try
         {
-            var reply = await http.GetFromJsonAsync<IpInfoReply>($"https://ipinfo.io/{address}/json", ct);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(RobloxGames.Patience);
+            var reply = await http.GetFromJsonAsync<IpInfoReply>($"https://ipinfo.io/{address}/json", limit.Token);
             string? text = reply is null ? null : Describe(reply.City, reply.Region, reply.Country);
             lock (Cache)
                 Cache[address] = text;
             return text;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             Logger.Warn("ServerLocation::Get", ex.Message);
             return null;
