@@ -43,32 +43,32 @@ Depois abra normalmente:
 ./BloxCode-x86_64.AppImage
 ```
 
-**Esperado:** a janela do Blox Code com o Bit e "Good morning/afternoon/evening".
+**Esperado:** a janela do Blox Code com o Bit. Ela segue o idioma do sistema: aqui os nomes estão em português.
 
 - Se aparecer erro de FUSE: `sudo pacman -S --needed fuse3` ou `sudo apt install fuse3`. Para seguir
   sem isso: `./BloxCode-x86_64.AppImage --appimage-extract-and-run`.
 
 ## 2. Instalar
 
-Na tela inicial, clique em **Install** no aviso "Blox Code isn't installed yet".
+Na tela inicial, clique em **Instalar** no aviso "Instale o Blox Code".
 
-**Esperado:** a mensagem "Installed"; "Blox Code" aparece no menu de aplicativos com o ícone do Bit.
+**Esperado:** a mensagem "Instalado"; "Blox Code" aparece no menu de aplicativos com o ícone do Bit.
 Pode apagar o AppImage baixado; a cópia instalada fica em `~/.local/bin/bloxcode`.
 
 Feche e abra pelo menu de aplicativos para conferir.
 
 ## 3. Sober
 
-- Sem o Sober: a tela inicial mostra **Install Sober**. Clique, confirme e espere a barra (o
-  primeiro download é grande). **Esperado:** "Sober is installed" e o aviso some.
-- Com o Sober: a linha de baixo da tela inicial mostra `sober <versão> · N fast flags · N mods`.
-- NVIDIA: se aparecer o aviso "Sober may run without your NVIDIA GPU", rode o `flatpak update` que
+- Sem o Sober: a tela inicial mostra **Instalar o Sober**. Clique, confirme e espere a barra (o
+  primeiro download é grande). **Esperado:** "O Sober está instalado" e o aviso some.
+- Com o Sober: a linha de baixo da janela mostra a versão do Sober e quantas Fast Flags e mods há.
+- NVIDIA: se aparecer o aviso "O Sober pode rodar sem a sua placa NVIDIA", rode o `flatpak update` que
   ele mostra e clique em Home de novo.
 
 ## 4. Jogar
 
-1. Clique em **Play Roblox** (barra lateral). **Esperado:** a tela de launch com o Bit, "Roblox is
-   running", e o Sober abre. Na primeira vez o Sober pede login no Roblox.
+1. Clique em **Jogar Roblox**. **Esperado:** a tela de launch com o Bit, "Roblox is
+   aberto", e o Sober abre. Na primeira vez o Sober pede login no Roblox.
 2. Feche o Roblox. No site do Roblox, num navegador, clique em **Jogar** em algum jogo. **Esperado:**
    o navegador pergunta se pode abrir o link; o Blox Code mostra a tela de launch e o jogo abre.
 3. Cole o link de um jogo (`https://www.roblox.com/games/...`) na caixa da tela inicial e aperte
@@ -76,35 +76,35 @@ Feche e abra pelo menu de aplicativos para conferir.
 
 ## 5. Fast Flags e opções do Sober
 
-1. Em **Fast Flags**, escolha o preset Potato. Abra o Roblox. **Esperado:** sem grama
+1. Em **Gráficos**, escolha a qualidade Batata. Abra o Roblox. **Esperado:** sem grama
    e visivelmente mais simples. Volte para Auto.
-2. Em **Fast Flags → Fast Flag Editor → Add new**, adicione `DFIntTaskSchedulerTargetFps` = `30`.
+2. Em **Gráficos → Editor de Fast Flags → Adicionar**, adicione `DFIntTaskSchedulerTargetFps` = `30`.
    Abra um jogo. **Esperado:** limite de 30 FPS (se a flag estiver na allowlist do Roblox). Apague a
    flag depois.
-3. Em **Sober**, troque Graphics para Performance e ligue "Use OpenGL instead of Vulkan". Abra o
+3. Em **Sober**, troque Gráficos para Desempenho e ligue "OpenGL no lugar do Vulkan". Abra o
    Roblox. **Esperado:** abre normalmente. Depois volte para Vulkan.
 4. Confira o arquivo: `cat ~/.var/app/org.vinegarhq.Sober/config/sober/config.json`. **Esperado:**
    as flags dentro de `"fflags"` e as opções mudadas.
 
 ## 6. Mods
 
-1. Em **Mods**, filtre por **Cursors**, escolha `ArrowCursor.png` e clique em **Replace with file…**.
-   Escolha qualquer PNG pequeno. **Esperado:** aparece "modded" e "Applied to Sober".
+1. Em **Mods → Qualquer arquivo do Roblox**, filtre por **Cursores**, escolha `ArrowCursor.png` e clique em **Trocar...**.
+   Escolha qualquer PNG pequeno. **Esperado:** aparece "Seus" ao lado do arquivo e "Aplicado no Sober".
 2. Abra o Roblox. **Esperado:** o cursor trocado.
-3. Clique em **Restore original** e abra o Roblox de novo. **Esperado:** o cursor normal.
+3. Clique em **Restaurar** e abra o Roblox de novo. **Esperado:** o cursor normal.
 
 ## 7. Se algo der errado: diagnóstico
 
-Em **Behaviour → Export diagnostics**. Ele cria `BloxCode-diagnostics-<data>.zip` na sua pasta
+Em **Configurações → Salvar relatório**. Ele cria `BloxCode-diagnostics-<data>.zip` na sua pasta
 pessoal (com versões, configurações e logs, sem senhas nem dados da conta) e abre a pasta. Mande o
 zip junto com o que você fez e o que aconteceu.
 
 ## 8. Atualização (quando sair uma versão nova)
 
-Abra o Blox Code pelo menu. **Esperado:** a tela "Updating Blox Code to vX", depois o menu com o
-aviso "Updated to vX".
+Abra o Blox Code pelo menu. **Esperado:** a tela "Atualizando o Blox Code", depois o menu com o
+aviso "Atualizado para a vX".
 
 ## 9. Desinstalar
 
-**Behaviour → Uninstall Blox Code.** **Esperado:** some do menu de aplicativos; os links `roblox://`
+**Configurações → Desinstalar.** **Esperado:** some do menu de aplicativos; os links `roblox://`
 voltam a abrir o Sober direto. O Sober e as configurações dele continuam.

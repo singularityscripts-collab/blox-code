@@ -7,14 +7,12 @@ Detalhes de cada sistema, da atualização automática e de como publicar uma ve
 - **Tela inicial** como a do Bloxstrap: ao abrir o Blox Code, escolha **Launch Roblox** (com o
   preset gráfico, os mods e as flags atuais) ou **Configure Blox Code**. `-menu` abre direto as
   configurações.
-- No Windows, dois estilos à escolha em Aparência, cada um claro e escuro: **Manual de montar** (um
+- Dois estilos à escolha em Aparência, cada um claro e escuro: **Manual de montar** (um
   manual de instruções impresso, em Archivo) e **Fase do Bit** (uma fase de jogo em pixels, em Jersey
   e Rubik). As cores ficam em `UI/Themes/<Estilo>.Light|Dark.xaml`, fontes e formas em
   `UI/Themes/<Estilo>.xaml`, a montagem dos controles em `UI/Themes/Styles.xaml` e a moldura com o menu
   em `UI/Shells`.
-- No Linux, o visual **Midnight terminal** (quase preto com acento menta `#4ADE9A`) e **Daylight** (quase branco
-  com menta `#077257`): superfícies chapadas com bordas finas, Inter no texto e JetBrains Mono nos
-  títulos, rótulos e código (as duas vêm dentro do programa). Animações suaves, que dá para desligar.
+  No Linux são os mesmos dois, em `linux/UI/Themes`. As animações dá para desligar.
 - Os links `roblox://` voltam para o Blox Code sozinhos quando o Roblox oficial (ou o Sober, no
   Linux) os toma de volta numa atualização.
   Cole um link de jogo ou um place ID na Home e aperte Enter.
