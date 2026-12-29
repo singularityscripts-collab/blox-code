@@ -258,6 +258,7 @@ public partial class BehaviourPage : UserControl
 
     private void OnPinCurrent(object sender, RoutedEventArgs e)
     {
+        Store.SaveState();   // Another Blox Code may have updated Roblox since this window opened.
         if (Store.State.VersionGuid is { } current)
             PinBox.Text = current;
     }

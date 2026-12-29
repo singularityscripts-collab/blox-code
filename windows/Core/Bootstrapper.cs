@@ -61,6 +61,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         var (channel, info) = await ResolveVersion(ct);
         VersionGuid = info.VersionGuid;
 
+        // The state was read when this Blox Code started. One that waited behind another launch, or a settings
+        // window left open, would install again (or ask to close) the Roblox that was just put there.
+        Store.SaveState();
         var state = Store.State;
         string versionDir = Deployment.VersionFolder(info.VersionGuid);
         string? installed = Studio ? state.StudioVersionGuid : state.VersionGuid;
@@ -339,7 +342,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     {
         const string ident = "Bootstrapper::DownloadPackage";
 
-        if (File.Exists(package.DownloadPath) && Md5Of(package.DownloadPath) == package.Signature)
+        if (IsIntact(package.DownloadPath, package))
         {
             Logger.Info(ident, $"{package.Name} found in cache");
             onBytes(package.PackedSize);
@@ -350,9 +353,14 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         foreach (string launcher in new[] { "Corestrap", "Bloxstrap" })
         {
             string bloxstrapCopy = Path.Combine(Paths.LocalAppData, launcher, "Downloads", package.Signature);
-            if (!File.Exists(bloxstrapCopy) || Md5Of(bloxstrapCopy) != package.Signature)
+            if (!IsIntact(bloxstrapCopy, package))
                 continue;
-            File.Copy(bloxstrapCopy, package.DownloadPath, overwrite: true);
+            try { File.Copy(bloxstrapCopy, package.DownloadPath, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Warn(ident, $"{package.Name} from {launcher}'s cache: {ex.Message}");
+                continue;
+            }
             Logger.Info(ident, $"{package.Name} reused from {launcher}'s cache");
             onBytes(package.PackedSize);
             return;
@@ -413,6 +421,23 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         }
     }
 
+    /// <summary>
+    /// It is there and whole. One that can't be read (an antivirus has it open, say) counts as not: it is
+    /// downloaded, and that tries more than once.
+    /// </summary>
+    private static bool IsIntact(string path, Package package)
+    {
+        try
+        {
+            return File.Exists(path) && Md5Of(path) == package.Signature;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("Bootstrapper::IsIntact", $"{package.Name}: {ex.Message}");
+            return false;
+        }
+    }
+
     private static void ExtractPackage(Package package, string versionDir, IReadOnlyDictionary<string, string> map)
     {
         // Trailing separator so "...\version-ab" can't be matched by a sibling like "...\version-abc".
@@ -448,7 +473,17 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         }
 
         Report(BootstrapPhase.Installing, L.T("Installing WebView2 runtime"));
-        using var process = Process.Start(new ProcessStartInfo(installer, "/silent /install") { UseShellExecute = false });
+        Process? started = null;
+        try
+        {
+            started = Process.Start(new ProcessStartInfo(installer, "/silent /install") { UseShellExecute = false });
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Blocked by an antivirus or by the PC's rules. Roblox itself is ready: failing here, it would be installed all over at every launch.
+            Logger.Warn(ident, $"WebView2 installer didn't start: {ex.Message}");
+        }
+        using var process = started;
         if (process is null)
             return;
 
@@ -615,8 +650,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     {
         string dir = Path.Combine(versionDir, "ClientSettings");
         Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "ClientAppSettings.json"),
-            JsonSerializer.Serialize(flags, new JsonSerializerOptions { WriteIndented = true }));
+        string file = Path.Combine(dir, "ClientAppSettings.json");
+        SafeFile.AllowChanges(file);   // Some people lock it by hand, to keep their flags.
+        File.WriteAllText(file, JsonSerializer.Serialize(flags, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private void StartRoblox(string versionDir)
@@ -671,22 +707,10 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
-        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable)))
-        {
-            using (process)
-            {
-                try
-                {
-                    if (process.MainModule?.FileName is { } file && dirs.Any(d => file.StartsWith(d, StringComparison.OrdinalIgnoreCase)))
-                        return true;
-                }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-                {
-                    // Exited meanwhile, or not ours to inspect.
-                }
-            }
-        }
-        return false;
+        // Not Process.MainModule: that looks inside the process, which a protected Roblox refuses, and it would pass for closed.
+        var windows = new WindowsOptimizerSystem();
+        return windows.Processes(Path.GetFileNameWithoutExtension(executable))
+            .Any(p => windows.PathOf(p) is { } file && dirs.Any(d => file.StartsWith(d, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Deletes every version folder but the player's, Studio's and a pinned one.</summary>
