@@ -350,12 +350,23 @@ public partial class ModsPage : UserControl
             return;
         }
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        IReadOnlyList<IStorageFile> files;
+        try
         {
-            Title = L.F($"Choose a file for {L.T(slot.Title)}"),
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType(slot.FileTypes) { Patterns = slot.Extensions.Select(x => "*" + x).ToArray() } },
-        });
+            files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = L.F($"Choose a file for {L.T(slot.Title)}"),
+                AllowMultiple = false,
+                FileTypeFilter = new[] { new FilePickerFileType(slot.FileTypes) { Patterns = slot.Extensions.Select(x => "*" + x).ToArray() } },
+            });
+        }
+        catch (Exception ex)
+        {
+            // The system's own picker, over D-Bus, not answering.
+            Logger.Warn("ModsPage::Pick", ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
+            return;
+        }
         if (files.Count == 0)
             return;
 
@@ -487,7 +498,7 @@ public partial class ModsPage : UserControl
                 Title = L.F($"Replace {row.Name}"),
                 AllowMultiple = false,
                 FileTypeFilter = extension.Length > 0
-                    ? new[] { new FilePickerFileType($"{extension} files") { Patterns = new[] { "*" + extension } }, FilePickerFileTypes.All }
+                    ? new[] { new FilePickerFileType(L.F($"{extension} files")) { Patterns = new[] { "*" + extension } }, FilePickerFileTypes.All }
                     : new[] { FilePickerFileTypes.All },
             });
             if (files.Count == 0)

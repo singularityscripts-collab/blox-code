@@ -68,7 +68,7 @@
                             <DataTemplate x:DataType="pages:AssetRow">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Theme="{DynamicResource Text.Muted}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                    <TextBlock DockPanel.Dock="Right" Text="Yours" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
+                                    <TextBlock DockPanel.Dock="Right" Text="{ui:Tr Yours}" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center"
                                                Margin="12,0,0,0" IsVisible="{Binding IsModded}" />
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" Theme="{StaticResource Text.Mono}" Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />

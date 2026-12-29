@@ -95,8 +95,8 @@ public partial class AddFlagDialog : Window
         ValueBox.Watermark = filtered ? "True;1818" : kind switch
         {
             FlagKind.Int or FlagKind.Log => L.T("a whole number, e.g. 144"),
-            FlagKind.String => "text",
-            _ => "value",
+            FlagKind.String => L.T("text"),
+            _ => L.T("value"),
         };
 
         string? nameError = name.Length == 0 ? null : FastFlagValidator.ValidateName(name);
