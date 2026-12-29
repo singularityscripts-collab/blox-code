@@ -348,10 +348,21 @@ public static class Store
                     if (!disk.ContainsKey(name) || !JsonNode.DeepEquals(value, baseline[name]))
                         merged[name] = value?.DeepClone();
             }
+            State? fresh = null;
+            if (!ReferenceEquals(merged, mine))
+            {
+                try { fresh = merged.Deserialize<State>(Options); }
+                catch (JsonException ex)
+                {
+                    // Something in the file is of another kind (edited by hand, damaged): with it, no state would ever be saved again.
+                    Logger.Warn("Store::SaveState", $"State.json can't be used, written anew: {ex.Message}");
+                    merged = mine;
+                }
+            }
             if (!Write(Paths.StateFile, merged.ToJsonString(Options)))
                 return false;
             _stateBase = (JsonObject)merged.DeepClone();
-            if (!ReferenceEquals(merged, mine) && merged.Deserialize<State>(Options) is { } fresh)
+            if (fresh is not null)
             {
                 Clean(fresh);
                 foreach (var property in typeof(State).GetProperties().Where(p => p.CanRead && p.CanWrite))
