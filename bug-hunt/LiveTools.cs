@@ -106,7 +106,7 @@ internal static class LiveTools
                 expect(Until(() => Bar() is { IsVisible: true }, 4), $"a barrinha não voltou; na frente está o processo {FixedWindows.Foreground().Pid} ({Process.GetProcessById(FixedWindows.Foreground().Pid).ProcessName}), o falso é o {roblox.Id}");
 
                 guide = Start(shell);
-                expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20), "a segunda janela não veio para a frente");
+                expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20), $"a segunda janela não veio para a frente; está o processo {FixedWindows.Foreground().Pid} ({Process.GetProcessById(FixedWindows.Foreground().Pid).ProcessName}), o falso é o {roblox.Id}");
                 expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: true }, 5) && Tools.Current.MutedNow, "não ficou mudo ao trocar de janela");
                 // The bar stays with the game, under the window that came over it. That one is moved aside, so both are seen.
                 var ahead = FixedWindows.Foreground().Window;
@@ -118,6 +118,10 @@ internal static class LiveTools
                 expect(Until(() => Bar() is { IsVisible: false }, 1), "a barrinha ficou na tela com o jogo minimizado");
                 ShowWindow(game, 4);     // Back, without coming to the front.
                 expect(Until(() => Bar() is { IsVisible: true }, 3) && Off() < 2, "a barrinha não voltou com o jogo");
+                // Minimizing sent the game behind everything on this PC: right under the other window again, to be the next one in front.
+                foreach (var window in new[] { game, ahead })
+                    foreach (int over in new[] { -1, -2 })
+                        SetWindowPos(window, over, 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
                 SetForegroundWindow(ahead);
                 expect(Audio.Volume(new[] { guide.Id }) is not { Muted: true }, "calou o programa errado");
 
@@ -134,7 +138,8 @@ internal static class LiveTools
 
                 // Another Roblox opened while the sound is off, and left again for the guide.
                 second = Start(fake);
-                expect(Until(() => FixedWindows.Foreground().Pid == second.Id, 20) && Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: false }, 5), "o som não voltou com o segundo Roblox");
+                expect(Until(() => FixedWindows.Foreground().Pid == second.Id, 20), $"o segundo Roblox não veio para a frente; está o processo {FixedWindows.Foreground().Pid} ({Process.GetProcessById(FixedWindows.Foreground().Pid).ProcessName})");
+                expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: false }, 5), "o som não voltou com o segundo Roblox");
                 guide.Kill();
                 guide = Start(shell);
                 expect(Until(() => FixedWindows.Foreground().Pid == guide.Id, 20) && Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: true } && Audio.Volume(new[] { second.Id }) is { Muted: true }, 5), "um dos dois Roblox ficou com som");
@@ -154,7 +159,7 @@ internal static class LiveTools
                     toast.Close();
 
                 guide.Kill();
-                expect(Until(() => FixedWindows.Foreground().Pid == roblox.Id, 8), "o falso não voltou para a frente");
+                expect(Until(() => FixedWindows.Foreground().Pid == roblox.Id, 8), $"o falso não voltou para a frente; está o processo {FixedWindows.Foreground().Pid} ({Process.GetProcessById(FixedWindows.Foreground().Pid).ProcessName})");
                 expect(Until(() => Audio.Volume(new[] { roblox.Id }) is { Muted: false }, 5) && !Tools.Current.MutedNow, "o som não voltou");
 
                 Console.WriteLine($"      microfone: {Audio.Default(microphone: true)}; saída: {Audio.Default(microphone: false)}");
