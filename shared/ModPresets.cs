@@ -132,11 +132,12 @@ public static class ModPresets
                     Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
                     File.Move(target, kept, overwrite: true);
                 }
+                SafeFile.AllowChanges(target);
                 File.WriteAllBytes(target, data);
             }
             else if (Matches(target, data))
             {
-                File.Delete(target); // only the preset's own copy; a file the user swapped in stays
+                SafeFile.Delete(target); // only the preset's own copy; a file the user swapped in stays
                 if (File.Exists(kept))
                     File.Move(kept, target);
                 else
@@ -244,7 +245,7 @@ public static class ModPresets
             // Like the other presets: only a font that came from here is removed.
             if (CurrentEmoji(modsDir) is { } current && current != EmojiStyle.Default)
             {
-                File.Delete(target);
+                SafeFile.Delete(target);
                 PruneEmpty(Path.GetDirectoryName(target)!, modsDir);
             }
             Logger.Info("ModPresets::SetEmoji", "Default");

@@ -2452,6 +2452,107 @@ Check("W3", "trocar de página sem mudar nada não grava as configurações de n
     Store.SaveSettings();
 });
 
+Check("W4", "reparo do Roblox interrompido no meio não passa por instalado na próxima abertura", () =>
+{
+    Store.Load();
+    const string guid = "version-00000000000000aa";
+    string dir = Path.Combine(Paths.Versions, guid);
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, "RobloxPlayerBeta.exe"), "x");
+    var (before, reinstall) = (Store.State.VersionGuid, Store.State.ForceReinstall);
+    Store.State.VersionGuid = guid;
+    Store.SaveState();
+    var install = typeof(Bootstrapper).GetMethod("InstallVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    using var cancel = new CancellationTokenSource();
+    // The list of packages arrives; the person cancels as the first package starts.
+    using var http = new HttpClient(new Answers(request =>
+    {
+        if (request.RequestUri!.AbsolutePath.EndsWith("rbxPkgManifest.txt", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("v0\nRobloxApp.zip\n0123456789abcdef0123456789abcdef\n1000\n2000\n") };
+        cancel.Cancel();
+        throw new OperationCanceledException(cancel.Token);
+    }));
+    try
+    {
+        var boot = new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>());
+        try { ((Task)install.Invoke(boot, new object[] { guid, dir, cancel.Token })!).GetAwaiter().GetResult(); } catch (OperationCanceledException) { }
+        Expect(!File.Exists(Path.Combine(dir, "RobloxPlayerBeta.exe")), "a pasta devia ter sido limpa para o reparo");
+        Expect(OnDisk().VersionGuid is null, "a versão pela metade continua marcada como instalada");
+    }
+    finally { Store.State.VersionGuid = before; Store.State.ForceReinstall = reinstall; Store.SaveState(); }
+});
+
+Check("W5", "disco cheio ao atualizar o Blox Code: a cópia instalada continua inteira", () =>
+{
+    string installed = Path.Combine(sandbox, "W5", "BloxCode.exe"), update = Path.Combine(sandbox, "W5", "novo.exe");
+    Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
+    File.WriteAllText(installed, "a versão que funciona");
+    File.WriteAllText(update, "a versão nova");
+    // The copy that fails halfway: here, someone else holds the part of the file it can't read.
+    using (var held = new FileStream(update, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+    {
+        held.Lock(5, 5);
+        bool failed = false;
+        try { Paths.InstallExecutable(update, installed); } catch (IOException) { failed = true; }
+        Expect(failed, "a cópia devia ter falhado");
+        held.Unlock(5, 5);
+    }
+    Expect(File.ReadAllText(installed) == "a versão que funciona", "sobrou: '" + (File.Exists(installed) ? File.ReadAllText(installed) : "nada") + "'");
+    Expect(Directory.GetFiles(Path.GetDirectoryName(installed)!).Length == 2, "deixou restos da cópia");
+    Paths.InstallExecutable(update, installed);
+    Expect(File.ReadAllText(installed) == "a versão nova", "não atualizou depois");
+});
+
+Check("W6", "mod com o atributo \"somente leitura\" pode ser trocado, tirado, e a versão do Roblox apagada", () =>
+{
+    string mods = Path.Combine(sandbox, "W6", "mods"), font = Path.Combine(sandbox, "W6", "fonte.ttf");
+    Directory.CreateDirectory(mods);
+    File.WriteAllText(font, "fonte");
+    File.SetAttributes(font, FileAttributes.ReadOnly);
+    ModCatalog.Apply(ModCatalog.Font, font, mods);
+    ModCatalog.Apply(ModCatalog.Font, font, mods);
+    ModCatalog.Reset(ModCatalog.Font, mods);
+    Expect(!Directory.EnumerateFiles(mods, "*", SearchOption.AllDirectories).Any(), "a fonte ficou");
+
+    // One dropped in the folder by hand, applied to the installed Roblox and then taken out.
+    string dir = Path.Combine(Paths.Versions, "version-00000000000000bb"), mod = Path.Combine(Paths.Modifications, "content", "w6.txt");
+    foreach (string file in new[] { mod, Path.Combine(dir, "content", "w6.txt") })
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(Path.Combine(dir, "content", "w6.txt"), "original");
+    File.WriteAllText(mod, "mod");
+    File.SetAttributes(mod, FileAttributes.ReadOnly);
+    var apply = typeof(Bootstrapper).GetMethod("ApplyModifications", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    apply.Invoke(null, new object[] { dir });
+    Expect(File.ReadAllText(Path.Combine(dir, "content", "w6.txt")) == "mod", "não aplicou");
+    File.SetAttributes(mod, FileAttributes.Normal);
+    File.Delete(mod);
+    apply.Invoke(null, new object[] { dir });
+    Expect(File.ReadAllText(Path.Combine(dir, "content", "w6.txt")) == "original", "o mod não saiu do Roblox");
+    File.SetAttributes(Path.Combine(dir, "content", "w6.txt"), FileAttributes.ReadOnly);
+    typeof(Bootstrapper).GetMethod("CleanupOldVersions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+        .Invoke(null, new object?[] { new string?[] { "version-1111111111111111" } });
+    Expect(!Directory.Exists(dir), "a versão antiga ficou pela metade");
+    Store.State.ModManifest.Clear();
+});
+
+Check("W7", "\"Liberar espaço\" não mexe no Roblox que outro Blox Code está instalando", () =>
+{
+    string dir = Path.Combine(Paths.Versions, "version-00000000000000cc"), package = Path.Combine(Paths.Downloads, "cccccccccccccccccccccccccccccccc");
+    Directory.CreateDirectory(dir);
+    Directory.CreateDirectory(Paths.Downloads);
+    File.WriteAllText(Path.Combine(dir, "a.txt"), "x");
+    File.WriteAllText(package, "x");
+    using (var gate = new LaunchGate(LaunchGate.Launch, CancellationToken.None))
+    {
+        gate.Entered.Wait(2000);
+        DiskCleanup.Run();
+        Expect(File.Exists(Path.Combine(dir, "a.txt")) && File.Exists(package), "apagou o que estava sendo instalado");
+    }
+    for (int i = 0; i < 50 && LaunchGate.IsTaken(LaunchGate.Launch); i++) Thread.Sleep(50);
+    DiskCleanup.Run();
+    Expect(!Directory.Exists(dir) && !File.Exists(package), "não limpou depois");
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));

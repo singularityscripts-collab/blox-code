@@ -63,6 +63,42 @@ public static class SafeFile
         }
     }
 
+    /// <summary>
+    /// Copies over whatever is there. "Read only" stays behind: a mod from a zip or a pen drive often
+    /// has it, and the copy couldn't be changed or taken out again.
+    /// </summary>
+    public static void Copy(string source, string target)
+    {
+        AllowChanges(target);
+        File.Copy(source, target, overwrite: true);
+        AllowChanges(target);
+    }
+
+    public static void Delete(string path)
+    {
+        AllowChanges(path);
+        File.Delete(path);
+    }
+
+    /// <summary>The folder and all in it, read-only files included: one is enough to leave it half deleted.</summary>
+    public static void DeleteFolder(string folder)
+    {
+        // A junction inside is removed as such, never walked through.
+        var all = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", all))
+            if (item.Attributes.HasFlag(FileAttributes.ReadOnly))
+                item.Attributes &= ~FileAttributes.ReadOnly;
+        Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>Takes "read only" off a file, if it is there and has it.</summary>
+    public static void AllowChanges(string path)
+    {
+        var file = new FileInfo(path);
+        if (file.Exists && file.IsReadOnly)
+            file.IsReadOnly = false;
+    }
+
     /// <summary>Windows says "access denied" too when the file to replace is open somewhere.</summary>
     private static bool IsHeld(Exception ex) => ex is IOException and not (FileNotFoundException or DirectoryNotFoundException) or UnauthorizedAccessException;
 }

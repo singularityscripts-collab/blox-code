@@ -214,7 +214,14 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             // Wiping a folder Roblox is running from fails halfway and leaves a broken install.
             if (IsVersionInUse(versionDir))
                 throw new RobloxOpenException(AppName);
-            Directory.Delete(versionDir, recursive: true);
+            // From here on it isn't installed any more. Stopped halfway (cancelled, no internet, the PC
+            // off), the next launch would find the .exe there and open a Roblox with files missing.
+            if (Studio && Store.State.StudioVersionGuid == versionGuid)
+                Store.State.StudioVersionGuid = null;
+            else if (!Studio && Store.State.VersionGuid == versionGuid)
+                Store.State.VersionGuid = null;
+            Store.SaveState();
+            SafeFile.DeleteFolder(versionDir);
         }
         Directory.CreateDirectory(versionDir);
 
@@ -502,12 +509,12 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             {
                 if (File.Exists(backup))
                 {
-                    File.Copy(backup, target, overwrite: true);
-                    File.Delete(backup);
+                    SafeFile.Copy(backup, target);
+                    SafeFile.Delete(backup);
                 }
                 else if (File.Exists(target))
                 {
-                    File.Delete(target);
+                    SafeFile.Delete(target);
                 }
                 Logger.Info(ident, $"Removed mod {rel}");
             }
@@ -533,7 +540,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                 if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length || Md5Of(target) != Md5Of(source))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(source, target, overwrite: true);
+                    SafeFile.Copy(source, target);
                     Logger.Info(ident, $"Applied mod {rel}");
                 }
                 applied.Add(rel);
@@ -697,7 +704,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             }
             try
             {
-                Directory.Delete(dir, recursive: true);
+                SafeFile.DeleteFolder(dir);
                 Logger.Info("Bootstrapper::CleanupOldVersions", $"Deleted {dir}");
             }
             catch (Exception ex)

@@ -97,7 +97,8 @@ public static class ModCatalog
             string target = Full(modsDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             string temp = target + ".bloxcode-tmp";
-            File.Copy(sourceFile, temp, overwrite: true);
+            SafeFile.Copy(sourceFile, temp);
+            SafeFile.AllowChanges(target);
             File.Move(temp, target, overwrite: true);
         }
         Logger.Info("ModCatalog::Apply", $"{slot.Id} <- {Path.GetFileName(sourceFile)}");
@@ -119,7 +120,7 @@ public static class ModCatalog
         {
             string target = Full(modsDir, rel);
             if (File.Exists(target))
-                File.Delete(target);
+                SafeFile.Delete(target);
             PruneEmpty(Path.GetDirectoryName(target)!, modsDir);
         }
         if (slot.Kind == ModKind.Font)

@@ -20,7 +20,7 @@ public static class DiskCleanup
             try
             {
                 if (Directory.Exists(target.Path))
-                    Directory.Delete(target.Path, recursive: true);
+                    SafeFile.DeleteFolder(target.Path);
                 else
                     File.Delete(target.Path);
                 freed += target.Bytes;
@@ -51,13 +51,16 @@ public static class DiskCleanup
         if (Store.Settings.PinnedVersion is { } pinned) keep.Add(pinned);
         if (Store.State.StudioVersionGuid is { } studio) keep.Add(studio);
 
-        if (Directory.Exists(Paths.Versions))
+        // Another Blox Code is installing Roblox: the new version isn't in State.json yet, and its packages are in use.
+        bool installing = LaunchGate.IsTaken(LaunchGate.Launch);
+
+        if (!installing && Directory.Exists(Paths.Versions))
             // A version a Roblox window still runs from is skipped whole: deleting what isn't locked would
             // pull sounds and textures out from under the open game.
             foreach (var dir in new DirectoryInfo(Paths.Versions).EnumerateDirectories().Where(d => !keep.Contains(d.Name) && !Bootstrapper.IsVersionInUse(d.FullName)))
                 yield return new Target(dir.FullName, SizeOf(dir));
 
-        if (Directory.Exists(Paths.Downloads))
+        if (!installing && Directory.Exists(Paths.Downloads))
             foreach (var file in new DirectoryInfo(Paths.Downloads).EnumerateFiles())
                 yield return new Target(file.FullName, file.Length);
 
