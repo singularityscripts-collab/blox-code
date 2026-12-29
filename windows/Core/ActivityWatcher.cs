@@ -184,6 +184,8 @@ public static class ActivityWatcher
                         // One bad round (a log deleted as it was listed, say) must not end the watching:
                         // the history, the timers and what the Optimize page changed all hang on it.
                         Logger.Warn("ActivityWatcher::Round", ex.Message);
+                        if (_running.Count() == 0 && DateTime.UtcNow - started > TimeSpan.FromSeconds(15))
+                            return;   // Whatever keeps failing, there is no Roblox left to watch.
                     }
                     await Task.Delay(Optimizer.IsQuiet ? 4000 : 2000, ct);
                 }
