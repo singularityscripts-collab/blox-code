@@ -86,6 +86,15 @@ public static class Paths
         try
         {
             File.Copy(source, temp, overwrite: true);
+            // On the disk before the swap: a power cut could leave a file full of zeros in the program's
+            // place. A courtesy: an antivirus reading the new copy is no reason not to install it.
+            try
+            {
+                File.SetAttributes(temp, FileAttributes.Normal);
+                using var copy = new FileStream(temp, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                copy.Flush(flushToDisk: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             MakeExecutable(temp);
             try
             {
