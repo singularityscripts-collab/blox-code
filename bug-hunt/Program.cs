@@ -2751,6 +2751,198 @@ Check("W18", "abrir outro Blox Code não apaga a atualização que um está baix
     File.Delete(fresh);
 });
 
+// ================= Varredura grande =================
+
+// What another Blox Code writes to State.json while this one has its own copy in memory.
+void AnotherSaves(string name, JsonNode? value)
+{
+    var disk = JsonNode.Parse(File.ReadAllText(Paths.StateFile))!;
+    disk[name] = value;
+    File.WriteAllText(Paths.StateFile, disk.ToJsonString());
+}
+
+Check("Y1", "quem esperou outro launch terminar encontra o Roblox pronto, e não instala de novo", () =>
+{
+    const string guid = "version-00000000000000d1";
+    string dir = Path.Combine(Paths.Versions, guid);
+    Store.Load();
+    var pinned = Store.Settings.PinnedVersion;
+    var before = Store.State.VersionGuid;
+    Store.State.VersionGuid = null;
+    Store.SaveState();
+    Store.Settings.PinnedVersion = guid;
+    int lists = 0;
+    using var http = new HttpClient(new Answers(request =>
+    {
+        if (request.RequestUri!.AbsolutePath.EndsWith("rbxPkgManifest.txt", StringComparison.Ordinal))
+            lists++;
+        else if (request.RequestUri.AbsolutePath.EndsWith("versionStudio", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("version-012732894899482c") };
+        return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError);
+    }));
+    try
+    {
+        // The first one installed it while this one was waiting its turn.
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "RobloxPlayerBeta.exe"), "x");
+        AnotherSaves("VersionGuid", guid);
+        Exception? error = null;
+        try { new Bootstrapper(http, LaunchSettings.Parse(new[] { "-player", "-nolaunch" }), new Progress<BootstrapProgress>()).RunAsync(CancellationToken.None).GetAwaiter().GetResult(); }
+        catch (Exception ex) { error = ex; }
+        Expect(lists == 0 && error is null && File.Exists(Path.Combine(dir, "RobloxPlayerBeta.exe")), $"foi instalar de novo ({error?.Message})");
+    }
+    finally
+    {
+        Store.Settings.PinnedVersion = pinned;
+        Store.State.VersionGuid = before;
+        Store.State.ModManifest.Clear();
+        Store.SaveState();
+        Directory.Delete(dir, recursive: true);
+    }
+});
+
+Check("Y2", "\"Liberar espaço\" numa janela aberta há tempos não apaga a versão nova do Roblox", () =>
+{
+    Store.Load();
+    var before = Store.State.VersionGuid;
+    string old = Path.Combine(Paths.Versions, "version-00000000000000e1"), fresh = Path.Combine(Paths.Versions, "version-00000000000000e2");
+    foreach (string dir in new[] { old, fresh })
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.txt"), "x");
+    }
+    Store.State.VersionGuid = Path.GetFileName(old);
+    Store.SaveState();
+    AnotherSaves("VersionGuid", Path.GetFileName(fresh));
+    DiskCleanup.Run();
+    bool kept = Directory.Exists(fresh), gone = !Directory.Exists(old);
+    Store.State.VersionGuid = before;
+    Store.SaveState();
+    foreach (string dir in new[] { old, fresh }.Where(Directory.Exists))
+        Directory.Delete(dir, recursive: true);
+    Expect(kept && gone, kept ? "a versão velha ficou" : "apagou a versão que está em uso");
+});
+
+Check("Y3", "pacote do Roblox preso por um antivírus na hora de conferir é baixado, em vez de falhar", () =>
+{
+    byte[] content = "um pacote"u8.ToArray();
+    string sum = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content));
+    var package = new Package("RobloxApp.zip", sum, content.Length, content.Length);
+    Directory.CreateDirectory(Paths.Downloads);
+    File.WriteAllText(package.DownloadPath, "pela metade");
+    using var http = new HttpClient(new Answers(_ => new HttpResponseMessage { Content = new ByteArrayContent(content) }));
+    var held = new FileStream(package.DownloadPath, FileMode.Open, FileAccess.Read, FileShare.None);
+    var letGo = Task.Run(async () => { await Task.Delay(700); held.Dispose(); });
+    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    Action<long> nothing = _ => { };
+    ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, nothing, nothing, CancellationToken.None })!).GetAwaiter().GetResult();
+    letGo.Wait();
+    Expect(File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não baixou");
+    File.Delete(package.DownloadPath);
+});
+
+Check("Y4", "arquivo de Fast Flags com \"somente leitura\" não impede o Roblox de abrir", () =>
+{
+    string dir = Path.Combine(sandbox, "Y4"), file = Path.Combine(dir, "ClientSettings", "ClientAppSettings.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(file, "{}");
+    File.SetAttributes(file, FileAttributes.ReadOnly);
+    typeof(Bootstrapper).GetMethod("WriteFastFlags", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+        .Invoke(null, new object[] { dir, new Dictionary<string, string> { ["FFlagX"] = "True" } });
+    Expect(File.ReadAllText(file).Contains("FFlagX"), "as flags não foram gravadas");
+});
+
+Check("Y5", "um Roblox protegido, que não deixa olhar dentro dele, conta como aberto", () =>
+{
+    string dir = RunningOldVersion("version-00000000000000f1", out var player);
+    try
+    {
+        LockedProcess.Lock(player);
+        Expect(Bootstrapper.IsVersionInUse(dir), "passou por fechado: a pasta seria apagada com o jogo aberto");
+        player.Kill(); player.WaitForExit(3000);
+        Expect(!Bootstrapper.IsVersionInUse(dir), "ainda conta como aberto depois de fechar");
+    }
+    finally { try { player.Kill(); player.WaitForExit(3000); } catch { } player.Dispose(); Directory.Delete(dir, recursive: true); }
+});
+
+Check("Y6", "ícone de jogo estragado, ou que não pode ser salvo, não impede o atalho", () =>
+{
+    byte[] png = ModPresets.Resource("Cursor.From2006.ArrowCursor.png");
+    foreach (var (what, bytes) in new[] { ("lixo", "não é imagem"u8.ToArray()), ("vazio", Array.Empty<byte>()), ("cortado", png[..(png.Length / 2)]), ("só o começo", png[..40]) })
+    {
+        using var http = new HttpClient(new Answers(_ => new HttpResponseMessage { Content = new ByteArrayContent(bytes) }));
+        try { GameShortcuts.SaveIconAsync(http, 6, "http://x/").GetAwaiter().GetResult(); }
+        catch (Exception ex) { throw new Exception($"{what}: {ex.GetType().Name}"); }
+    }
+    string icon = Path.Combine(GameShortcuts.IconsFolder, "7.ico");
+    Directory.CreateDirectory(icon);   // Where the icon goes there is something that can't be written over.
+    using var good = new HttpClient(new Answers(_ => new HttpResponseMessage { Content = new ByteArrayContent(png) }));
+    Expect(GameShortcuts.SaveIconAsync(good, 7, "http://x/").GetAwaiter().GetResult() is null, "inventou um ícone");
+    Directory.Delete(icon);
+});
+
+Check("Y7", "um relatório cortado no meio não impede o próximo com o mesmo nome", () =>
+{
+    string path = Path.Combine(sandbox, "Y7.zip");
+    File.WriteAllText(path + ".tmp", "resto");
+    Diagnostics.WriteAsync(path).GetAwaiter().GetResult();
+    Expect(File.Exists(path) && !File.Exists(path + ".tmp"), "não salvou");
+});
+
+Check("Y8", "uma janela travada não trava o Blox Code ao ser fixada ou solta", () =>
+{
+    IntPtr handle = 0;
+    using var ready = new ManualResetEventSlim();
+    using var freeze = new ManualResetEventSlim();
+    using var wake = new ManualResetEventSlim();
+    var owner = new Thread(() =>
+    {
+        using var form = new System.Windows.Forms.Form { ShowInTaskbar = false, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Left = -3000, Top = -3000 };
+        handle = form.Handle;
+        var timer = new System.Windows.Forms.Timer { Interval = 20 };
+        timer.Tick += (_, _) =>
+        {
+            if (freeze.IsSet && !wake.IsSet) { ready.Set(); while (!wake.IsSet) Thread.Sleep(20); }   // A wait would still let messages through.
+        };
+        timer.Start();
+        System.Windows.Forms.Application.Run();
+    }) { IsBackground = true };
+    owner.SetApartmentState(ApartmentState.STA);
+    owner.Start();
+    for (int i = 0; i < 100 && handle == 0; i++) Thread.Sleep(20);
+    Thread.Sleep(300);   // Until it is answering.
+    var window = new FixedWindow { Handle = handle, Pid = Environment.ProcessId, Title = "x" };
+    Expect(FixedWindows.Fix(window) && FixedWindows.SetOpacity(window, 60) && window.AddedLayer, "não fixou uma janela que responde");
+    freeze.Set();
+    ready.Wait(2000);
+    var unfreeze = Task.Run(async () => { await Task.Delay(6000); wake.Set(); });
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    bool again = FixedWindows.Fix(window);
+    FixedWindows.SetOpacity(window, 80);
+    FixedWindows.Release(window);
+    long took = clock.ElapsedMilliseconds;
+    wake.Set();
+    for (int i = 0; i < 100 && FixedWindows.IsOnTop(handle); i++) Thread.Sleep(20);
+    Expect(took < 4000 && !again, $"ficou {took} ms parado");
+    Expect(!FixedWindows.IsOnTop(handle), "ao voltar a responder, a janela continuou na frente");
+});
+
+Check("Y9", "desinstalar tira só os links que são do Blox Code, cada um por si", () =>
+{
+    using var root = PrivateRegistry.Open(Path.Combine(sandbox, "Y9.dat"));
+    void Set(string protocol, string command) { using var key = root.CreateSubKey($@"Software\Classes\{protocol}\shell\open\command"); key.SetValue("", command); }
+    string ours = $"\"{Paths.Application}\" -player \"%1\"";
+    var remove = typeof(Installer).GetMethod("RemoveProtocols", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    foreach (var (mine, other) in new[] { ("roblox", "roblox-player"), ("roblox-player", "roblox") })
+    {
+        Set(mine, ours);
+        Set(other, @"""C:\x\Bloxstrap.exe"" -player ""%1""");
+        remove.Invoke(null, new object[] { root });
+        Expect(root.OpenSubKey($@"Software\Classes\{mine}") is null, $"{mine}: ficou apontando para um programa que não existe mais");
+        Expect(root.OpenSubKey($@"Software\Classes\{other}") is not null, $"{other}: tirou o link de outro programa");
+    }
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));
