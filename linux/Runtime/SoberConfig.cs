@@ -120,9 +120,7 @@ public static class SoberConfig
                 Logger.Info("SoberConfig::Save", $"Backed up Sober's original settings to {BackupFile}");
             }
 
-            string temp = path + ".bloxcode-tmp";
-            File.WriteAllText(temp, text);
-            File.Move(temp, path, overwrite: true);
+            SafeFile.WriteText(path, text);
         }
     }
 
@@ -240,11 +238,7 @@ public static class SoberConfig
     {
         lock (Sync)
         {
-            string text = File.ReadAllText(BackupFile);
-            Directory.CreateDirectory(Path.GetDirectoryName(Sober.ConfigFile)!);
-            string temp = Sober.ConfigFile + ".bloxcode-tmp";
-            File.WriteAllText(temp, text);
-            File.Move(temp, Sober.ConfigFile, overwrite: true);
+            SafeFile.WriteText(Sober.ConfigFile, File.ReadAllText(BackupFile));
         }
         ForgetSync();
     }

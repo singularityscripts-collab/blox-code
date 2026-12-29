@@ -371,9 +371,7 @@ public static class MimeApps
                 lines.Insert(insertAt++, $"{key}={fresh}");
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string temp = path + ".bloxcode-tmp";
-        File.WriteAllText(temp, string.Join('\n', lines) + "\n");
-        File.Move(temp, path, overwrite: true);
+        // The person's choices for every other program are in this file too.
+        SafeFile.WriteText(path, string.Join('\n', lines) + "\n");
     }
 }
