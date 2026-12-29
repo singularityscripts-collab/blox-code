@@ -24,7 +24,25 @@ public partial class ManualShell : ShellFrame
         FitStatus();
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => FitStatus();
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        FitStatus();
+        FitTabs();
+    }
+
+    /// <summary>In a low window the tabs get lower too, or the last pages would be out of sight.</summary>
+    private void FitTabs()
+    {
+        bool low = ActualHeight is > 0 and < 604;
+        Nav.Margin = new Thickness(0, low ? 12 : 24, 0, 0);
+        foreach (var tab in Nav.Children.OfType<RadioButton>())
+        {
+            bool small = tab.Tag is "Appearance" or "Behaviour" or "About";
+            tab.Height = small ? low ? 32 : 36 : low ? 44 : 52;
+            if (tab == NavAppearance)
+                tab.Margin = new Thickness(0, low ? 12 : 24, 0, 4);
+        }
+    }
 
     private void FitStatus() => Status.Text = ActualWidth is > 0 and < 980 ? Short(_status) : _status;
 

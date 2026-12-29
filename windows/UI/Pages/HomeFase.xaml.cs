@@ -12,6 +12,7 @@ namespace BloxCode.UI.Pages;
 public partial class HomeFase : HomePage
 {
     private const double Header = 52;   // The shell's own strip of sky, over this page.
+    private string _week = "";
 
     public HomeFase(MainWindow window) : base(window)
     {
@@ -28,7 +29,7 @@ public partial class HomeFase : HomePage
 
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
-        Week.Text = week;
+        _week = week;
         Isles.Children.Clear();
         foreach (var game in games)
         {
@@ -93,6 +94,7 @@ public partial class HomeFase : HomePage
         if (width <= 0 || window <= 0)
             return;
         bool low = window < 620, tight = low || width < 1000;
+        Week.Text = low ? WeekShort : _week;   // The whole of it would go over the moon.
         double ground = Step(window - Header - (low ? 188 : 224));
         Scene.Ground = ground;
         Scene.Sun = tight ? 400 : Isles.Children.Count > 2 ? 480 : 704;   // Never behind the games.
@@ -140,6 +142,11 @@ public partial class HomeFase : HomePage
     {
         new(136, 176, 44, 22, 116, 180, 56), new(88, 128, 36, 18, 92, 248, 56), new(72, 100, 32, 18, 68, 188, 36),
     };
+    // The same, thicker, for names that take two lines.
+    private static readonly Size3[] Thick =
+    {
+        new(136, 176, 60, 22, 116, 180, 56), new(88, 128, 52, 18, 92, 264, 56), new(64, 100, 48, 18, 72, 200, 36),
+    };
 
     private void PlaceIsles(double left, double right, double ground, bool low)
     {
@@ -147,7 +154,7 @@ public partial class HomeFase : HomePage
         int size = count <= 2 ? 0 : low || count > 6 ? 2 : 1;
         if (right > 1260 && size > 0 && Fits(size - 1))
             size--;
-        var s = Sizes[size];
+        var s = Of(size);
         bool rows = Rows(size) > 1;
         // Two large islands stand one higher than the other; anything else is in rows.
         double first = low && size == 0 ? 68 : s.Low, second = size == 0 && rows ? s.Low + s.Side + s.Tall + 44 : low && size == 0 ? 116 : s.High;
@@ -164,11 +171,18 @@ public partial class HomeFase : HomePage
             Put(isle, x0 + column * step, Step(ground - up) - s.Side);
         }
 
-        int Across(int of) => count <= 2 ? count : of == 2 ? Math.Min(4, count) : of == 1 && count > 6 ? 4 : Math.Min(3, count);
+        int Across(int of) => count <= 2 ? count : of == 2 ? count <= 6 ? Math.Min(3, count) : 4 : of == 1 && count > 6 ? 4 : Math.Min(3, count);
+        Size3 Of(int which)
+        {
+            var z = Wider(Sizes[which]);
+            return Isles.Children.OfType<GameIsle>().Any(i => i.IsLong(z.Wide, z.Text)) ? Wider(Thick[which]) : z;
+        }
+        // Three to a line have the room of four.
+        Size3 Wider(Size3 z) => count <= 6 && z.Wide < 128 ? z with { Wide = 128, Apart = 20 } : z;
         int Rows(int of) => (count + Across(of) - 1) / Across(of);
         bool Fits(int of)
         {
-            var z = Sizes[of];
+            var z = Of(of);
             int n = Across(of);
             double top = of == 0 && Rows(of) > 1 ? z.Low + z.Side + z.Tall + 44 : z.High;
             return Rows(of) <= 2 && n * z.Wide + (n - 1) * 20 <= right - left && ground - top - z.Side - 8 >= 20;
@@ -213,6 +227,16 @@ public sealed class GameIsle : ButtonBase
         Arrange();
     }
 
+    /// <summary>Its name doesn't fit in one line of an island that wide.</summary>
+    public bool IsLong(double wide, double text)
+    {
+        if (_game is null)
+            return false;
+        var line = new TextBlock { Text = _game.Name, FontFamily = (FontFamily)FindResource("Font.Label"), FontSize = text };
+        line.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return line.DesiredSize.Width > wide - 12;
+    }
+
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
@@ -248,8 +272,13 @@ public sealed class GameIsle : ButtonBase
         letter.Margin = new Thickness(0, Math.Round((side - letter.FontSize) / 2), 0, 0);
         name.Text = _game?.Name ?? L.T("Your games show up here");
         name.FontSize = text;
-        name.LineHeight = text + 2;
-        name.Margin = new Thickness(6, side + (tall + 8 - text - 2) / 2 - 1, 6, 0);
+        // A long one goes on under itself, and is cut only after that.
+        bool two = IsLong(wide, text);
+        name.TextWrapping = two ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        name.LineHeight = two ? text : text + 2;
+        double lines = two ? 2 * name.LineHeight : name.LineHeight;
+        name.MaxHeight = lines;
+        name.Margin = new Thickness(6, side + (tall + 8 - lines) / 2 - 1, 6, 0);
         more.Margin = new Thickness(side - 8 - 32 - 8, 8, 0, 0);
     }
 }

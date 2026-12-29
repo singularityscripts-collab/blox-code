@@ -252,6 +252,10 @@
         <Style Selector="^:untitled /template/ DockPanel#Head">
             <Setter Property="IsVisible" Value="False" />
         </Style>
+        <!-- The room is for the button at its right, which goes down past the title -->
+        <Style Selector="^:acting /template/ TextBlock#Under">
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
         <Style Selector="^:undescribed /template/ TextBlock#Under">
             <Setter Property="IsVisible" Value="False" />
         </Style>

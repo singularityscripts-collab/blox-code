@@ -240,7 +240,7 @@
                             <ContentPresenter ContentSource="Actions" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
                             <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource Text.Group}" Margin="0" VerticalAlignment="Center" TextWrapping="Wrap" />
                         </DockPanel>
-                        <TextBlock x:Name="Under" Text="{TemplateBinding Description}" Style="{StaticResource Text.Muted}" />
+                        <TextBlock x:Name="Under" Text="{TemplateBinding Description}" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
                         <ContentPresenter />
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -252,6 +252,10 @@
                         </Trigger>
                         <Trigger Property="Description" Value="">
                             <Setter TargetName="Under" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- The room is for the button at its right, which goes down past the title -->
+                        <Trigger Property="Actions" Value="{x:Null}">
+                            <Setter TargetName="Under" Property="Margin" Value="0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

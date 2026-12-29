@@ -61,14 +61,28 @@
             <ui:Section Title="Timers" Description="A notice every so many minutes, only while that game is open.">
                 <StackPanel>
                     <StackPanel x:Name="TimerList" Margin="0,12,0,0" />
-                    <ui:Flow Gap="8" Margin="0,8,0,0">
-                        <Button x:Name="TimerGame" Style="{StaticResource Button.Secondary}" Content="Choose the game" MaxWidth="260" Click="OnTimerGame" />
-                        <TextBox x:Name="TimerName" Style="{StaticResource Input}" Width="200" MaxLength="60" Tag="What for: shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" />
-                        <TextBox x:Name="TimerMinutes" Style="{StaticResource Input}" Width="104" MaxLength="4" Tag="Minutes" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" />
-                        <RadioButton x:Name="CountsFromJoin" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="From when I join" IsChecked="True" ToolTip="Every 5 minutes counts from the moment you enter the game." />
-                        <RadioButton x:Name="CountsOnClock" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="On the clock" ToolTip="Every 5 minutes is 15:00, 15:05, 15:10. That is how the shop of many games works." />
-                        <Button Style="{StaticResource Button.Primary}" Content="Add timer" Click="OnAddTimer" />
+                    <ui:Flow Gap="12" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Game" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
+                            <Button x:Name="TimerGame" Style="{StaticResource Button.Secondary}" Content="Choose the game" MaxWidth="260" Click="OnTimerGame" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="What for" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
+                            <TextBox x:Name="TimerName" Style="{StaticResource Input}" Width="200" MaxLength="60" Tag="Shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Minutes" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
+                            <TextBox x:Name="TimerMinutes" Style="{StaticResource Input}" Width="104" MaxLength="4" Tag="e.g. 15" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Count" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
+                            <ui:Flow>
+                                <RadioButton x:Name="CountsFromJoin" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="From when I join" IsChecked="True" ToolTip="Every 5 minutes counts from the moment you enter the game." />
+                                <RadioButton x:Name="CountsOnClock" Style="{StaticResource Segment}" GroupName="TimerFrom" Content="On the clock" ToolTip="Every 5 minutes is 15:00, 15:05, 15:10. That is how the shop of many games works." />
+                            </ui:Flow>
+                        </StackPanel>
                     </ui:Flow>
+                    <Button Style="{StaticResource Button.Primary}" Content="Add timer" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnAddTimer" />
                     <TextBlock x:Name="TimerProblem" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
             </ui:Section>

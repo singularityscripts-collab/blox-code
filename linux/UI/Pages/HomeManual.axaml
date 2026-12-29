@@ -18,22 +18,31 @@
                                 <Rectangle Fill="{TemplateBinding Art}" />
                                 <Rectangle x:Name="Ring" Margin="-8" Stroke="{DynamicResource Brush.AccentLine}" StrokeThickness="4" IsVisible="False" />
                                 <Button x:Name="PART_Play" Theme="{DynamicResource Button.Primary}" Width="{TemplateBinding Mark}" Height="{TemplateBinding Mark}" MinHeight="0"
-                                        Padding="0" Margin="0,0,8,8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False" IsVisible="False">
+                                        Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False" IsVisible="False">
                                     <Path Data="M0,0 L16,9 L0,18 Z" Fill="{DynamicResource Brush.OnAccent}" Margin="3,0,0,0" />
                                 </Button>
                             </Panel>
                             <!-- When it was played is in the tooltip -->
-                            <DockPanel Margin="0,12,0,0" HorizontalAlignment="Left">
-                                <Panel x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="False">
+                            <DockPanel x:Name="Words" HorizontalAlignment="Left">
+                                <Panel x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Top" IsVisible="False">
                                     <Ellipse Fill="{DynamicResource Brush.AccentFill}" />
                                     <Path Data="M5.5,10.5 L8.7,13.5 L14.5,7" Stroke="{DynamicResource Brush.OnAccent}" StrokeThickness="2.2" />
                                 </Panel>
-                                <TextBlock x:Name="Called" Text="{TemplateBinding GameName}" Theme="{DynamicResource Text.H2}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="Called" Text="{TemplateBinding GameName}" Theme="{DynamicResource Text.H2}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                         </StackPanel>
                     </Border>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^ /template/ DockPanel#Words">
+                <Setter Property="Margin" Value="0,12,0,0" />
+            </Style>
+            <Style Selector="^ /template/ TextBlock#Called">
+                <Setter Property="MaxHeight" Value="40" />
+            </Style>
+            <Style Selector="^ /template/ Button#PART_Play">
+                <Setter Property="Margin" Value="0,0,8,8" />
+            </Style>
             <Style Selector="^:pointerover /template/ Button#PART_Play">
                 <Setter Property="IsVisible" Value="True" />
             </Style>
@@ -48,6 +57,14 @@
             </Style>
             <Style Selector="^[IsSmall=True] /template/ TextBlock#Called">
                 <Setter Property="FontSize" Value="13.5" />
+                <Setter Property="LineHeight" Value="15" />
+                <Setter Property="MaxHeight" Value="30" />
+            </Style>
+            <Style Selector="^[IsSmall=True] /template/ DockPanel#Words">
+                <Setter Property="Margin" Value="0,8,0,0" />
+            </Style>
+            <Style Selector="^[Side=64] /template/ Button#PART_Play">
+                <Setter Property="Margin" Value="0,0,2,2" />
             </Style>
             <Style Selector="^[IsSmall=True] /template/ Panel#Tick">
                 <Setter Property="IsVisible" Value="False" />
@@ -58,7 +75,7 @@
     <Grid RowDefinitions="*,Auto">
         <Grid x:Name="Steps" Margin="32,32,32,0" ColumnDefinitions="*,60,332">
             <!-- 1 -->
-            <Grid VerticalAlignment="Top" RowDefinitions="80,Auto,Auto,Auto">
+            <Grid x:Name="StepOne" VerticalAlignment="Top" RowDefinitions="80,Auto,Auto,Auto">
                 <ui:TightText Text="1" Theme="{DynamicResource Text.Step}" Margin="-7,10,0,-10" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <StackPanel Margin="62,0,0,0">
                     <TextBlock x:Name="ChooseTitle" Text="Choose the game" Theme="{DynamicResource Text.H1}" Margin="0,2,0,0" />
