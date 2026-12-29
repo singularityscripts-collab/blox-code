@@ -75,34 +75,38 @@ public static class Paths
     }
 
     /// <summary>
-    /// Copies an executable into place. On Linux it never rewrites the file in place: a running
-    /// AppImage is mounted from that very file, so the copy goes to a sibling that is renamed over
-    /// the old one (the running copy keeps the old inode).
+    /// Copies an executable into place. It never rewrites the file in place: a full disk or a power cut
+    /// halfway would leave no working program at all, and on Linux a running AppImage is mounted from
+    /// that very file. The copy goes to a sibling, which takes the old one's place once it is whole.
     /// </summary>
     public static void InstallExecutable(string source, string destination)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        if (OperatingSystem.IsWindows())
+        string temp = destination + ".new";
+        try
         {
+            File.Copy(source, temp, overwrite: true);
+            MakeExecutable(temp);
             try
             {
-                File.Copy(source, destination, overwrite: true);
+                File.Move(temp, destination, overwrite: true);
             }
-            catch (IOException) when (File.Exists(destination))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && OperatingSystem.IsWindows() && File.Exists(destination))
             {
                 // Another Blox Code still runs from it (the one watching Roblox, or an open settings
                 // window): Windows won't let a running .exe be overwritten, but it can be renamed. The
                 // old copy keeps running from its new name and is deleted on a later start.
-                File.Move(destination, destination + "." + Guid.NewGuid().ToString("N")[..8] + OldSuffix);
-                File.Copy(source, destination);
+                string old = destination + "." + Guid.NewGuid().ToString("N")[..8] + OldSuffix;
+                File.Move(destination, old);
+                try { File.Move(temp, destination); }
+                catch { File.Move(old, destination); throw; }
             }
-            return;
         }
-
-        string temp = destination + ".new";
-        File.Copy(source, temp, overwrite: true);
-        MakeExecutable(temp);
-        File.Move(temp, destination, overwrite: true);
+        catch
+        {
+            try { File.Delete(temp); } catch { }
+            throw;
+        }
     }
 
     private const string OldSuffix = ".old";
