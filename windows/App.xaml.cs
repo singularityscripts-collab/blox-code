@@ -145,9 +145,7 @@ public partial class App : Application
                 // One menu at a time: two would overwrite each other's settings. Bring the open one forward.
                 // Per settings folder: two menus on the same settings would overwrite each other, a
                 // separate (test or portable) settings folder can't clash.
-                string scope = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                    System.Text.Encoding.UTF8.GetBytes(Paths.Config.ToLowerInvariant())))[..12];
-                _menuLock = new Mutex(true, Paths.Config == Path.Combine(Paths.LocalAppData, "BloxCode") ? "BloxCode-Menu" : "BloxCode-Menu-" + scope, out bool first);
+                _menuLock = new Mutex(true, MenuName(), out bool first);
                 if (!first)
                 {
                     Logger.Info("App::Start", "Found an already existing menu window");
@@ -160,6 +158,13 @@ public partial class App : Application
         }
 
         ShutdownMode = ShutdownMode.OnLastWindowClose;
+    }
+
+    private static string MenuName()
+    {
+        string scope = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Paths.Config.ToLowerInvariant())))[..12];
+        return Paths.Config == Path.Combine(Paths.LocalAppData, "BloxCode") ? "BloxCode-Menu" : "BloxCode-Menu-" + scope;
     }
 
     private static Mutex? _menuLock;
@@ -186,8 +191,25 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    /// <summary>Marks the settings window, for another Blox Code to tell it from a launch window, the bar over the game and the notices.</summary>
+    public static void MarkMenu(IntPtr window) => SetProp(window, MenuName(), 1);
+
     private static void FocusOtherInstance()
     {
+        IntPtr menu = IntPtr.Zero;
+        string name = MenuName();
+        EnumWindows((window, _) =>
+        {
+            if (GetProp(window, name) != IntPtr.Zero && IsWindowVisible(window))
+                menu = window;
+            return menu == IntPtr.Zero;
+        }, IntPtr.Zero);
+        if (menu != IntPtr.Zero)
+        {
+            BringForward(menu);
+            return;
+        }
+
         using var current = System.Diagnostics.Process.GetCurrentProcess();
         foreach (var process in System.Diagnostics.Process.GetProcessesByName(current.ProcessName))
         {
@@ -195,11 +217,17 @@ public partial class App : Application
             {
                 if (process.Id == current.Id || process.MainWindowHandle == IntPtr.Zero)
                     continue;
-                ShowWindow(process.MainWindowHandle, SW_RESTORE);
-                SetForegroundWindow(process.MainWindowHandle);
+                BringForward(process.MainWindowHandle);
                 return;
             }
         }
+    }
+
+    private static void BringForward(IntPtr window)
+    {
+        if (IsIconic(window))   // Asked of a maximized one, "restore" makes it small.
+            ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
     }
 
     private const int SW_RESTORE = 9;
@@ -209,6 +237,23 @@ public partial class App : Application
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool SetProp(IntPtr hWnd, string name, IntPtr value);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr GetProp(IntPtr hWnd, string name);
+
+    private delegate bool EachWindow(IntPtr window, IntPtr data);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool EnumWindows(EachWindow each, IntPtr data);
 
     /// <summary>
     /// Every start of the installed copy asks GitHub for something newer. The check is capped at a

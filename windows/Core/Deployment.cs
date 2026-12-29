@@ -171,8 +171,9 @@ public static partial class Deployment
             }
         }
 
-        // Only a real HTTP answer means the channel is bad; otherwise we simply couldn't reach Roblox.
-        if (lastStatus is null || (int)lastStatus >= 500)
+        // A channel that doesn't exist was told above. Anything else is Roblox in trouble or asking to wait, or a
+        // network that answers in its place (a Wi-Fi's login page): the channel the person chose isn't the problem.
+        if (lastStatus is not HttpStatusCode.BadRequest)
             throw new HttpRequestException($"Couldn't get the latest Roblox version ({lastError?.Message ?? "no response"})", lastError);
         throw new InvalidChannelException(channel, lastStatus);
     }

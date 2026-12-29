@@ -53,7 +53,7 @@ public static class FixedWindows
 
     /// <summary>Keeps it over the others. False when Windows doesn't let it: a program run as administrator, or the window is gone.</summary>
     public static bool Fix(FixedWindow window) =>
-        IsStill(window) && SetWindowPos((IntPtr)window.Handle, TopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate)
+        IsStill(window) && Answers((IntPtr)window.Handle) && SetWindowPos((IntPtr)window.Handle, TopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate)
         && (Style((IntPtr)window.Handle) & AlwaysOnTop) != 0;
 
     public static bool IsOnTop(IntPtr window) => (Style(window) & AlwaysOnTop) != 0;
@@ -61,9 +61,9 @@ public static class FixedWindows
     /// <summary>How solid it is, 20 to 100%.</summary>
     public static bool SetOpacity(FixedWindow window, int percent)
     {
-        if (!IsStill(window))
-            return false;
         var handle = (IntPtr)window.Handle;
+        if (!IsStill(window) || !Answers(handle))
+            return false;
         if (percent >= 100 && window.AddedLayer)
         {
             SetWindowLong(handle, ExStyle, Style(handle) & ~Layered);
@@ -85,10 +85,16 @@ public static class FixedWindows
     {
         if (!IsStill(window))
             return;
-        SetOpacity(window, 100);
+        // One that isn't answering is let go all the same: solid now, and behind the others when it wakes up.
+        bool done = SetOpacity(window, 100);
+        if (!done && window.AddedLayer)
+            SetLayeredWindowAttributes((IntPtr)window.Handle, 0, 255, Alpha);
         if (!window.WasOnTop)
-            SetWindowPos((IntPtr)window.Handle, NotTopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate);
+            SetWindowPos((IntPtr)window.Handle, NotTopMost, 0, 0, 0, 0, NoMove | NoSize | NoActivate | (done ? 0 : NoWait));
     }
+
+    /// <summary>Changing a window waits for its program to agree: a frozen one would freeze Blox Code with it.</summary>
+    private static bool Answers(IntPtr window) => SendMessageTimeout(window, 0, 0, 0, AbortIfHung, 1000, out _) != 0;
 
     /// <summary>Windows reuses the numbers of closed windows: the same number in the same program is taken for the same window.</summary>
     public static bool IsStill(FixedWindow window) =>
@@ -123,7 +129,7 @@ public static class FixedWindows
     }
 
     private const int ExStyle = -20, ToolWindow = 0x80, AlwaysOnTop = 0x8, Layered = 0x80000, Alpha = 2;
-    private const uint Owner = 4, NoSize = 1, NoMove = 2, NoActivate = 0x10;
+    private const uint Owner = 4, NoSize = 1, NoMove = 2, NoActivate = 0x10, NoWait = 0x4000, AbortIfHung = 2;
     private static readonly IntPtr TopMost = -1, NotTopMost = -2;
 
     private struct Point { public int X, Y; }
@@ -144,5 +150,6 @@ public static class FixedWindows
     [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr window, int index, int value);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr window, int color, byte alpha, int flags);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint milliseconds, out IntPtr result);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 }

@@ -53,7 +53,11 @@ public partial class NoteWindow : Window
             if (_changed && !_unreadable && !_warned)
                 e.Cancel = _warned = true;
         };
-        Closed += (_, _) => Open.Remove(_placeId);
+        Closed += (_, _) =>
+        {
+            _save.Stop();   // Still trying, it would write this text over what a new window of the same notes saves.
+            Open.Remove(_placeId);
+        };
         Loaded += (_, _) =>
         {
             if (!overGame)

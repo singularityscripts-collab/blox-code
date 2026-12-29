@@ -65,7 +65,12 @@ public static class ActivityWatcher
         if (first && Store.Settings.RememberGames)
             GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
         using var cts = new CancellationTokenSource();
-        var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => cts.Cancel(), null, Timeout.Infinite, executeOnlyOnce: true);
+        void Stop()
+        {
+            try { cts.Cancel(); }
+            catch (ObjectDisposedException) { }   // Asked to just as it ended by itself; thrown from here, it would take the program down.
+        }
+        var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => Stop(), null, Timeout.Infinite, executeOnlyOnce: true);
         using var discord = Store.Settings.DiscordRichPresence && Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
         bool tookOver = false;
         using var probe = new SessionProbe();

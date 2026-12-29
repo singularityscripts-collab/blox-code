@@ -69,7 +69,8 @@ public partial class ServerBrowserWindow : Window
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException)
+        // IOException: the connection fell in the middle of the answer.
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException)
         {
             Logger.Warn("ServerBrowserWindow::Load", ex.Message);
             string problem = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }

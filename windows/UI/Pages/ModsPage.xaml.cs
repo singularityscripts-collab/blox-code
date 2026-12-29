@@ -18,6 +18,7 @@ public partial class ModsPage : UserControl
 
     private readonly MainWindow _window;
     private readonly MediaPlayer _player = new();
+    private const int MaxListed = 200;
     private string _tab = AllTab;
     private bool _previewFailed;
     private readonly List<(string Group, Section Section, RowsPanel Rows)> _groups = new();
@@ -107,7 +108,8 @@ public partial class ModsPage : UserControl
             mods = new();
         }
 
-        ModList.ItemsSource = mods;
+        // A texture pack has thousands: listed whole, opening this page or touching a switch on it froze the window for seconds.
+        ModList.ItemsSource = mods.Count <= MaxListed ? mods : mods.Take(MaxListed).Append(L.F($"and {mods.Count - MaxListed} more, in the folder")).ToList();
         AdvancedCard.Title = mods.Count == 0 ? L.T(AdvancedTab) : L.F($"Your files ({mods.Count})");
         EmptyState.Visibility = mods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ModList.Visibility = mods.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
