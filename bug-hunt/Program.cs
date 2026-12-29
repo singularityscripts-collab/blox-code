@@ -2943,6 +2943,21 @@ Check("Y9", "desinstalar tira só os links que são do Blox Code, cada um por si
     }
 });
 
+Check("Y10", "Wi-Fi que pede login, ou Roblox pedindo calma, não viram \"canal desconhecido\"", () =>
+{
+    foreach (var (status, body, says) in new[] { (200, "<html>Entre na rede</html>", "couldn't connect"), (200, "{}", "couldn't connect"), (429, "", "slow down"), (503, "", "having trouble") })
+    {
+        using var http = new HttpClient(new Answers(_ => new HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") }));
+        Exception? error = null;
+        try { Deployment.GetInfo(http, "zteste", CancellationToken.None).GetAwaiter().GetResult(); } catch (Exception ex) { error = ex; }
+        Expect(error is not InvalidChannelException && LaunchProblem.From(error!).What.Contains(says), $"{status} \"{body}\": {LaunchProblem.From(error!).What}");
+    }
+    using var gone = new HttpClient(new Answers(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)));
+    bool refused = false;
+    try { Deployment.GetInfo(gone, "zteste", CancellationToken.None).GetAwaiter().GetResult(); } catch (InvalidChannelException) { refused = true; }
+    Expect(refused, "um canal que não existe passou");
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));
