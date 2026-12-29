@@ -82,10 +82,10 @@ public partial class LaunchWindow : Window
 
     private async Task RunLaunchAsync(LaunchSettings launch)
     {
-        // Only one launch at a time; a second one waits for the first.
-        using var gate = InstanceLock.TryAcquire("launch") ?? await WaitForGateAsync();
         try
         {
+            // Only one launch at a time; a second one waits for the first (and may be cancelled meanwhile).
+            using var gate = InstanceLock.TryAcquire("launch") ?? await WaitForGateAsync();
             var launcher = new SoberLauncher(launch, new Progress<BootstrapProgress>(OnProgress));
             await Task.Run(() => launcher.RunAsync(_cts.Token));
             gate?.Dispose();
@@ -119,9 +119,10 @@ public partial class LaunchWindow : Window
     {
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        Task.Run(() => SoberActivity.RunAsync(App.Http, launchedAt, () => Sober.IsRunning, SoberActivity.Notify, CancellationToken.None,
-                note => Dispatcher.UIThread.Post(() => NoteWindow.Show(note, overGame: true))))
-            .ContinueWith(_ => Dispatcher.UIThread.Post(() => App.Exit()));
+        var watching = Task.Run(() => SoberActivity.RunAsync(App.Http, launchedAt, () => Sober.IsRunning, SoberActivity.Notify, CancellationToken.None,
+            note => Dispatcher.UIThread.Post(() => NoteWindow.Show(note, overGame: true))));
+        // With another watcher at it there is nothing to do, and the window still has to say that Roblox opened.
+        Task.WhenAll(watching, Task.Delay(TimeSpan.FromSeconds(2))).ContinueWith(_ => Dispatcher.UIThread.Post(() => App.Exit()));
     }
 
     private async Task<InstanceLock?> WaitForGateAsync()

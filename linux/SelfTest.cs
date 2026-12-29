@@ -276,6 +276,23 @@ public static class SelfTest
                 Expect(SoberConfig.GetString(SoberConfig.Load(), "graphics_optimization_mode", "") == "balanced", "defaults present");
             });
 
+            Check("the diagnostics zip hides the login ticket of a link in Sober's log", () =>
+            {
+                string log = Path.Combine(Paths.Base, "ticket-sober.log"), zipped = Path.Combine(Paths.Base, "ticket.zip");
+                Directory.CreateDirectory(Paths.Base);
+                File.WriteAllText(log, "first line\nopening roblox-player:1+launchmode:play+gameinfo:SECRET123+launchtime:1\nlast line\n");
+                using (var zip = System.IO.Compression.ZipFile.Open(zipped, System.IO.Compression.ZipArchiveMode.Create))
+                    Diagnostics.AddFile(zip, log, "sober.log");
+                using (var zip = System.IO.Compression.ZipFile.OpenRead(zipped))
+                using (var reader = new StreamReader(zip.GetEntry("sober.log")!.Open()))
+                {
+                    string text = reader.ReadToEnd();
+                    Expect(!text.Contains("SECRET123") && text.Contains("first line") && text.Contains("last line"), text);
+                }
+                File.Delete(log);
+                File.Delete(zipped);
+            });
+
             Check("mods sync into the overlay and restore the user's own files", () =>
             {
                 string rel = "content/textures/Cursors/KeyboardMouse/ArrowCursor.png";
@@ -297,6 +314,14 @@ public static class SelfTest
                 Expect(Store.State.ModManifest.SequenceEqual(new[] { rel }), "manifest tracks it");
                 Expect(!File.Exists(Path.Combine(Sober.OverlayDir, "README.txt")), "README not copied");
                 Expect(ModSync.Sync().Applied == 0, "unchanged mod isn't copied again");
+
+                // State.json lost: the mod in the overlay is still ours, not a file of the user's.
+                string kept = File.ReadAllText(Path.Combine(ModSync.BackupDir, "content", "textures", "Cursors", "KeyboardMouse", "ArrowCursor.png"));
+                Store.State.ModManifest.Clear();
+                File.Delete(Path.Combine(ModSync.BackupDir, "content", "textures", "Cursors", "KeyboardMouse", "ArrowCursor.png"));
+                ModSync.Sync();
+                Expect(!File.Exists(Path.Combine(ModSync.BackupDir, "content", "textures", "Cursors", "KeyboardMouse", "ArrowCursor.png")), "our own mod isn't set aside as the user's");
+                File.WriteAllText(Path.Combine(ModSync.BackupDir, "content", "textures", "Cursors", "KeyboardMouse", "ArrowCursor.png"), kept);
 
                 File.Delete(mod);
                 var second = ModSync.Sync();

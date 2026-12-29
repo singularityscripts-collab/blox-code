@@ -58,7 +58,7 @@ public partial class App : Application
             if (args.Contains("--self-test"))
                 Console.Error.WriteLine($"ui FAILED: {ex}");
             else
-                await MessageDialog.ShowAsync(null, "Blox Code couldn't start", $"{ex.Message}\n\nLog: {Logger.FilePath}");
+                await MessageDialog.ShowAsync(null, L.T("Blox Code couldn't start"), $"{ex.Message}\n\nLog: {Logger.FilePath}");
             Exit(1);
         }
     }
@@ -84,7 +84,7 @@ public partial class App : Application
             // We are the new version, started from the updates folder: swap ourselves in and hand over.
             if (!Updater.ApplyUpgrade(launch.ForwardArgs))
             {
-                await MessageDialog.ShowAsync(null, "Update didn't finish", $"Blox Code couldn't replace its installed copy, so it'll keep using the current version and try again next time.\n\nLog: {Logger.FilePath}");
+                await MessageDialog.ShowAsync(null, L.T("Update didn't finish"), L.F($"Blox Code couldn't replace its installed copy, so it'll keep using the current version and try again next time.\n\nLog: {Logger.FilePath}"));
                 Updater.RunInstalled(launch.ForwardArgs);
             }
             Exit();
@@ -103,7 +103,7 @@ public partial class App : Application
                 Exit();
                 return;
             }
-            await MessageDialog.ShowAsync(null, "Update didn't finish", $"Blox Code couldn't replace its installed copy.\n\nLog: {Logger.FilePath}");
+            await MessageDialog.ShowAsync(null, L.T("Update didn't finish"), L.F($"Blox Code couldn't replace its installed copy.\n\nLog: {Logger.FilePath}"));
         }
         // Sober's updates re-register roblox:// for Sober; an installed Blox Code takes the links back.
         if (launch.Mode != LaunchMode.Uninstall)
@@ -358,7 +358,7 @@ public partial class App : Application
         _reportingError = true;
         try
         {
-            await MessageDialog.ShowAsync(Desktop?.Windows.FirstOrDefault(w => w.IsVisible), "Something went wrong", e.Exception.Message + $"\n\nLog: {Logger.FilePath}");
+            await MessageDialog.ShowAsync(Desktop?.Windows.FirstOrDefault(w => w.IsVisible), L.T("Something went wrong"), e.Exception.Message + $"\n\nLog: {Logger.FilePath}");
         }
         catch (Exception dialogError)
         {

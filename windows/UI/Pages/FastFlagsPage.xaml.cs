@@ -90,8 +90,9 @@ public partial class FastFlagsPage : UserControl
             LoadGameSettings();   // Roblox was opened meanwhile: show its values, locked
             return;
         }
-        RobloxSettingsFile.Write(new RobloxGameSettings(Sensitivity.Value, Volume.Value / 100, (int)Quality.Value,
-            GameFullscreen.IsChecked == true, GameStats.IsChecked == true, GameMotion.IsChecked == true, GameInvert.IsChecked == true));
+        if (!RobloxSettingsFile.Write(new RobloxGameSettings(Sensitivity.Value, Volume.Value / 100, (int)Quality.Value,
+                GameFullscreen.IsChecked == true, GameStats.IsChecked == true, GameMotion.IsChecked == true, GameInvert.IsChecked == true)))
+            LoadGameSettings();   // It wasn't saved: what the file says, not what was asked.
     }
 
     // ---- Profiles: named copies of the whole flag set -------------------------------------------

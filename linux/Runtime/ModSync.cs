@@ -93,8 +93,9 @@ public static class ModSync
                     string target = Combine(overlayDir, rel);
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
 
-                    // A file we didn't put there belongs to the user: set it aside first.
-                    if (!previous.Contains(rel) && File.Exists(target))
+                    // A file we didn't put there belongs to the user: set it aside first. The very mod is ours
+                    // from a time that wasn't noted down; kept as the user's, it would come back when removed.
+                    if (!previous.Contains(rel) && File.Exists(target) && !IsSame(source, target))
                     {
                         string backup = Combine(backupDir, rel);
                         Directory.CreateDirectory(Path.GetDirectoryName(backup)!);

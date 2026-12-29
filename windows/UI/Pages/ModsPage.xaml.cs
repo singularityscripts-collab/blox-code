@@ -374,7 +374,7 @@ public partial class ModsPage : UserControl
         }
     }
 
-    private async void OnResetAll(object sender, RoutedEventArgs e)
+    private void OnResetAll(object sender, RoutedEventArgs e)
     {
         var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
         if (count == 0 || !MessageDialog.Ask(_window, count == 1 ? L.T("Reset 1 mod?") : L.F($"Reset {count} mods?"),
@@ -384,10 +384,8 @@ public partial class ModsPage : UserControl
         {
             foreach (var preset in presets) ModPresets.Set(preset, false);
             foreach (var slot in swapped) ModCatalog.Reset(slot);
+            if (emoji) ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None).GetAwaiter().GetResult(); // only deletes: nothing to wait for
         });
-        if (emoji)
-            await ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None); // only deletes, no download
-        Refresh();
     }
 
     private static string? DroppedFile(DragEventArgs e) =>

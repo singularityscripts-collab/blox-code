@@ -77,6 +77,10 @@ public partial class BehaviourPage : UserControl
                 _window.Close();
                 return;
             }
+            else
+            {
+                UpdateRow.Description = L.F($"v{update.Version} is available. It installs by itself the next time Blox Code opens.");
+            }
         }
         catch (Exception ex)
         {

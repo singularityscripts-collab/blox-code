@@ -325,20 +325,16 @@ public partial class ModsPage : UserControl
     private async void OnResetAll(object? sender, RoutedEventArgs e)
     {
         var (swapped, presets, emoji, count) = ModPresets.CurrentChanges();
-        if (count == 0 || !await MessageDialog.AskAsync(_window, count == 1 ? "Reset 1 mod?" : L.F($"Reset {count} mods?"),
+        if (count == 0 || !await MessageDialog.AskAsync(_window, count == 1 ? L.T("Reset 1 mod?") : L.F($"Reset {count} mods?"),
                 L.T("Roblox's own cursor, sounds, font and emoji come back. Files you added yourself stay."), L.T("Reset all"), L.T("Cancel")))
             return;
-        foreach (var preset in presets)
-            ModPresets.Set(preset, false);
-        if (emoji)
-            await ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None); // only deletes, no download
-        if (swapped.Count == 0)
-        {
-            ApplyToSober();
-            return;
-        }
         // Passing the font slot (when it's among them) makes Change refresh the font families too.
-        Change(() => { foreach (var slot in swapped) ModCatalog.Reset(slot); }, swapped.FirstOrDefault(s => s.Kind == ModKind.Font) ?? swapped[0]);
+        Change(() =>
+        {
+            foreach (var preset in presets) ModPresets.Set(preset, false);
+            foreach (var slot in swapped) ModCatalog.Reset(slot);
+            if (emoji) ModPresets.SetEmojiAsync(EmojiStyle.Default, App.Http, CancellationToken.None).GetAwaiter().GetResult(); // only deletes: nothing to wait for
+        }, swapped.FirstOrDefault(s => s.Kind == ModKind.Font));
     }
 
     private static string? DroppedFile(DragEventArgs e) =>
@@ -369,10 +365,19 @@ public partial class ModsPage : UserControl
         if (local is null)
         {
             temp = Path.Combine(Paths.Cache, "picked" + Path.GetExtension(files[0].Name));
-            Directory.CreateDirectory(Paths.Cache);
-            await using (var source = await files[0].OpenReadAsync())
-            await using (var output = File.Create(temp))
-                await source.CopyToAsync(output);
+            try
+            {
+                Directory.CreateDirectory(Paths.Cache);
+                await using (var source = await files[0].OpenReadAsync())
+                await using (var output = File.Create(temp))
+                    await source.CopyToAsync(output);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Warn("ModsPage::Pick", ex.Message);
+                await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
+                return;
+            }
             local = temp;
         }
         Change(() => ModCatalog.Apply(slot, local), slot);
@@ -380,12 +385,12 @@ public partial class ModsPage : UserControl
             try { File.Delete(temp); } catch (IOException) { }
     }
 
-    private async void Change(Action change, ModSlot slot)
+    private async void Change(Action change, ModSlot? slot)
     {
         try
         {
             change();
-            if (slot.Kind == ModKind.Font)
+            if (slot?.Kind == ModKind.Font)
                 ApkAssets.RefreshCustomFont();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)

@@ -112,7 +112,12 @@ public partial class OptimizePage : UserControl
             items = OptimizePlan.For(PcProfile.Current, goal);
         }
         if (goal != _goal)
-            return;   // Another goal was picked while Windows answered.
+        {
+            // Another goal was picked while Windows answered. An open plan is already being made again; a closed one waits for the button.
+            if (PlanPanel.Visibility != Visibility.Visible)
+                OptimizeButton.IsEnabled = true;
+            return;
+        }
         if (items.Count == 0)
         {
             ClosePlan();

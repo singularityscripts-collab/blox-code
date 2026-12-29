@@ -76,16 +76,18 @@ public static class Diagnostics
         return path;
     }
 
-    private static void AddFile(ZipArchive zip, string path, string name)
+    public static void AddFile(ZipArchive zip, string path, string name)
     {
         try
         {
             if (!File.Exists(path))
                 return;
             // Logs are still open for writing; share the file instead of failing on it.
-            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var target = zip.CreateEntry(name).Open();
-            source.CopyTo(target);
+            using var source = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            using var target = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+            // Sober's log may hold the link it was opened with, and with it the ticket that signs in to the account.
+            while (source.ReadLine() is { } line)
+                target.WriteLine(Logger.Mask(line));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -132,6 +132,7 @@
   "Blox Code couldn't connect to Roblox.": "O Blox Code não conseguiu se conectar ao Roblox.",
   "Blox Code couldn't make a safe connection to Roblox.": "O Blox Code não conseguiu fazer uma conexão segura com o Roblox.",
   "Blox Code couldn't replace its installed copy, so it'll keep using the current version and try again next time.\n\nLog: {0}": "O Blox Code não conseguiu substituir a cópia instalada, então vai continuar usando a versão atual e tentar de novo na próxima vez.\n\nRegistro: {0}",
+  "Blox Code couldn't replace its installed copy.\n\nLog: {0}": "O Blox Code não conseguiu substituir a cópia instalada.\n\nRegistro: {0}",
   "Blox Code couldn't start": "O Blox Code não conseguiu iniciar",
   "Blox Code downloads the new AppImage, replaces itself and opens the menu again.": "O Blox Code baixa o AppImage novo, troca o antigo por ele e abre o menu de novo.",
   "Blox Code follows up to {0}. Remove one first.": "O Blox Code acompanha até {0}. Remova um primeiro.",
