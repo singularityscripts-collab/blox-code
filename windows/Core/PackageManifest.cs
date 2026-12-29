@@ -19,7 +19,13 @@ public static class PackageManifest
 
         var packages = new List<Package>();
         for (int i = 1; i + 3 < lines.Length; i += 4)
-            packages.Add(new Package(lines[i], lines[i + 1], long.Parse(lines[i + 2]), long.Parse(lines[i + 3])));
+        {
+            // The checksum is also the name of the file in the download cache: nothing but one gets through.
+            if (lines[i + 1].Length != 32 || !lines[i + 1].All(char.IsAsciiHexDigit)
+                || !long.TryParse(lines[i + 2], out long packed) || !long.TryParse(lines[i + 3], out long size) || packed < 0 || size < 0)
+                throw new InvalidDataException($"Unexpected line in the package manifest, at {lines[i]}");
+            packages.Add(new Package(lines[i], lines[i + 1].ToLowerInvariant(), packed, size));
+        }
         return packages;
     }
 
