@@ -36,12 +36,12 @@
                                     </Button>
                                 </Grid>
                                 <!-- When it was played and whether it is pinned are in the tooltip and the menu -->
-                                <DockPanel Margin="0,12,0,0" HorizontalAlignment="Left">
-                                    <Grid x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                <DockPanel x:Name="Words" Margin="0,12,0,0" HorizontalAlignment="Left">
+                                    <Grid x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Top" Visibility="Collapsed">
                                         <Ellipse Fill="{DynamicResource Brush.AccentFill}" />
                                         <Path Data="M5.5,10.5 L8.7,13.5 L14.5,7" Stroke="{DynamicResource Brush.OnAccent}" StrokeThickness="2.2" />
                                     </Grid>
-                                    <TextBlock x:Name="Called" Text="{TemplateBinding GameName}" Style="{StaticResource Text.H2}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="Called" Text="{TemplateBinding GameName}" Style="{StaticResource Text.H2}" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </StackPanel>
                         </Border>
@@ -61,7 +61,16 @@
                             </Trigger>
                             <Trigger Property="IsSmall" Value="True">
                                 <Setter TargetName="Called" Property="FontSize" Value="13.5" />
+                                <Setter TargetName="Called" Property="LineHeight" Value="15" />
+                                <Setter TargetName="Called" Property="MaxHeight" Value="30" />
+                                <Setter TargetName="Words" Property="Margin" Value="0,8,0,0" />
                                 <Setter TargetName="Tick" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="Side" Value="64">
+                                <Setter TargetName="PART_Play" Property="Margin" Value="0,0,2,2" />
+                                <Setter TargetName="PART_More" Property="Margin" Value="0,2,2,0" />
+                                <Setter TargetName="PART_More" Property="Width" Value="28" />
+                                <Setter TargetName="PART_More" Property="Height" Value="28" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -85,7 +94,7 @@
             <!-- 1 -->
             <Grid VerticalAlignment="Top">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="80" />
+                    <RowDefinition x:Name="Top" Height="80" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
