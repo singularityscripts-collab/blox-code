@@ -197,7 +197,8 @@ public static class Store
 
     public static void Load()
     {
-        Settings = Read<Settings>(Paths.SettingsFile) ?? new Settings();
+        var savedSettings = Read<Settings>(Paths.SettingsFile);
+        Settings = savedSettings ?? new Settings();
         bool newState = !File.Exists(Paths.StateFile);
         var savedState = Read<State>(Paths.StateFile);
         State = savedState ?? new State();
@@ -221,7 +222,11 @@ public static class Store
         State.ModManifest ??= new();
         Clean(State);
         lock (Sync)
+        {
             _stateBase = Snapshot(State);
+            _settingsOnDisk = savedSettings is null ? null : JsonSerializer.Serialize(Settings, Options);
+            _settingsWritten = File.GetLastWriteTimeUtc(Paths.SettingsFile);
+        }
 
         // Once per person: the same flags chosen by hand later (Medium, with Medium textures) are a
         // choice, and undoing them at every start made it impossible to keep.
@@ -290,9 +295,23 @@ public static class Store
 
     public static void SaveSettings()
     {
-        if (Write(Paths.SettingsFile, Settings))
-            SettingsSaved?.Invoke();
+        lock (Sync)
+        {
+            string json = JsonSerializer.Serialize(Settings, Options);
+            // Asked for on every change of page: with nothing new there is nothing to write.
+            if (json != _settingsOnDisk || File.GetLastWriteTimeUtc(Paths.SettingsFile) != _settingsWritten)
+            {
+                if (!Write(Paths.SettingsFile, json))
+                    return;
+                (_settingsOnDisk, _settingsWritten) = (json, File.GetLastWriteTimeUtc(Paths.SettingsFile));
+            }
+        }
+        SettingsSaved?.Invoke();
     }
+
+    /// <summary>What Settings.json says, as this process last read or wrote it, and when that was.</summary>
+    private static string? _settingsOnDisk;
+    private static DateTime _settingsWritten;
 
     /// <summary>
     /// Saves the state without undoing other Blox Code processes. The one watching Roblox lives for
@@ -309,7 +328,15 @@ public static class Store
             using var _ = CrossProcessLock("BloxCode-State");
             var mine = Snapshot(State);
             var merged = mine;
-            if (_stateBase is { } baseline && ReadObject(Paths.StateFile) is { } disk)
+            JsonObject? disk;
+            try { disk = ReadObject(Paths.StateFile); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Written without seeing it, what the others saved would be gone.
+                Logger.Error("Store::SaveState", ex);
+                return false;
+            }
+            if (_stateBase is { } baseline && disk is not null)
             {
                 merged = disk;
                 foreach (var (name, value) in mine)
@@ -333,9 +360,9 @@ public static class Store
     {
         try
         {
-            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
+            return File.Exists(path) ? JsonNode.Parse(SafeFile.ReadText(path)) as JsonObject : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
             return null;
         }
@@ -374,14 +401,41 @@ public static class Store
             return null;
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
+            var value = JsonSerializer.Deserialize<T>(SafeFile.ReadText(path), Options);
+            lock (Sync)
+                Unread.Remove(path);
+            return value;
         }
         catch (Exception ex)
         {
             // Keep the broken file for the user instead of silently overwriting it with defaults.
             Logger.Error("Store::Read", ex);
-            try { File.Copy(path, path + ".corrupt", overwrite: true); } catch { }
+            lock (Sync)
+            {
+                Unread.Add(path);
+                KeepUnread(path);
+            }
             return null;
+        }
+    }
+
+    /// <summary>Files that are there and couldn't be read: a copy is kept before anything is written over them.</summary>
+    private static readonly HashSet<string> Unread = new();
+
+    private static bool KeepUnread(string path)
+    {
+        if (!Unread.Contains(path) || !File.Exists(path))
+            return true;
+        try
+        {
+            File.Copy(path, path + ".corrupt", overwrite: true);
+            Unread.Remove(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("Store::KeepUnread", ex.Message);
+            return false;
         }
     }
 
@@ -393,11 +447,9 @@ public static class Store
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                // Write a sibling file and swap it in, so a crash mid-write can't leave half a JSON file.
-                string temp = path + ".tmp";
-                File.WriteAllText(temp, json);
-                File.Move(temp, path, overwrite: true);
+                if (!KeepUnread(path))
+                    return false;
+                SafeFile.WriteText(path, json);
                 return true;
             }
             catch (Exception ex)

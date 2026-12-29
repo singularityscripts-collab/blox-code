@@ -57,7 +57,7 @@ public static class GameHistory
     {
         try
         {
-            return File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : new();
+            return File.Exists(FilePath) ? Parse(SafeFile.ReadText(FilePath)) : new();
         }
         catch (Exception ex)
         {
@@ -208,20 +208,7 @@ public static class GameHistory
         if (!File.Exists(FilePath))
             return new();
 
-        string text;
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                text = File.ReadAllText(FilePath);
-                break;
-            }
-            catch (IOException) when (attempt < 5)
-            {
-                Thread.Sleep(200);
-            }
-        }
-
+        string text = SafeFile.ReadText(FilePath);
         try
         {
             return Parse(text);
@@ -245,10 +232,7 @@ public static class GameHistory
 
             var list = LoadForChange();
             change(list);
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(list, Options));
-            File.Move(temp, FilePath, overwrite: true);
+            SafeFile.WriteText(FilePath, JsonSerializer.Serialize(list, Options));
         }
         catch (Exception ex)
         {

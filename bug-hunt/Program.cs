@@ -2374,6 +2374,84 @@ Check("T11", "programas à parte: baixa do GitHub só o arquivo certo, instala e
     }
 });
 
+// ================= Varredura de dezembro =================
+
+Check("W1", "um antivírus segurando os arquivos por um instante não apaga configurações, histórico nem ferramentas", () =>
+{
+    Store.Load();
+    Store.Settings.PinnedGames.Clear();
+    Store.Settings.BreakReminderMinutes = 45;
+    Store.SaveSettings();
+    Tools.Update(d => d.MuteInBackground = true);
+    foreach (string file in new[] { Paths.SettingsFile, Tools.FilePath })
+    {
+        var held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var letGo = Task.Run(async () => { await Task.Delay(350); held.Dispose(); });
+        if (file == Paths.SettingsFile)
+        {
+            Store.Load();
+            Expect(Store.Settings.BreakReminderMinutes == 45, "as configurações voltaram ao padrão");
+        }
+        else
+        {
+            Expect(Tools.Update(d => d.TimerSound = !d.TimerSound), "a mudança não foi salva");
+            Expect(Tools.Current.MuteInBackground, "o resto das ferramentas se perdeu");
+        }
+        letGo.Wait();
+    }
+
+    // Held for longer than it waits: what was in it is kept before anything is written over it.
+    using (new FileStream(Paths.SettingsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+    {
+        Store.Load();
+        Store.Settings.BreakReminderMinutes = 30;
+        Store.SaveSettings();
+    }
+    Expect(File.ReadAllText(Paths.SettingsFile).Contains("45"), "o arquivo que não pôde ser lido foi trocado pelo padrão");
+    Store.SaveSettings();
+    Expect(File.ReadAllText(Paths.SettingsFile + ".corrupt").Contains("45"), "não ficou cópia do arquivo que não pôde ser lido");
+    File.Delete(Paths.SettingsFile + ".corrupt");
+    Tools.Update(d => d.MuteInBackground = false);
+    Store.Settings.BreakReminderMinutes = 0;
+    Store.SaveSettings();
+});
+
+Check("W2", "State.json ocupado: o que outro Blox Code salvou não é apagado", () =>
+{
+    Store.Load();
+    var disk = JsonNode.Parse(File.Exists(Paths.StateFile) ? File.ReadAllText(Paths.StateFile) : "{}")!;
+    disk["ForceReinstall"] = true;
+    File.WriteAllText(Paths.StateFile, disk.ToJsonString());
+    bool shown = Store.State.ImportOffered;
+    Store.State.ImportOffered = !shown;
+    using (new FileStream(Paths.StateFile, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        Store.SaveState();
+    Expect(JsonNode.Parse(File.ReadAllText(Paths.StateFile))!["ForceReinstall"]!.GetValue<bool>(), "a mudança do outro foi apagada");
+    Store.SaveState();
+    Expect(Store.State.ForceReinstall && OnDisk().ImportOffered == !shown, "a mudança deste não foi salva depois");
+    Store.State.ForceReinstall = false;
+    Store.State.ImportOffered = shown;
+    Store.SaveState();
+});
+
+Check("W3", "trocar de página sem mudar nada não grava as configurações de novo", () =>
+{
+    Store.SaveSettings();
+    var old = DateTime.UtcNow.AddHours(-1);
+    File.SetLastWriteTimeUtc(Paths.SettingsFile, old);
+    Store.Load();
+    Store.SaveSettings();
+    Expect(Math.Abs((File.GetLastWriteTimeUtc(Paths.SettingsFile) - old).TotalSeconds) < 2, "gravou sem precisar");
+    Store.Settings.BreakReminderMinutes = 60;
+    Store.SaveSettings();
+    Expect(File.ReadAllText(Paths.SettingsFile).Contains("60"), "a mudança não foi gravada");
+    File.Delete(Paths.SettingsFile);
+    Store.SaveSettings();
+    Expect(File.Exists(Paths.SettingsFile), "o arquivo apagado não voltou");
+    Store.Settings.BreakReminderMinutes = 0;
+    Store.SaveSettings();
+});
+
 // Opens windows and listens to the microphone's level: only with BUGHUNT_UI=tools, on its own.
 if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));

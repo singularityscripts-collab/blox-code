@@ -117,7 +117,8 @@ public static class Tools
                     return _current;
                 try
                 {
-                    _current = File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : new();
+                    // Asked every second or two: if it is held now, the next time will do.
+                    _current = File.Exists(FilePath) ? Parse(SafeFile.ReadText(FilePath, attempts: 1)) : new();
                     _read = (FilePath, written);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -134,10 +135,10 @@ public static class Tools
         }
     }
 
-    /// <summary>Something here only works with Blox Code watching the game.</summary>
     /// <summary>Something on that only looks at Roblox's windows and sound.</summary>
     public static bool WorksWithoutLog => Current is var data && (data.Bar.On || data.RobloxVolume is not null || data.MuteInBackground || data.MutedNow);
 
+    /// <summary>Something here only works with Blox Code watching the game.</summary>
     public static bool NeedsWatcher
     {
         get
@@ -177,7 +178,7 @@ public static class Tools
             catch (AbandonedMutexException) { owned = true; }
 
             ToolsData data;
-            try { data = File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : new(); }
+            try { data = File.Exists(FilePath) ? Parse(SafeFile.ReadText(FilePath)) : new(); }
             catch (JsonException ex)
             {
                 // Kept for the user instead of written over.
@@ -186,10 +187,7 @@ public static class Tools
                 data = new();
             }
             change(data);
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(data, Options));
-            File.Move(temp, FilePath, overwrite: true);
+            SafeFile.WriteText(FilePath, JsonSerializer.Serialize(data, Options));
             lock (Sync)
                 _read = default;
             return true;
@@ -267,7 +265,7 @@ public static class GameNotes
         if (!File.Exists(path))
             return ("", default);
         var written = File.GetLastWriteTimeUtc(path);
-        return (File.ReadAllText(path), written);
+        return (SafeFile.ReadText(path), written);
     }
 
     public static DateTime WrittenAt(long placeId) => File.Exists(PathOf(placeId)) ? File.GetLastWriteTimeUtc(PathOf(placeId)) : default;
@@ -275,10 +273,8 @@ public static class GameNotes
     /// <summary>Saves the text; returns when it was written, to notice another window's changes.</summary>
     public static DateTime Write(long placeId, string text)
     {
-        Directory.CreateDirectory(Folder);
-        string path = PathOf(placeId), temp = $"{path}.{Environment.ProcessId}.tmp";
-        File.WriteAllText(temp, text);
-        File.Move(temp, path, overwrite: true);
+        string path = PathOf(placeId);
+        SafeFile.WriteText(path, text);
         return File.GetLastWriteTimeUtc(path);
     }
 
