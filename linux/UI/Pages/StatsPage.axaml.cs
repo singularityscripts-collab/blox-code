@@ -57,7 +57,7 @@ public partial class StatsPage : UserControl
         }
 
         using var numbers = Motion.Rebuilding(Numbers, c => Numbers.Children.IndexOf(c), default);
-        using var top = Motion.Rebuilding(TopGames, AutomationProperties.GetName, new Vector(16, 0), enters: true);
+        using var top = Motion.Rebuilding(TopGames, AutomationProperties.GetName, new Vector(12, 0), enters: true);
         var report = PlayStatsReport.Build(_history, Days, DateTime.UtcNow);
         bool played = report.Sessions > 0;
         Numbers.IsVisible = DaysSection.IsVisible = TopSection.IsVisible = played;

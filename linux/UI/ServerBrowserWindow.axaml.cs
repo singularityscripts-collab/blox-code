@@ -106,7 +106,7 @@ public partial class ServerBrowserWindow : Window
             : SortEmpty.IsChecked == true ? _servers.OrderBy(s => s.Playing)
             : _servers.OrderByDescending(s => s.Playing);
 
-        using var rows = Motion.Rebuilding(ServerList, row => row.Tag, new Vector(16, 0));
+        using var rows = Motion.Rebuilding(ServerList, row => row.Tag, new Vector(12, 0));
         ServerList.Children.Clear();
         ServerList.Children.AddRange(shown.Select(Row));
         StatusText.Text = _servers.Count == 0 ? L.T("No public server with room right now.") : "";

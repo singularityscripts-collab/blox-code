@@ -88,7 +88,9 @@ public static class Motion
                 continue;
             }
             int frames = Math.Max(2, move.Time / Frame);
-            part = Level ? Math.Floor(part * frames) / frames : 1 - Math.Pow(1 - part, 3);
+            // The level's first step comes at once, with the click.
+            if (move.Start >= 0 && now >= move.Start)
+                part = Level ? Math.Floor(part * frames + 1) / (frames + 1) : 1 - Math.Pow(1 - part, 3);
             if (part != move.Last)
                 move.Show(move.Last = part);
         }
@@ -157,22 +159,27 @@ public static class Motion
     public static void Say(Control row) =>
         Slide(row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "Under"), new Vector(12, 0));
 
-    /// <summary>The bars of a chart grow from its bottom, from left to right.</summary>
+    /// <summary>The bars of a chart just drawn grow from its bottom, from left to right; the days it had already, from what they were.</summary>
     public static void Raise(Panel chart)
     {
         var bars = chart.Children.Select(c => c is Border { Child: Control bar } ? bar : c).Where(c => c is Border or EmptyDay).ToList();
-        for (int i = 0; i < bars.Count; i++)
+        var tall = bars.Select(b => b is EmptyDay ? EmptyDay.Tall : b.Height).ToArray();
+        var was = chart.Tag is double[] old && old.Length == tall.Length ? old : new double[tall.Length];
+        chart.Tag = tall;
+        // A day without play is a line: that one is just there.
+        var growing = Enumerable.Range(0, bars.Count).Where(i => tall[i] > 2 && tall[i] != was[i]).ToList();
+        for (int n = 0; n < growing.Count; n++)
         {
-            int delay = i * 120 / bars.Count;
+            int i = growing[n], delay = n * 120 / growing.Count;
             // The outline of a missing part isn't stretched, it is put there.
             if (bars[i] is EmptyDay && !Level)
                 Slide(bars[i], new Vector(0, 12), delay, 200);
-            else if (bars[i] is EmptyDay || bars[i].Height > 2)
-                Grow(bars[i], bars[i] is EmptyDay ? EmptyDay.Tall : bars[i].Height, delay);
+            else
+                Grow(bars[i], was[i], tall[i], delay);
         }
     }
 
-    private static void Grow(Control bar, double height, int delay)
+    private static void Grow(Control bar, double from, double height, int delay)
     {
         var size = new ScaleTransform();
         Run(bar, delay, 220, t =>
@@ -183,7 +190,7 @@ public static class Motion
                 bar.ClearValue(Visual.RenderTransformOriginProperty);
                 return;
             }
-            size.ScaleY = Math.Clamp(Step(height * t, 8) / height, 0.001, 1);   // One block over another.
+            size.ScaleY = Math.Max(Step(from + (height - from) * t, 8) / height, 0.001);   // One block over another.
             bar.RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative);
             bar.RenderTransform = size;
         });
@@ -249,9 +256,10 @@ public static class Motion
                 if (off.Length < 1)
                     continue;
                 bool one = far.Count == 1 && far[0] == child;
-                // On to another line, or over others: only the end of the way.
-                if (!one && (!_travels || Math.Abs(off.Y) > 24) && off.Length > 24)
-                    off = off / off.Length * 24;
+                // On to another line, or over others: only the end of the way, so that no words are on others.
+                double way = _travels ? Math.Abs(off.Y) > 24 ? 24 : off.Length : 12;
+                if (!one && off.Length > way)
+                    off = off / off.Length * way;
                 Slide(child, off, over: one);
                 moved++;
             }

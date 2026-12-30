@@ -10,7 +10,7 @@ namespace BloxCode.Linux.UI;
 /// </summary>
 public sealed class PartsToCome : ThemedElement
 {
-    private const int Rows = 3;
+    private const int Rows = 2;
     private const double Tall = 56;
     private int _rows = Rows;
 
