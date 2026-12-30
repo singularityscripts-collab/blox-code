@@ -129,7 +129,7 @@ public static class Motion
     public static void Arrive(FrameworkElement element)
     {
         if (Enabled && element.IsLoaded)
-            Slide(element, 0, Level ? Near : -10, 0, 160);
+            Slide(element, 0, Level ? Near : -8, 0, 160);
     }
 
     /// <summary>All of a list is new: its rows come in one after another. Going back, they come from the other side.</summary>

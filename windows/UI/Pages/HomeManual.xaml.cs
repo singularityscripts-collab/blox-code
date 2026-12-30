@@ -179,7 +179,10 @@ public partial class HomeManual : HomePage
 
     protected override void ShowBanner(HomeBanner? banner)
     {
-        Motion.Show(Strip, banner is not null, atOnce: true);
+        // Only what is on it moves: it goes from edge to edge.
+        if (banner is not null && Strip.Visibility != Visibility.Visible)
+            Motion.Arrive((FrameworkElement)Strip.Child);
+        Strip.Visibility = banner is null ? Visibility.Collapsed : Visibility.Visible;
         if (banner is not null)
         {
             StripTitle.Text = banner.Title;
