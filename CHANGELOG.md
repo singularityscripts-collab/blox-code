@@ -9,13 +9,13 @@ recebe cada versão automaticamente na próxima vez que abrir.
 
 - **Estatísticas:** as barras crescem até o tempo que você jogou.
 - **Início:** o jogo que você fixa vai andando até o lugar dele.
-- **Servidores, temporizadores, anotações e avisos** entram e saem com um movimento curto. No estilo Fase do Bit, em
+- **Servidores, cronômetros, anotações e avisos** entram e saem com um movimento curto. No estilo Fase do Bit, em
   passos de pixel.
 - Quem desligou as animações em Aparência continua sem nenhuma.
 
 ### Consertado
 
-- **Backup completo:** agora ele pode levar o tempo de jogo, as anotações e os temporizadores. O Blox Code pergunta antes,
+- **Backup completo:** agora ele pode levar o tempo de jogo, as anotações e os cronômetros. O Blox Code pergunta antes,
   para você deixar isso de fora quando for passar o arquivo para outra pessoa.
 - **Backup com muitos mods** sempre pode ser restaurado. Antes, um backup muito grande salvava e depois não abria.
 - **Estatísticas:** "Desde o início" conta tudo mesmo. Antes, só as últimas 400 partidas ficavam guardadas.
