@@ -83,7 +83,7 @@ public abstract class HomePage : UserControl
     private void Note(string text, bool wrong = false)
     {
         LinkNote.Text = text;
-        LinkNote.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Motion.Show(LinkNote, text.Length > 0, atOnce: true);
         LinkNote.SetResourceReference(TextBlock.ForegroundProperty, wrong ? "Brush.Danger" : "Brush.TextMuted");
     }
 

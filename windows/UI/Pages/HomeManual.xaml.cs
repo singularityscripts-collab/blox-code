@@ -30,10 +30,11 @@ public partial class HomeManual : HomePage
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
         _week = week;
+        using var tiles = Motion.Remake(Games, whole: true);
         Games.Items.Clear();
         foreach (var game in games)
         {
-            var tile = new GameTile(game) { ContextMenu = MenuFor(game) };
+            var tile = new GameTile(game) { ContextMenu = MenuFor(game), Tag = game.Info.PlaceId };
             tile.Play += (_, _) => Play(game);
             Games.Items.Add(tile);
         }
@@ -178,6 +179,9 @@ public partial class HomeManual : HomePage
 
     protected override void ShowBanner(HomeBanner? banner)
     {
+        // Only what is on it moves: it goes from edge to edge.
+        if (banner is not null && Strip.Visibility != Visibility.Visible)
+            Motion.Arrive((FrameworkElement)Strip.Child);
         Strip.Visibility = banner is null ? Visibility.Collapsed : Visibility.Visible;
         if (banner is not null)
         {

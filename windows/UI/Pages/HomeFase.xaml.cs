@@ -40,10 +40,11 @@ public partial class HomeFase : HomePage
         _part = Math.Min(_part, parts - 1);
         MoreGames.Visibility = parts > 1 ? Visibility.Visible : Visibility.Collapsed;
         MoreGames.Content = L.F($"More games ({_part + 1} of {parts})");
+        using var isles = Motion.Remake(Isles, whole: true);
         Isles.Children.Clear();
         foreach (var game in games.Skip(_part * InSight).Take(InSight))
         {
-            var isle = new GameIsle(game) { ContextMenu = MenuFor(game) };
+            var isle = new GameIsle(game) { ContextMenu = MenuFor(game), Tag = game.Info.PlaceId };
             isle.Click += (_, _) => Play(game);
             Isles.Children.Add(isle);
         }
@@ -80,7 +81,7 @@ public partial class HomeFase : HomePage
 
     protected override void ShowBanner(HomeBanner? banner)
     {
-        Notice.Visibility = banner is null ? Visibility.Collapsed : Visibility.Visible;
+        Motion.Show(Notice, banner is not null, atOnce: true);
         if (banner is not null)
         {
             NoticeTitle.Text = banner.Title;

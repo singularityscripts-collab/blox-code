@@ -148,6 +148,7 @@ public partial class ToolsPage : UserControl
             Add(report.Edge, report.Region is { } region ? L.F($"Roblox in {L.T(region.City)}") : "Roblox");
             CheckNumbers.Visibility = CheckNumbers.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             CheckResult.Visibility = Visibility.Visible;
+            Motion.Enter(CheckResult);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -219,6 +220,7 @@ public partial class ToolsPage : UserControl
 
     private void RefreshTimers()
     {
+        using var rows = Motion.Remake(TimerList);
         TimerList.Children.Clear();
         foreach (var timer in Tools.Current.Timers)
         {
@@ -261,7 +263,7 @@ public partial class ToolsPage : UserControl
             : !int.TryParse(TimerMinutes.Text.Trim(), out int minutes) || minutes is < 1 or > Tools.MaxMinutes ? L.T("Write the minutes, from 1 to 1440.")
             : null;
         TimerProblem.Text = problem ?? "";
-        TimerProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        Motion.Show(TimerProblem, problem is not null, atOnce: true);
         if (problem is not null || _timerGame is not { } game)
             return;
 
@@ -283,6 +285,7 @@ public partial class ToolsPage : UserControl
 
     private void RefreshNotes()
     {
+        using var rows = Motion.Remake(NoteList);
         NoteList.Children.Clear();
         foreach (var note in Tools.Current.Notes)
         {
@@ -340,7 +343,7 @@ public partial class ToolsPage : UserControl
     {
         if (!_ready)
             return;
-        BarChoices.Visibility = BarOn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        Motion.Show(BarChoices, BarOn.IsChecked == true);
         Change(d => (d.Bar.On, d.Bar.Clock, d.Bar.Session, d.Bar.Cpu, d.Bar.Memory, d.Bar.Battery) = (BarOn.IsChecked == true, BarClock.IsChecked == true,
             BarSession.IsChecked == true, BarCpu.IsChecked == true, BarMemory.IsChecked == true, BarBattery.IsChecked == true));
     }
@@ -349,6 +352,7 @@ public partial class ToolsPage : UserControl
 
     private void RefreshWatched()
     {
+        using var rows = Motion.Remake(WatchList);
         WatchList.Children.Clear();
         foreach (var game in Tools.Current.Watched)
             WatchList.Children.Add(Line(GameHistory.PlainName(game.Game),
@@ -528,6 +532,7 @@ public partial class ToolsPage : UserControl
         // Closed since: nothing to let go.
         if (Tools.Current.FixedWindows.Any(w => !FixedWindows.IsStill(w)))
             Tools.Update(d => d.FixedWindows.RemoveAll(w => !FixedWindows.IsStill(w)));
+        using var rows = Motion.Remake(FixedList);
         FixedList.Children.Clear();
         foreach (var window in Tools.Current.FixedWindows)
         {
@@ -608,7 +613,7 @@ public partial class ToolsPage : UserControl
             toggle.Unchecked += (_, _) => turn(false);
         }
 
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12), Tag = title };
         var says = label is null ? null : new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, -4, 0) }.Styled("Text.Muted");
         foreach (var piece in new UIElement?[] { remove, toggle, says, extra })
             if (piece is not null)

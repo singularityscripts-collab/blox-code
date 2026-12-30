@@ -3,7 +3,15 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
-## 1.21.0 — Nada se perde
+## 1.21.0 — Nada se perde, e as telas se mexem
+
+### Animações
+
+- **Estatísticas:** as barras crescem até o tempo que você jogou.
+- **Início:** o jogo que você fixa vai andando até o lugar dele.
+- **Servidores, temporizadores, anotações e avisos** entram e saem com um movimento curto. No estilo Fase do Bit, em
+  passos de pixel.
+- Quem desligou as animações em Aparência continua sem nenhuma.
 
 ### Consertado
 

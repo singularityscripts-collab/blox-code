@@ -69,6 +69,7 @@ public partial class StatsPage : UserControl
         var top = report.TopGames.Take(8).ToList();
         foreach (var game in top)
             TopGames.Children.Add(GameRow(game, top[0].Time.TotalSeconds));
+        Motion.Meters(TopGames);
     }
 
     private static Visibility Show(bool yes) => yes ? Visibility.Visible : Visibility.Collapsed;
@@ -148,6 +149,7 @@ public partial class StatsPage : UserControl
             Panel.SetZIndex(label, 1);
             DayChart.Children.Add(label);
         }
+        Motion.Build(DayChart.Children.OfType<Border>().Select(column => (FrameworkElement)column.Child));
         DaysSection.Title = Days is null ? L.T("The last 30 days") : L.T("Every day");
         ChartStart.Text = days.Count > 0 ? days[0].Day.ToString("d MMM") : "";
     }
