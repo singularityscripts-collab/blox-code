@@ -151,6 +151,9 @@ public partial class ServerBrowserWindow : Window
     {
         if (!_ready || sender is not RadioButton { IsChecked: true })
             return;
+        // Avalonia says that one was chosen before it lets go of the one before; with both checked the order was the old one's.
+        foreach (var choice in new[] { SortFull, SortEmpty, SortPing })
+            choice.IsChecked = choice == sender;
         // Players sort on Roblox's side (its order decides which servers come first); ping sorts what's loaded.
         if (sender == SortPing && _servers.Count > 0)
             Render();

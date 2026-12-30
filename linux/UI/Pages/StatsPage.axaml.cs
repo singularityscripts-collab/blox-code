@@ -34,8 +34,12 @@ public partial class StatsPage : UserControl
 
     private void OnPeriod(object? sender, RoutedEventArgs e)
     {
-        if (_ready && sender is RadioButton { IsChecked: true })
-            Render();
+        if (!_ready || sender is not RadioButton { IsChecked: true })
+            return;
+        // Avalonia says that one was chosen before it lets go of the one before: with both checked, "Month" showed the week.
+        foreach (var choice in new[] { PeriodWeek, PeriodMonth, PeriodAll })
+            choice.IsChecked = choice == sender;
+        Render();
     }
 
     private void Render()
