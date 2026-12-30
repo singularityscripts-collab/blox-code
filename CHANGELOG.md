@@ -3,6 +3,20 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.20.0 — O Linux alcança o Windows
+
+### Novo no Linux
+
+- **Jogos fixados:** fixe um jogo no Início, pelo link ou pelo botão "...", e ele fica sempre na frente.
+- **Estatísticas:** quanto você jogou por dia, por semana e por mês, e em quais jogos.
+- **Escolher o servidor:** veja a lista de servidores de um jogo e entre no que preferir.
+- **Perfis de Fast Flags:** guarde um conjunto com nome e troque quando quiser.
+- **Backup:** salve suas configurações, Fast Flags e mods em um arquivo, e restaure depois.
+
+### Consertado
+
+- **Linux:** em uma janela pequena, o nome de um jogo não é mais cortado no meio de uma palavra.
+
 ## 1.19.1 — A barrinha fica presa no Roblox
 
 ### Consertado

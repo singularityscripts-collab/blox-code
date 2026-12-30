@@ -226,7 +226,7 @@ public partial class HomeManual : HomePage
         if (Strip.IsVisible)
             height -= Strip.Height;
 
-        double second = narrow ? 260 : 332;
+        double second = narrow ? 300 : 332;
         if (Second.Width.Value != second)
         {
             Second.Width = new GridLength(second);
