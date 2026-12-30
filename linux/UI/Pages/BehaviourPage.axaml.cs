@@ -147,7 +147,10 @@ public partial class BehaviourPage : UserControl
             Store.SaveSettings();
             bool personal = await MessageDialog.AskAsync(_window, L.T("Take your games and notes too?"), L.T("Your play time, game notes and timers can go in the file. Leave them out if you're giving it to someone else."), L.T("Take everything"), L.T("Only the setup"));
             if (await Files.SaveAsync(_window, L.T("Save your setup"), Backup.SuggestedName, "Zip", path => Backup.WriteAsync(path, personal)) is { } name)
+            {
                 BackupRow.Description = L.F($"Saved to {name}.");
+                Motion.Say(BackupRow);
+            }
         }
         catch (Exception ex)
         {

@@ -148,7 +148,7 @@
         <Setter Property="FocusAdorner" Value="{StaticResource Focus.Ring}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <ui:StyleBox x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Brush.BorderStrong}" Padding="{TemplateBinding Padding}">
+                <ui:StyleBox x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Brush.BorderStrong}" Padding="{TemplateBinding Padding}" IsPressed="{TemplateBinding IsPressed}">
                     <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </ui:StyleBox>
             </ControlTemplate>

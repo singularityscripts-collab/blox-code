@@ -37,6 +37,7 @@ public partial class HomeManual : HomePage
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
         _week = week;
+        using var tiles = Motion.Rebuilding(Games.ItemsPanelRoot, t => (t as GameTile)?.Game.Info.PlaceId, new Vector(0, -8), travels: true);
         Games.Items.Clear();
         foreach (var game in games)
         {
@@ -348,12 +349,14 @@ public sealed class GameTile : ListBoxItem
             ToolTip.SetTip(play, L.F($"Play {Game.Name}"));
             AutomationProperties.SetName(play, L.F($"Play {Game.Name}"));
             play.Click += (_, _) => Play?.Invoke(this, EventArgs.Empty);
+            Motion.Pop(play, new Vector(0, 6));
         }
         if (e.NameScope.Find<Button>("PART_More") is { } more)
         {
             ToolTip.SetTip(more, L.T("More options"));
             AutomationProperties.SetName(more, L.T("More options"));
             more.Click += (_, _) => ContextFlyout?.ShowAt(more);
+            Motion.Pop(more, new Vector(0, -6));
         }
     }
 

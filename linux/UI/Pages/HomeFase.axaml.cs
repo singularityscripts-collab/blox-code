@@ -42,15 +42,18 @@ public partial class HomeFase : HomePage
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
         _week = week;
+        // Pinned or unpinned just now, not only on another part.
+        var flags = _games.Where(g => g.Pinned).Select(g => g.Info.PlaceId).ToList();
         _games = games;
         int parts = Math.Max(1, (games.Count + InSight - 1) / InSight);
         _part = Math.Min(_part, parts - 1);
         MoreGames.IsVisible = parts > 1;
         MoreGames.Content = L.F($"More games ({_part + 1} of {parts})");
+        using var isles = Motion.Rebuilding(Isles, i => (i as GameIsle)?.Place, new Vector(0, 12), travels: true);
         Isles.Children.Clear();
         foreach (var game in games.Skip(_part * InSight).Take(InSight))
         {
-            var isle = new GameIsle(game) { ContextFlyout = MenuFor(game) };
+            var isle = new GameIsle(game, IsLoaded && flags.Contains(game.Info.PlaceId) != game.Pinned) { ContextFlyout = MenuFor(game) };
             isle.Click += (_, _) => Play(game);
             Isles.Children.Add(isle);
         }
@@ -231,17 +234,22 @@ public partial class HomeFase : HomePage
 public sealed class GameIsle : Button
 {
     private readonly HomeGame? _game;
+    private readonly bool _flag;
     private Isle? _parts;
     private (double Side, double Wide, double Tall, double Text, uint Seed) _size = (88, 128, 36, 18, 3);
 
-    public GameIsle(HomeGame? game)
+    /// <param name="flag">It was just pinned or unpinned: its flag goes up or down.</param>
+    public GameIsle(HomeGame? game, bool flag = false)
     {
-        _game = game;
+        (_game, _flag) = (game, flag);
         if (game is null)
             return;
         ToolTip.SetTip(this, $"{game.Details}\n{game.When}");
         AutomationProperties.SetName(this, L.F($"Play {game.Name}"));
     }
+
+    public long? Place => _game?.Info.PlaceId;
+    public bool Pinned => _game?.Pinned == true;
 
     /// <summary>The picture's side, the island's width and height, and how large its name is.</summary>
     public void Lay(double side, double wide, double tall, double text, uint seed)
@@ -281,7 +289,10 @@ public sealed class GameIsle : Button
             args.Handled = true;   // Or it would be a click on the island too, and play.
             ContextFlyout?.ShowAt((Control)sender!);
         };
+        Motion.Pop(_parts.More, new Vector(0, -8));
         Arrange();
+        if (_flag)
+            _parts.Art.MoveFlag();
         ShowPicture(_parts.Picture);
     }
 
@@ -296,7 +307,7 @@ public sealed class GameIsle : Button
         if (_parts is not var (art, picture, letter, name, more))
             return;
         var (side, wide, tall, text, seed) = _size;
-        art.Set(side, tall, seed, _game?.Pinned == true, empty: _game is null);
+        art.Set(side, tall, seed, Pinned, empty: _game is null);
         picture.Width = picture.Height = side - 8;
         picture.Margin = new Thickness(0, 4, 0, 0);
         letter.Text = _game?.Letter ?? "";
@@ -326,6 +337,8 @@ public sealed class IsleArt : ThemedElement
     private double _side, _tall;
     private uint _seed;
     private bool _pinned, _empty;
+    private bool _moving;   // Its flag, and how far below the top of the pole that is.
+    private double _low;
 
     public IsleArt() => RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
@@ -337,6 +350,14 @@ public sealed class IsleArt : ThemedElement
         (_side, _tall, _seed, _pinned, _empty) = (side, tall, seed, pinned, empty);
         InvalidateVisual();
     }
+
+    /// <summary>The flag goes up its pole, or down and away with it.</summary>
+    public void MoveFlag() => Motion.Run(this, 0, 200, t =>
+    {
+        _moving = t < 1;
+        _low = _moving ? Motion.Step(12 * (_pinned ? 1 - t : t)) : 0;
+        InvalidateVisual();
+    });
 
     public override void Render(DrawingContext dc)
     {
@@ -360,11 +381,11 @@ public sealed class IsleArt : ThemedElement
         s.Fill(x + 4, 0, _side - 8, _side, frame);
         s.Fill(x, 4, _side, _side - 4, frame);
         s.Fill(x + 4, 4, _side - 8, _side - 8, "Brush.SurfaceAlt");
-        if (_pinned)
+        if (_pinned || _moving)
         {
             // A little flag in the grass, beside the picture.
             s.Fill(4, _side - 20, 4, 20, "Brush.Ink");
-            s.Fill(8, _side - 20, 8, 8, "Scene.Petal");
+            s.Fill(8, _side - 20 + _low, 8, 8, "Scene.Petal");
         }
     }
 }

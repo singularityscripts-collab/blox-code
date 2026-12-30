@@ -34,8 +34,12 @@ public partial class StatsPage : UserControl
 
     private void OnPeriod(object? sender, RoutedEventArgs e)
     {
-        if (_ready && sender is RadioButton { IsChecked: true })
-            Render();
+        if (!_ready || sender is not RadioButton { IsChecked: true })
+            return;
+        // Avalonia says that one was chosen before it lets go of the one before: with both checked, "Month" showed the week.
+        foreach (var choice in new[] { PeriodWeek, PeriodMonth, PeriodAll })
+            choice.IsChecked = choice == sender;
+        Render();
     }
 
     private void Render()
@@ -56,6 +60,8 @@ public partial class StatsPage : UserControl
             return;
         }
 
+        using var numbers = Motion.Rebuilding(Numbers, c => Numbers.Children.IndexOf(c), default);
+        using var top = Motion.Rebuilding(TopGames, AutomationProperties.GetName, new Vector(12, 0), enters: true);
         var report = PlayStatsReport.Build(_history, Days, DateTime.UtcNow);
         bool played = report.Sessions > 0;
         Numbers.IsVisible = DaysSection.IsVisible = TopSection.IsVisible = played;
@@ -70,9 +76,9 @@ public partial class StatsPage : UserControl
         DrawDays(report);
 
         TopGames.Children.Clear();
-        var top = report.TopGames.Take(8).ToList();
-        foreach (var game in top)
-            TopGames.Children.Add(GameRow(game, top[0].Time.TotalSeconds));
+        var games = report.TopGames.Take(8).ToList();
+        foreach (var game in games)
+            TopGames.Children.Add(GameRow(game, games[0].Time.TotalSeconds));
     }
 
     private void OnEmptyButton(object? sender, RoutedEventArgs e) => _window.Navigate(Store.Settings.RememberGames ? "Home" : "Behaviour");
@@ -101,6 +107,7 @@ public partial class StatsPage : UserControl
             DayChart.Children.Add(place);
         }
         ChartStart.Text = DateTime.Now.AddDays(-6).ToString("d MMM");
+        Motion.Raise(DayChart);
     }
 
     /// <summary>One bar per day (the last 30 for "All time"), its height the time played that day; the tallest says how much that was.</summary>
@@ -153,6 +160,7 @@ public partial class StatsPage : UserControl
         }
         DaysSection.Title = Days is null ? L.T("The last 30 days") : L.T("Every day");
         ChartStart.Text = days.Count > 0 ? days[0].Day.ToString("d MMM") : "";
+        Motion.Raise(DayChart);
     }
 
     /// <summary>A game: its picture, name, time and how that compares with the first one. A click plays it.</summary>
@@ -184,6 +192,7 @@ public partial class StatsPage : UserControl
         ToolTip.SetTip(button, game.Sessions == 1 ? L.F($"Play {game.Name} (1 session)") : L.F($"Play {game.Name} ({game.Sessions} sessions)"));
         AutomationProperties.SetName(button, L.F($"Play {known.Name}"));
         mark[!IsVisibleProperty] = button[!IsPointerOverProperty];
+        Motion.Pop(mark, new Vector(-8, 0));
         button.Click += (_, _) => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.PlaceId}");
         ShowPicture(known, art);
         return button;
