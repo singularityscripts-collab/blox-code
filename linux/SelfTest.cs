@@ -252,6 +252,27 @@ public static class SelfTest
                 SafeFile.DeleteFolder(Path.Combine(Paths.Modifications, "content"));
             });
 
+            Check("damaged settings come back from their copy, and what the menu changes counts in the open game", () =>
+            {
+                Store.Settings.BreakReminderMinutes = 45;
+                Store.SaveSettings();
+                Store.Load();
+                File.WriteAllText(Paths.SettingsFile, "{ \"Pinned");
+                Store.Load();
+                Expect(Store.Settings.BreakReminderMinutes == 45 && Store.State.SettingsLost == SettingsLoss.Copy, "from the copy, and noted: " + Store.State.SettingsLost);
+                Store.State.SettingsLost = SettingsLoss.None;
+                Store.Settings.BreakReminderMinutes = 0;
+                Store.SaveSettings();
+                Store.SaveState();
+                Store.FollowSettings();
+                bool before = Store.Settings.ShowServerLocation;
+                File.WriteAllText(Paths.SettingsFile, File.ReadAllText(Paths.SettingsFile).Replace($"\"ShowServerLocation\": {(before ? "true" : "false")}", $"\"ShowServerLocation\": {(before ? "false" : "true")}"));
+                File.SetLastWriteTimeUtc(Paths.SettingsFile, DateTime.UtcNow.AddSeconds(5));
+                Expect(Store.FollowSettings() && Store.Settings.ShowServerLocation != before, "seen at once");
+                Store.Settings.ShowServerLocation = before;
+                Store.SaveSettings();
+            });
+
             Check("pinned games come first on Home, once each, and stay within what fits", () =>
             {
                 var now = DateTime.UtcNow;
@@ -262,7 +283,8 @@ public static class SelfTest
                 Expect(shown[0].Pinned && shown[1].Pinned && !shown[2].Pinned, "which are pinned");
                 Expect(shown[0].Info.JoinedAt != default && shown[1].When == L.T("pinned"), "a pinned game keeps when it was played");
                 var many = Enumerable.Range(100, 12).Select(i => new PinnedGame { PlaceId = i, Name = "P" + i });
-                Expect(UI.Pages.HomePage.GamesToShow(many, played).Count == 8, "twelve pinned games don't overflow Home");
+                var all = UI.Pages.HomePage.GamesToShow(many, played);
+                Expect(all.Count(g => g.Pinned) == 12 && all.Count == 16, "twelve pinned games are all there, with the last four played after them");
             });
 
             Check("another launcher's settings that aren't settings don't stop the import", () =>

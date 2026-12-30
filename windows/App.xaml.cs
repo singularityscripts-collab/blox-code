@@ -91,11 +91,33 @@ public partial class App : Application
         if (launch.Mode != LaunchMode.Uninstall)
             Installer.ReclaimLinksFromRoblox();
 
-        if (await FindUpdateAsync(launch) is { } update)
+        // On a slow network this takes seconds: a window says so, and goes on with what comes next.
+        BootstrapperWindow? opening = null;
+        var search = FindUpdateAsync(launch);
+        if (await Task.WhenAny(search, Task.Delay(400)) != search)
         {
-            BootstrapperWindow.ForUpdate(update, launch.ForwardArgs).Show();
+            opening = BootstrapperWindow.ForSearch();
+            opening.Show();
+        }
+        var update = await search;
+        if (opening is { IsClosed: true })
+        {
+            Shutdown();
+            return;
+        }
+        if (update is not null)
+        {
+            if (opening is not null)
+                opening.Update(update, launch.ForwardArgs);
+            else
+                BootstrapperWindow.ForUpdate(update, launch.ForwardArgs).Show();
             ShutdownMode = ShutdownMode.OnLastWindowClose;
             return;
+        }
+        if (opening is not null && (launch.Mode is not (LaunchMode.Player or LaunchMode.Studio) || (Store.Settings.ConfirmLaunches && !launch.Quiet)))
+        {
+            opening.Close();
+            opening = null;
         }
 
         switch (launch.Mode)
@@ -108,12 +130,24 @@ public partial class App : Application
                     Shutdown();
                     return;
                 }
-                new BootstrapperWindow(launch).Show();
+                if (opening is not null)
+                    opening.Launch(launch);
+                else
+                    new BootstrapperWindow(launch).Show();
                 break;
 
             case LaunchMode.Uninstall:
-                if (launch.Quiet || MessageDialog.Ask(null, L.T("Uninstall Blox Code?"),
-                        Installer.UninstallWarning, L.T("Uninstall"), L.T("Cancel"), danger: true))
+                bool robloxOpen = Installer.IsRobloxOpen();
+                if (launch.Quiet && robloxOpen)
+                {
+                    // Nobody to ask, and a game in progress isn't closed on anyone.
+                    Logger.Warn("App::Uninstall", "Roblox is open: nothing was removed");
+                    Shutdown(1);
+                    return;
+                }
+                if (launch.Quiet || (MessageDialog.Ask(null, L.T("Uninstall Blox Code?"),
+                        Installer.UninstallWarning, L.T("Uninstall"), L.T("Cancel"), danger: true)
+                    && (!robloxOpen || MessageDialog.Ask(null, L.T("Roblox is open"), Installer.RobloxOpenWarning, L.T("Close it and uninstall"), L.T("Cancel"), danger: true))))
                 {
                     Installer.Uninstall();
                 }
@@ -257,7 +291,7 @@ public partial class App : Application
 
     /// <summary>
     /// Every start of the installed copy asks GitHub for something newer. The check is capped at a
-    /// few seconds so a slow network never holds up a game launch.
+    /// few seconds so a slow network never holds up a game launch for long.
     /// </summary>
     private static async Task<UpdateInfo?> FindUpdateAsync(LaunchSettings launch)
     {

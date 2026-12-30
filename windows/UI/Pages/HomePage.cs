@@ -13,7 +13,7 @@ namespace BloxCode.UI.Pages;
 /// </summary>
 public abstract class HomePage : UserControl
 {
-    private const int MostGames = 8;
+    private const int MostGames = 8, RecentAfterPins = 4;
     private readonly MainWindow _window;
     private IReadOnlyList<HomeGame> _games = Array.Empty<HomeGame>();
 
@@ -167,11 +167,7 @@ public abstract class HomePage : UserControl
         try
         {
             var history = Store.Settings.RememberGames ? GameHistory.Load() : new();
-            var pinned = Store.Settings.PinnedGames
-                .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true))
-                .Take(MostGames).ToList();
-            var recent = GameHistory.Recent(MostGames, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
-            _games = pinned.Concat(recent).Take(MostGames).ToList();
+            _games = GamesToShow(Store.Settings.PinnedGames, history);
 
             var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
             WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : L.F($"{GameHistory.Duration(week.Total)} this week");
@@ -187,6 +183,15 @@ public abstract class HomePage : UserControl
             _games = Array.Empty<HomeGame>();
             ShowGames(_games, "");
         }
+    }
+
+    /// <summary>Every pinned game, or none could be unpinned; the last ones played take the places left, and a few come after a full page of pins.</summary>
+    public static List<HomeGame> GamesToShow(IEnumerable<PinnedGame> pins, List<PlayedGame> history)
+    {
+        var pinned = pins
+            .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true)).ToList();
+        var recent = GameHistory.Recent(MostGames + pinned.Count, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
+        return pinned.Concat(recent.Take(pinned.Count < MostGames ? MostGames - pinned.Count : RecentAfterPins)).ToList();
     }
 
     private void TogglePin(PlayedGame game, bool pinned)
@@ -295,6 +300,9 @@ public abstract class HomePage : UserControl
     {
         if (_updatedNotice is { } version)
             return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesFor(version) is null ? L.T("Got it") : L.T("What's new"));
+        if (Store.State.SettingsLost != SettingsLoss.None)
+            return new(L.T("Your settings file was damaged"), Store.State.SettingsLost == SettingsLoss.Copy
+                ? L.T("Blox Code used its copy. See if the last thing you changed is still there.") : L.T("Everything is back to the defaults. A backup can bring your setup back, in Settings."), L.T("Got it"));
         if (!Installer.IsInstalled)
             return new(L.T("Install Blox Code on this PC"), L.T("Then Roblox links open here."), L.T("Install"), AsksIcon: true);
         if (!Installer.IsDefaultLauncher)
@@ -339,6 +347,13 @@ public abstract class HomePage : UserControl
             if (NotesFor(version) is { } notes)
                 MessageDialog.Show(_window, L.F($"What's new in v{version}") + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
             _updatedNotice = null;
+            RefreshBanner();
+            return;
+        }
+        if (Store.State.SettingsLost != SettingsLoss.None)
+        {
+            Store.State.SettingsLost = SettingsLoss.None;
+            Store.SaveState();
             RefreshBanner();
             return;
         }

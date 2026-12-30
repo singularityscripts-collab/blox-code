@@ -336,6 +336,12 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         CleanupDownloadCache(Store.State.PackageHashes.Values.Concat(Store.State.StudioPackageHashes.Values));
     }
 
+    /// <summary>A connection that drops all the time still gets there, as long as each try brings this much.</summary>
+    private const long WorthGoingOn = 256 << 10;
+    private const int MostFailures = 4;
+    /// <summary>The wait after the first failure; twice that after the second, and so on. The tests don't wait.</summary>
+    public static TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
+
     /// <param name="onBytes">How much of the package is here so far.</param>
     /// <param name="onNetwork">How much just came over the network.</param>
     private async Task DownloadPackage(string versionGuid, Package package, Action<long> onBytes, Action<long> onNetwork, CancellationToken ct)
@@ -367,23 +373,51 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         }
 
         string url = Deployment.GetLocation($"/{versionGuid}-{package.Name}");
-        for (int attempt = 1; ; attempt++)
+        // What came before a connection dropped stays, even for the next launch: the rest is asked for from there.
+        string part = package.DownloadPath + ".part";
+        int failures = 0;   // In a row, without getting any further.
+        while (true)
         {
+            long had = 0, read = 0;
             try
             {
+                had = read = File.Exists(part) ? new FileInfo(part).Length : 0;
+                if (had >= package.PackedSize)
+                {
+                    // All of it came the last time, and something held the file it goes to.
+                    if (IsIntact(part, package))
+                    {
+                        File.Move(part, package.DownloadPath, overwrite: true);
+                        onBytes(package.PackedSize);
+                        return;
+                    }
+                    File.Delete(part);
+                    had = read = 0;
+                }
                 // HttpClient.Timeout stops counting once headers arrive, so a body that stalls would
                 // hang forever; this token is pushed forward on every chunk and fires on silence.
                 using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 stall.CancelAfter(StallTimeout);
 
-                using (var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stall.Token))
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                if (had > 0)
+                    request.Headers.Range = new(had, null);
+                using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token))
                 {
+                    if (response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+                        TryDelete(part);
                     response.EnsureSuccessStatusCode();
+                    // A server that sends all of it again is taken at its word.
+                    bool goesOn = had > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent && response.Content.Headers.ContentRange?.From == had;
+                    if (!goesOn)
+                        had = read = 0;
+                    else
+                        Logger.Info(ident, $"{package.Name} goes on from {had:N0} of {package.PackedSize:N0} bytes");
                     await using var source = await response.Content.ReadAsStreamAsync(stall.Token);
-                    await using var file = new FileStream(package.DownloadPath, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
+                    await using var file = new FileStream(part, goesOn ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, true);
 
                     var buffer = new byte[1 << 16];
-                    long read = 0, reported = 0;
+                    long reported = read;
                     int n;
                     while ((n = await source.ReadAsync(buffer, stall.Token)) > 0)
                     {
@@ -401,22 +435,28 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                     onBytes(read);
                 }
 
-                string hash = Md5Of(package.DownloadPath);
+                if (read < package.PackedSize)
+                    throw new IOException($"only {read:N0} of {package.PackedSize:N0} bytes came");
+                string hash = Md5Of(part);
                 if (hash != package.Signature)
                     throw new DamagedDownloadException($"Checksum mismatch for {package.Name}: expected {package.Signature}, got {hash}");
+                File.Move(part, package.DownloadPath, overwrite: true);
 
                 Logger.Info(ident, $"Downloaded {package.Name}");
                 return;
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                TryDelete(package.DownloadPath);
+                if (ex is DamagedDownloadException)
+                    TryDelete(part);   // There's no telling which piece of it is wrong.
+                bool further = ex is not DamagedDownloadException && read - had >= WorthGoingOn;
+                failures = further ? 1 : failures + 1;
                 string reason = ex is OperationCanceledException ? $"no data for {StallTimeout.TotalSeconds:0}s" : ex.Message;
-                if (attempt >= 3)
-                    throw new HttpRequestException($"Couldn't download {package.Name} after 3 attempts ({reason})", ex);
+                if (failures >= MostFailures)
+                    throw new HttpRequestException($"Couldn't download {package.Name} after {MostFailures} attempts without getting any further ({reason})", ex);
 
-                Logger.Warn(ident, $"Attempt {attempt} for {package.Name} failed: {reason}");
-                await Task.Delay(TimeSpan.FromSeconds(attempt * 2), ct);
+                Logger.Warn(ident, $"{package.Name} stopped at {read:N0} bytes ({failures} in a row): {reason}");
+                await Task.Delay(failures * RetryDelay, ct);
             }
         }
     }

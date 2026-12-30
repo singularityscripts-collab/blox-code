@@ -2964,6 +2964,246 @@ if (Environment.GetEnvironmentVariable("BUGHUNT_UI") == "tools")
     Check("T10", "ao vivo: barrinha sobre um Roblox de mentira, mudo ao trocar de janela, janela fixa e microfone", () => LiveTools.Run(sandbox, Expect));
 
 
+// ================= Os dez consertos da 1.21 =================
+
+Check("Z1", "backup leva tempo de jogo, anotações e temporizadores só quando a pessoa quer, e junta com os que já existem", () =>
+{
+    Store.Load();
+    string all = Path.Combine(sandbox, "tudo.zip"), setup = Path.Combine(sandbox, "so-config.zip");
+    var day = new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
+    GameHistory.Clear();
+    GameHistory.Merge(new[]
+    {
+        new PlayedGame { PlaceId = 41, Name = "Quarenta e um", JoinedAt = day, LeftAt = day.AddHours(2), IconUrl = "https://tr.rbxcdn.com/a.png" },
+        new PlayedGame { PlaceId = 42, Name = "Quarenta e dois", JoinedAt = day.AddDays(1), LeftAt = day.AddDays(1).AddHours(1), IconUrl = "https://espiao.example/a.png" },
+    });
+    GameNotes.Write(41, "a senha da porta é 1234");
+    Tools.Update(d => { d.Timers.Clear(); d.Timers.Add(new GameTimer { PlaceId = 41, Name = "Chefe", Minutes = 25 }); d.RobloxVolume = 30; });
+    Backup.WriteAsync(all).GetAwaiter().GetResult();
+    Backup.WriteAsync(setup, personal: false).GetAwaiter().GetResult();
+    using (var zip = System.IO.Compression.ZipFile.OpenRead(setup))
+        Expect(!zip.Entries.Any(e => e.FullName is Backup.HistoryEntry or Backup.ToolsEntry || e.FullName.StartsWith(Backup.NotesFolder)), "o backup só da configuração levou coisas pessoais");
+
+    GameHistory.Clear();
+    GameHistory.Merge(new[] { new PlayedGame { PlaceId = 43, Name = "Deste PC", JoinedAt = day.AddDays(2), LeftAt = day.AddDays(2).AddHours(1) } });
+    GameNotes.Delete(41);
+    Tools.Update(d => { d.Timers.Clear(); d.Timers.Add(new GameTimer { PlaceId = 43, Name = "Meu", Minutes = 5 }); d.RobloxVolume = 80; });
+    var result = Backup.RestoreAsync(all).GetAwaiter().GetResult();
+    var visits = GameHistory.LoadAll();
+    Expect(result is { Visits: 2, Notes: 1 } && visits.Select(v => v.PlaceId).SequenceEqual(new long[] { 43, 42, 41 }), $"{result}; {string.Join(",", visits.Select(v => v.PlaceId))}");
+    Expect(visits[2].Played == TimeSpan.FromHours(2) && visits[2].IconUrl is not null && visits[1].IconUrl is null, "tempo ou imagem de fora");
+    Expect(GameNotes.Read(41).Text?.Contains("1234") == true, "a anotação não voltou");
+    Expect(Tools.Current.Timers.Select(t => t.Name).Order().SequenceEqual(new[] { "Chefe", "Meu" }) && Tools.Current.RobloxVolume == 80, "temporizadores, ou mexeu no volume deste PC");
+    Expect(Backup.RestoreAsync(all).GetAwaiter().GetResult().Visits == 0 && GameHistory.LoadAll().Count == 3, "restaurar duas vezes conta o tempo em dobro");
+    GameHistory.Clear();
+    GameNotes.Delete(41);
+    Tools.Update(d => { d.Timers.Clear(); d.RobloxVolume = null; });
+});
+
+Check("Z2", "backup com mods demais avisa ao salvar, e o que foi salvo sempre pode ser restaurado", () =>
+{
+    string path = Path.Combine(sandbox, "muitos.zip"), folder = Path.Combine(Paths.Modifications, "content", "muitos");
+    int limit = Backup.MaxFiles;
+    Directory.CreateDirectory(folder);
+    for (int i = 0; i < 12; i++)
+        File.WriteAllText(Path.Combine(folder, i + ".txt"), "x");
+    try
+    {
+        Backup.MaxFiles = 5;
+        try { Backup.WriteAsync(path).GetAwaiter().GetResult(); throw new Exception("salvou um backup que não dá para restaurar"); }
+        catch (InvalidDataException ex) { Expect(ex.Message.Contains("mods"), ex.Message); }
+        Expect(!File.Exists(path), "deixou um arquivo pela metade");
+        Backup.MaxFiles = limit;
+        Expect(limit >= 100_000, "o limite continua baixo");
+        Backup.WriteAsync(path).GetAwaiter().GetResult();
+        Expect(Backup.RestoreAsync(path).GetAwaiter().GetResult().Mods >= 12, "não restaurou");
+    }
+    finally { Backup.MaxFiles = limit; Directory.Delete(folder, recursive: true); }
+});
+
+Check("Z3", "o histórico guarda todas as visitas: as antigas saem do arquivo pequeno e continuam nas estatísticas", () =>
+{
+    GameHistory.Clear();
+    var start = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    // As if they were already there, then one join more.
+    File.WriteAllText(GameHistory.FilePath, JsonSerializer.Serialize(Enumerable.Range(0, 400).Select(i => new PlayedGame
+        { PlaceId = 100 + i % 3, Name = "Jogo", JobId = "j" + i, JoinedAt = start.AddHours(400 - i), LeftAt = start.AddHours(400 - i).AddMinutes(30) })));
+    for (int i = 0; i < 150; i++)
+    {
+        var visit = new GameSession(100, "novo" + i, "1.2.3.4", ServerKind.Public, null, start.AddDays(30).AddHours(i));
+        if (i is 0 or 149)
+        {
+            GameHistory.Joined(visit, null);
+            GameHistory.Left(visit, visit.JoinedAt.AddMinutes(30));
+        }
+    }
+    var all = GameHistory.LoadAll();
+    Expect(all.Count == 402 && all.Aggregate(TimeSpan.Zero, (t, g) => t + g.Played) == TimeSpan.FromMinutes(30 * 402), $"{all.Count} visitas guardadas");
+    Expect(GameHistory.Load().Count <= GameHistory.MaxEntries && File.Exists(GameHistory.OlderPath), "o arquivo pequeno cresceu");
+    Expect(PlayStatsReport.Build(all, null, start.AddDays(60)).Total.TotalHours > 200, "a página de estatísticas perdeu horas");
+    GameHistory.Forget(101);
+    Expect(GameHistory.LoadAll().All(g => g.PlaceId != 101), "esquecer um jogo deixou as visitas antigas dele");
+    File.WriteAllText(GameHistory.OlderPath, "{ quebrado");
+    Expect(GameHistory.LoadAll().Count == GameHistory.Load().Count, "o arquivo antigo estragado derrubou o resto");
+    GameHistory.Clear();
+    Expect(GameHistory.LoadAll().Count == 0 && !File.Exists(GameHistory.OlderPath), "limpar deixou visitas");
+});
+
+Check("Z4", "todos os jogos fixados aparecem na Início, mesmo mais de oito", () =>
+{
+    var now = DateTime.UtcNow;
+    var played = Enumerable.Range(1, 10).Select(i => new PlayedGame { PlaceId = i, Name = "Jogo " + i, JoinedAt = now.AddHours(-i), LeftAt = now.AddHours(-i).AddMinutes(5) }).ToList();
+    var pins = Enumerable.Range(100, 12).Select(i => new PinnedGame { PlaceId = i, Name = "F" + i }).ToList();
+    var shown = BloxCode.UI.Pages.HomePage.GamesToShow(pins, played);
+    Expect(pins.All(p => shown.Any(g => g.Pinned && g.Info.PlaceId == p.PlaceId)), "sumiram fixados: " + shown.Count);
+    Expect(shown.Count(g => !g.Pinned) == 4 && shown.Take(12).All(g => g.Pinned), "os jogados há pouco deviam vir depois");
+    Expect(BloxCode.UI.Pages.HomePage.GamesToShow(pins.Take(2), played).Count == 8, "com dois fixados cabem oito no total");
+});
+
+Check("Z5", "download que cai continua de onde parou, e um pedaço estragado começa de novo", () =>
+{
+    var delay = Bootstrapper.RetryDelay;
+    Bootstrapper.RetryDelay = TimeSpan.Zero;
+    byte[] content = new byte[3_000_000];
+    new Random(5).NextBytes(content);
+    string sum = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content));
+    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    Directory.CreateDirectory(Paths.Downloads);
+    (long Sent, int Asked, long Last, Exception? Error) Run(Package package, Func<HttpRequestMessage, int, (long From, long Length, bool Ranged)> answer, bool other = false)
+    {
+        long sent = 0, last = 0;
+        int asked = 0;
+        using var http = new HttpClient(new Answers(request =>
+        {
+            var (from, length, ranged) = answer(request, ++asked);
+            sent += length;
+            // What it promises is the rest of the file; what comes is `length` of it, and then the line drops.
+            var body = new ByteArrayContent(content, (int)from, (int)length);
+            var reply = new HttpResponseMessage(ranged ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = body };
+            if (ranged)
+                body.Headers.ContentRange = new(from, content.Length - 1, content.Length);
+            return reply;
+        }));
+        Action<long> here = b => last = b, network = _ => { };
+        try
+        {
+            ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, here, network, CancellationToken.None })!).GetAwaiter().GetResult();
+            return (sent, asked, last, null);
+        }
+        catch (Exception ex) { return (sent, asked, last, ex); }
+    }
+    static long From(HttpRequestMessage r) => r.Headers.Range?.Ranges.Single().From ?? 0;
+    try
+    {
+        var package = new Package("RobloxApp.zip", sum, content.Length, content.Length);
+        string part = package.DownloadPath + ".part";
+        // It drops every 400 KB: seven times, more than the three tries there were.
+        var r = Run(package, (q, _) => (From(q), Math.Min(400_000, content.Length - From(q)), q.Headers.Range is not null));
+        Expect(r.Error is null && File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não terminou: " + r.Error?.Message);
+        Expect(r.Sent == content.Length && r.Last == content.Length && r.Asked == 8 && !File.Exists(part), $"baixou {r.Sent:N0} de {content.Length:N0} em {r.Asked} pedidos");
+        File.Delete(package.DownloadPath);
+
+        // A server that doesn't know how to go on sends all of it again.
+        File.WriteAllBytes(part, content[..1000]);
+        r = Run(package, (_, _) => (0, content.Length, false));
+        Expect(r.Error is null && File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "servidor sem retomada: " + r.Error?.Message);
+        File.Delete(package.DownloadPath);
+
+        // What was left from the last time is wrong.
+        File.WriteAllBytes(part, new byte[500_000]);
+        r = Run(package, (q, _) => (From(q), content.Length - From(q), q.Headers.Range is not null));
+        Expect(r.Error is null && r.Asked == 2 && File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "pedaço estragado: " + r.Error?.Message);
+        File.Delete(package.DownloadPath);
+
+        // Nothing comes: it gives up, and what there was stays for the next launch.
+        File.WriteAllBytes(part, content[..700_000]);
+        r = Run(package, (q, _) => (From(q), 0, true));
+        Expect(r.Error is HttpRequestException && r.Asked == 4 && new FileInfo(part).Length == 700_000, $"{r.Error?.GetType().Name}, {r.Asked} pedidos");
+        File.Delete(part);
+    }
+    finally { Bootstrapper.RetryDelay = delay; }
+});
+
+Check("Z6", "configurações estragadas: volta a cópia, e a pessoa fica sabendo", () =>
+{
+    Store.Load();
+    Store.Settings.PinnedGames = new() { new PinnedGame { PlaceId = 7, Name = "Sete" } };
+    Store.SaveSettings();
+    Store.Load();
+    File.WriteAllText(Paths.SettingsFile, "{ \"PinnedGames\": [ {\"Pla");
+    Store.Load();
+    Expect(Store.Settings.PinnedGames.SingleOrDefault()?.PlaceId == 7 && Store.State.SettingsLost == SettingsLoss.Copy, "não usou a cópia: " + Store.State.SettingsLost);
+    Expect(File.ReadAllText(Paths.SettingsFile + ".corrupt").StartsWith("{ \"PinnedGames\": [ {\"Pla"), "o arquivo estragado não ficou guardado");
+    Store.Load();
+    Expect(Store.Settings.PinnedGames.Count == 1 && Store.State.SettingsLost == SettingsLoss.Copy, "o aviso devia ficar até a pessoa ver");
+
+    File.WriteAllText(Paths.SettingsFile, "estragado");
+    File.WriteAllText(Paths.SettingsFile + ".bak", "estragado também");
+    Store.Load();
+    Expect(Store.Settings.PinnedGames.Count == 0 && Store.State.SettingsLost == SettingsLoss.Defaults, "sem cópia, o aviso é outro");
+    Store.State.SettingsLost = SettingsLoss.None;
+    Store.SaveState();
+    Store.Load();
+    Expect(Store.State.SettingsLost == SettingsLoss.None, "o aviso voltou depois de visto");
+});
+
+Check("Z7", "o que muda na tela com o jogo aberto vale na hora", () =>
+{
+    Store.Load();
+    Store.Settings.BreakReminderMinutes = 0;
+    Store.Settings.ShowServerLocation = false;
+    Store.Settings.DiscordRichPresence = false;
+    Store.SaveSettings();
+    Store.FollowSettings();
+    Expect(!Store.FollowSettings(), "leu de novo sem nada ter mudado");
+    var json = JsonNode.Parse(File.ReadAllText(Paths.SettingsFile))!;
+    (json["BreakReminderMinutes"], json["ShowServerLocation"], json["DiscordRichPresence"], json["Accent"]) = (30, true, true, "Rose");
+    var accent = Store.Settings.Accent;
+    File.WriteAllText(Paths.SettingsFile, json.ToJsonString());
+    File.SetLastWriteTimeUtc(Paths.SettingsFile, DateTime.UtcNow.AddSeconds(5));
+    Expect(Store.FollowSettings() && Store.Settings is { BreakReminderMinutes: 30, ShowServerLocation: true, DiscordRichPresence: true } && Store.Settings.Accent == accent, "não viu a mudança do outro processo");
+
+    var t0 = new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
+    var reminder = new BreakReminder(TimeSpan.Zero);
+    var fired = new List<int>();
+    for (int m = 0; m <= 200; m++)
+    {
+        if (m == 40) reminder.Every = TimeSpan.FromMinutes(60);   // Turned on 40 minutes in: those count.
+        if (m == 130) reminder.Every = TimeSpan.FromMinutes(90);  // Two hours already said; the next is at three.
+        if (reminder.Tick(true, t0.AddMinutes(m), out _))
+            fired.Add(m);
+    }
+    Expect(fired.SequenceEqual(new[] { 60, 120, 180 }), "avisos em: " + string.Join(", ", fired));
+    Store.Settings.BreakReminderMinutes = 0;
+    Store.Settings.ShowServerLocation = Store.Settings.DiscordRichPresence = false;
+    Store.SaveSettings();
+});
+
+Check("Z9", "desinstalar: vê o Roblox aberto, fecha o que roda da pasta e insiste até a pasta sumir", () =>
+{
+    string roblox = Path.Combine(Paths.Base, "Versions", "version-00000000000000e9", "RobloxPlayerBeta.exe");
+    Expect(!Installer.IsRobloxOpen(), "disse que o Roblox estava aberto");
+    using (var game = RunCopyOfPing(roblox, 60))
+    {
+        Expect(Installer.IsRobloxOpen(), "não viu o Roblox aberto");
+        Installer.CloseRunning();
+        Expect(game.HasExited && !Installer.IsRobloxOpen(), "não fechou");
+    }
+    Directory.Delete(Path.GetDirectoryName(roblox)!, recursive: true);
+
+    // A file in use for longer than one try takes.
+    string folder = Path.Combine(sandbox, "pasta com espaço & cia"), file = Path.Combine(folder, "a", "preso.txt");
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(file, "x");
+    var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+    using var cmd = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Installer.RemovalCommand(folder)) { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory })!;
+    Thread.Sleep(4500);
+    bool waited = Directory.Exists(folder);
+    held.Dispose();
+    Expect(cmd.WaitForExit(12000), "não terminou");
+    Expect(waited && !Directory.Exists(folder), "sobrou a pasta");
+});
+
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }
 return bugs;

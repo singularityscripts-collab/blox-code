@@ -10,7 +10,7 @@ namespace BloxCode.UI;
 
 public partial class BootstrapperWindow : Window
 {
-    private readonly LaunchSettings? _launch;
+    private LaunchSettings? _launch;
     private readonly CancellationTokenSource _cts = new();
     private readonly DispatcherTimer _ticker = new() { Interval = TimeSpan.FromMilliseconds(130) };
     private readonly OpeningView _view = OpeningView.For(Store.Settings.LaunchTheme);
@@ -39,9 +39,32 @@ public partial class BootstrapperWindow : Window
     public static BootstrapperWindow ForUpdate(UpdateInfo update, string[] forwardArgs)
     {
         var window = new BootstrapperWindow();
-        window.SetVersion($"Blox Code {Updater.Current} → {update.Version}");
-        window.Loaded += async (_, _) => await window.RunUpdateAsync(update, forwardArgs);
+        window.Loaded += (_, _) => window.Update(update, forwardArgs);
         return window;
+    }
+
+    /// <summary>While Blox Code asks for a newer version; <see cref="Launch"/> or <see cref="Update"/> goes on in the same window.</summary>
+    public static BootstrapperWindow ForSearch()
+    {
+        var window = new BootstrapperWindow();
+        window.Present(new OpeningState(L.T("Looking for a newer Blox Code")));
+        return window;
+    }
+
+    /// <summary>Closed, or on its way out: "Cancel" was chosen.</summary>
+    public bool IsClosed => _closed || _cts.IsCancellationRequested;
+
+    public async void Launch(LaunchSettings launch)
+    {
+        _launch = launch;
+        Present(new OpeningState(L.T("Connecting to Roblox")));
+        await RunAsync();
+    }
+
+    public async void Update(UpdateInfo update, string[] forwardArgs)
+    {
+        SetVersion($"Blox Code {Updater.Current} → {update.Version}");
+        await RunUpdateAsync(update, forwardArgs);
     }
 
     private async Task RunUpdateAsync(UpdateInfo update, string[] forwardArgs)

@@ -253,12 +253,64 @@ public static class Installer
 
     /// <summary>What uninstalling takes with it: the whole BloxCode folder, so the mods and settings too.</summary>
     public static string UninstallWarning =>
-        L.F($"This removes Blox Code, its shortcuts and the Roblox files it downloaded, along with your settings, Fast Flags and mods (the files in {Paths.Modifications}). Copy anything you want to keep first.");
+        L.F($"This removes Blox Code, its shortcuts and the Roblox files it downloaded, along with your settings, Fast Flags, mods (the files in {Paths.Modifications}), play time, game notes and timers. To keep them, make a backup in Settings first.");
+
+    public static string RobloxOpenWarning =>
+        L.T("Its files can't be removed while it's running. Uninstalling closes it now; anything not saved in Roblox Studio is lost.");
+
+    /// <summary>What runs from Blox Code's folder besides this process: Roblox, and Blox Code watching a game.</summary>
+    private static List<Process> StillRunning()
+    {
+        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Paths.Base)) + Path.DirectorySeparatorChar;
+        var running = new List<Process>();
+        foreach (var process in Process.GetProcesses())
+        {
+            if (process.Id != Environment.ProcessId && WindowsOptimizerSystem.PathOf(process.Id) is { } file && file.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+                running.Add(process);
+            else
+                process.Dispose();
+        }
+        return running;
+    }
+
+    private static bool IsBloxCode(Process process) => process.ProcessName.StartsWith("BloxCode", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Roblox or Studio is open from the folder that uninstalling removes.</summary>
+    public static bool IsRobloxOpen()
+    {
+        var running = StillRunning();
+        bool open = running.Any(p => !IsBloxCode(p));
+        running.ForEach(p => p.Dispose());
+        return open;
+    }
+
+    /// <summary>Closes what would keep files of the folder in use. Blox Code first: the one watching a game would note its end, and make the folder again.</summary>
+    public static void CloseRunning()
+    {
+        foreach (var process in StillRunning().OrderByDescending(IsBloxCode))
+            using (process)
+                try
+                {
+                    Logger.Info("Installer::CloseRunning", $"Closing {process.ProcessName} ({process.Id})");
+                    process.Kill();
+                    process.WaitForExit(3000);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { Logger.Warn("Installer::CloseRunning", ex.Message); }
+    }
+
+    /// <summary>
+    /// Removes the folder once this process is gone. `timeout` refuses to run without a console, so ping
+    /// is the delay. What is still in use (an antivirus looking at it, Roblox's web view closing) gets
+    /// more tries, for about a minute and a half.
+    /// </summary>
+    public static string RemovalCommand(string folder) =>
+        $"/d /c ping -n 4 127.0.0.1 >nul & for /L %i in (1,1,30) do @if exist \"{folder}\" (rmdir /S /Q \"{folder}\" 2>nul & if exist \"{folder}\" ping -n 4 127.0.0.1 >nul)";
 
     public static void Uninstall()
     {
         const string ident = "Installer::Uninstall";
 
+        CloseRunning();
         // While the notes on what to put back still exist.
         try { Optimizer.RestoreSystem(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
 
@@ -277,10 +329,10 @@ public static class Installer
         // Junctions first, so nothing can walk through them into the version folders.
         try { MultiInstance.RemoveIdleJunctions(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
         Logger.Info(ident, "Removing install folder after exit");
+        Store.Uninstalled = true;   // Nothing is saved on the way out: that would make the folder again.
 
-        // The running exe can't delete itself, so let cmd wait for us to exit first. `timeout` refuses
-        // to run without a console (and `&&` would then skip the delete), so ping is the delay.
-        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c ping -n 6 127.0.0.1 >nul & rmdir /S /Q \"{Paths.Base}\"")
+        // The running exe can't delete itself, so cmd does it after we exit.
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), RemovalCommand(Paths.Base))
         {
             CreateNoWindow = true,
             UseShellExecute = false,

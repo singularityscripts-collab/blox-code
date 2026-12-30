@@ -123,7 +123,7 @@ public partial class BehaviourPage : UserControl
     private async void OnUninstall(object? sender, RoutedEventArgs e)
     {
         if (!await MessageDialog.AskAsync(_window, L.T("Uninstall Blox Code?"),
-                L.T("This removes Blox Code, its menu entry, its settings and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay."),
+                DesktopIntegration.UninstallWarning,
                 L.T("Uninstall"), L.T("Cancel"), danger: true))
             return;
 
@@ -145,7 +145,8 @@ public partial class BehaviourPage : UserControl
         try
         {
             Store.SaveSettings();
-            if (await Files.SaveAsync(_window, L.T("Save your setup"), Backup.SuggestedName, "Zip", Backup.WriteAsync) is { } name)
+            bool personal = await MessageDialog.AskAsync(_window, L.T("Take your games and notes too?"), L.T("Your play time, game notes and timers can go in the file. Leave them out if you're giving it to someone else."), L.T("Take everything"), L.T("Only the setup"));
+            if (await Files.SaveAsync(_window, L.T("Save your setup"), Backup.SuggestedName, "Zip", path => Backup.WriteAsync(path, personal)) is { } name)
                 BackupRow.Description = L.F($"Saved to {name}.");
         }
         catch (Exception ex)
@@ -170,6 +171,7 @@ public partial class BehaviourPage : UserControl
                 SystemLanguage.Use(Store.Settings.Language);
                 bool remade = ThemeManager.Apply(Store.Settings.Theme) || portuguese != L.IsPortuguese;
                 await MessageDialog.ShowAsync(_window, L.T("Setup restored"), L.F($"{result.Settings} settings, {result.Flags} Fast Flags and {result.Mods} mod files are back.")
+                    + (result.Visits + result.Notes > 0 ? L.T(" Your play time and game notes came too.") : "")
                     + (result.SkippedFlags > 0 ? L.F($" {result.SkippedFlags} invalid flags were left out.") : "")
                     + (result.SkippedMods > 0 ? L.F($" {result.SkippedMods} files that aren't safe as mods were left out.") : "")
                     + L.F($"\n\nHow things were before: {Backup.BeforeRestore}"));

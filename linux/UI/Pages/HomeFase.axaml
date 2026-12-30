@@ -69,6 +69,9 @@
             </Button>
         </Canvas>
         <Canvas x:Name="Isles" />
+        <Canvas>
+            <Button x:Name="MoreGames" Theme="{DynamicResource Button.Chip}" MinHeight="24" Padding="12,0" Click="OnMoreGames" />
+        </Canvas>
 
         <!-- Underground -->
         <Grid x:Name="Under" VerticalAlignment="Top" Margin="40,0" ColumnDefinitions="*,80,*">

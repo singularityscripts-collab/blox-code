@@ -109,10 +109,35 @@ public partial class App : Application
         if (launch.Mode != LaunchMode.Uninstall)
             await DesktopIntegration.ReclaimLinksFromSoberAsync();
 
-        if (await FindUpdateAsync(launch) is { } update)
+        // On a slow network this takes seconds: a window says so, and goes on with what comes next.
+        LaunchWindow? opening = null;
+        var search = FindUpdateAsync(launch);
+        if (await Task.WhenAny(search, Task.Delay(400)) != search)
         {
-            Show(LaunchWindow.ForUpdate(update, launch.ForwardArgs));
+            opening = LaunchWindow.ForSearch();
+            opening.Show();
+        }
+        var update = await search;
+        if (opening is { IsClosed: true })
+        {
+            Exit();
             return;
+        }
+        if (update is not null)
+        {
+            if (opening is null)
+                Show(LaunchWindow.ForUpdate(update, launch.ForwardArgs));
+            else
+            {
+                CloseWithLastWindow();
+                opening.Update(update, launch.ForwardArgs);
+            }
+            return;
+        }
+        if (opening is not null && (launch.Mode != LaunchMode.Player || (Store.Settings.ConfirmLaunches && !launch.Quiet)))
+        {
+            opening.Close();
+            opening = null;
         }
 
         switch (launch.Mode)
@@ -124,12 +149,18 @@ public partial class App : Application
                     Exit();
                     return;
                 }
-                Show(LaunchWindow.ForLaunch(launch));
+                if (opening is null)
+                    Show(LaunchWindow.ForLaunch(launch));
+                else
+                {
+                    CloseWithLastWindow();
+                    opening.Launch(launch);
+                }
                 break;
 
             case LaunchMode.Uninstall:
                 if (launch.Quiet || await MessageDialog.AskAsync(null, L.T("Uninstall Blox Code?"),
-                        L.T("This removes Blox Code, its menu entry and its mods from Sober. Sober itself, its settings and your Fast Flags in it stay."),
+                        DesktopIntegration.UninstallWarning,
                         L.T("Uninstall"), L.T("Cancel"), danger: true))
                 {
                     await DesktopIntegration.UninstallAsync();
@@ -258,6 +289,11 @@ public partial class App : Application
     public static void Show(Window window)
     {
         window.Show();
+        CloseWithLastWindow();
+    }
+
+    private static void CloseWithLastWindow()
+    {
         if (Desktop is { } desktop)
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
     }

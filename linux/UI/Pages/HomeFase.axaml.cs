@@ -34,11 +34,21 @@ public partial class HomeFase : HomePage
 
     // ===== The games =====
 
+    // The sky holds eight: the others come with the button over them.
+    private const int InSight = 8;
+    private IReadOnlyList<HomeGame> _games = Array.Empty<HomeGame>();
+    private int _part;
+
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
         _week = week;
+        _games = games;
+        int parts = Math.Max(1, (games.Count + InSight - 1) / InSight);
+        _part = Math.Min(_part, parts - 1);
+        MoreGames.IsVisible = parts > 1;
+        MoreGames.Content = L.F($"More games ({_part + 1} of {parts})");
         Isles.Children.Clear();
-        foreach (var game in games)
+        foreach (var game in games.Skip(_part * InSight).Take(InSight))
         {
             var isle = new GameIsle(game) { ContextFlyout = MenuFor(game) };
             isle.Click += (_, _) => Play(game);
@@ -47,6 +57,12 @@ public partial class HomeFase : HomePage
         if (games.Count == 0)
             Isles.Children.Add(new GameIsle(null) { IsHitTestVisible = false, Focusable = false });
         Fit();
+    }
+
+    private void OnMoreGames(object? sender, RoutedEventArgs e)
+    {
+        _part = (_part + 1) * InSight < _games.Count ? _part + 1 : 0;
+        ShowGames(_games, _week);
     }
 
     private void OnPlay(object? sender, RoutedEventArgs e) => OpenRoblox();
@@ -126,6 +142,9 @@ public partial class HomeFase : HomePage
         Put(Post2Shade, x + wide - 20, ground - 56);
 
         PlaceIsles(tight ? 464 : 556, width - (tight ? 24 : 40), ground, low);
+        MoreGames.Height = low ? 24 : 32;
+        MoreGames.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Put(MoreGames, Step(width - (tight ? 24 : 40) - MoreGames.DesiredSize.Width), low ? 0 : 12);
 
         // Under the grass: the link, and the notice beside it.
         Under.Margin = new Thickness(40, ground + (low ? 18 : 40), 40, 0);

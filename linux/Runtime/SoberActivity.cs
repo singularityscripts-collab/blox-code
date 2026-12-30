@@ -72,6 +72,7 @@ public static class SoberActivity
         var timers = new TimerClock();
         bool StillRunning()
         {
+            Store.FollowSettings();   // Changed in the menu while the game is open.
             if (live && parser.Current is { } current && Store.Settings.RememberGames && DateTime.UtcNow - seenAt >= GameHistory.SeenEvery)
             {
                 seenAt = DateTime.UtcNow;

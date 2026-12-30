@@ -9,6 +9,9 @@ public sealed class BreakReminder(TimeSpan every)
 {
     public static readonly TimeSpan Pause = TimeSpan.FromMinutes(10);
 
+    /// <summary>May change in the middle of a game: what was already played counts.</summary>
+    public TimeSpan Every { get; set; } = every;
+
     private DateTime? _since;
     private DateTime? _idleSince;
     private DateTime? _last;
@@ -18,8 +21,6 @@ public sealed class BreakReminder(TimeSpan every)
     public bool Tick(bool playing, DateTime now, out TimeSpan played)
     {
         played = TimeSpan.Zero;
-        if (every <= TimeSpan.Zero)
-            return false;
 
         // Asked every few seconds: this long without a call is the PC asleep, not somebody playing.
         if (now - _last >= Pause)
@@ -43,9 +44,12 @@ public sealed class BreakReminder(TimeSpan every)
         _idleSince = null;
         _since ??= now;
         played = now - _since.Value;
-        if (played < every * (_reminded + 1))
+        if (Every <= TimeSpan.Zero)
             return false;
-        _reminded++;
-        return true;
+        int due = (int)(played / Every);
+        bool remind = due > _reminded;
+        // Also when it went down, by a longer stretch: the next one is counted with that.
+        _reminded = due;
+        return remind;
     }
 }

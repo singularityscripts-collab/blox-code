@@ -15,7 +15,7 @@ namespace BloxCode.Linux.UI.Pages;
 /// </summary>
 public abstract class HomePage : UserControl
 {
-    private const int MostGames = 8;
+    private const int MostGames = 8, RecentAfterPins = 4;
     private readonly MainWindow _window;
 
     protected HomePage(MainWindow window)
@@ -189,13 +189,13 @@ public abstract class HomePage : UserControl
         }
     }
 
+    /// <summary>Every pinned game, or none could be unpinned; the last ones played take the places left, and a few come after a full page of pins.</summary>
     internal static List<HomeGame> GamesToShow(IEnumerable<PinnedGame> pins, List<PlayedGame> history)
     {
         var pinned = pins
-            .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true))
-            .Take(MostGames).ToList();
-        var recent = GameHistory.Recent(MostGames, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
-        return pinned.Concat(recent).Take(MostGames).ToList();
+            .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true)).ToList();
+        var recent = GameHistory.Recent(MostGames + pinned.Count, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
+        return pinned.Concat(recent.Take(pinned.Count < MostGames ? MostGames - pinned.Count : RecentAfterPins)).ToList();
     }
 
     private void TogglePin(PlayedGame game, bool pinned)
@@ -286,6 +286,15 @@ public abstract class HomePage : UserControl
                 RefreshBanners();
                 if (NotesFor(version) is { } notes)
                     await MessageDialog.ShowAsync(_window, L.F($"What's new in v{version}") + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
+            });
+
+        if (Store.State.SettingsLost != SettingsLoss.None)
+            yield return new(L.T("Your settings file was damaged"), Store.State.SettingsLost == SettingsLoss.Copy
+                ? L.T("Blox Code used its copy. See if the last thing you changed is still there.") : L.T("Everything is back to the defaults. A backup can bring your setup back, in Settings."), L.T("Got it"), () =>
+            {
+                Store.State.SettingsLost = SettingsLoss.None;
+                Store.SaveState();
+                RefreshBanners();
             });
 
         if (_nvidiaWarning is { } nvidia)

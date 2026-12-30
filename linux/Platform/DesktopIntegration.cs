@@ -224,6 +224,10 @@ public static class DesktopIntegration
 
     // ===== Uninstall =====
 
+    /// <summary>What uninstalling takes with it.</summary>
+    public static string UninstallWarning =>
+        L.T("This removes Blox Code, its menu entry and its mods from Sober, along with your settings, play time, game notes and timers. To keep them, make a backup in Settings first. Sober itself, its settings and your Fast Flags in it stay.");
+
     /// <summary>
     /// Removes Blox Code: hands links back to Sober, takes its mods out of Sober, deletes the entry,
     /// icons, program and data. Sober's own settings and Fast Flags stay as they are.

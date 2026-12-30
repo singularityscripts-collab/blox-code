@@ -66,9 +66,31 @@ public partial class LaunchWindow : Window
     public static LaunchWindow ForUpdate(UpdateInfo update, string[] forwardArgs)
     {
         var window = new LaunchWindow();
-        window._view.SetVersion($"Blox Code {Updater.Current} → {update.Version}");
-        window.Opened += async (_, _) => await window.RunUpdateAsync(update, forwardArgs);
+        window.Opened += (_, _) => window.Update(update, forwardArgs);
         return window;
+    }
+
+    /// <summary>While Blox Code asks for a newer version; <see cref="Launch"/> or <see cref="Update"/> goes on in the same window.</summary>
+    public static LaunchWindow ForSearch()
+    {
+        var window = new LaunchWindow();
+        window.Present(new OpeningState(L.T("Looking for a newer Blox Code")));
+        return window;
+    }
+
+    /// <summary>Closed, or on its way out: "Cancel" was chosen.</summary>
+    public bool IsClosed => _closed || _cts.IsCancellationRequested;
+
+    public async void Launch(LaunchSettings launch)
+    {
+        Present(new OpeningState(L.T("Getting ready")));
+        await RunLaunchAsync(launch);
+    }
+
+    public async void Update(UpdateInfo update, string[] forwardArgs)
+    {
+        _view.SetVersion($"Blox Code {Updater.Current} → {update.Version}");
+        await RunUpdateAsync(update, forwardArgs);
     }
 
     /// <summary>Installs Sober from Flathub; <paramref name="done"/> runs on success.</summary>

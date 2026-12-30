@@ -34,10 +34,14 @@ public sealed record PlayStats(TimeSpan Total, int Sessions, string? TopGame, Ti
 /// <summary>
 /// The games played through Blox Code, newest first, in History.json next to State.json. The
 /// background watcher (its own process) writes it while Roblox runs; the menu only reads it.
+/// The older visits move to a file of their own, which only the statistics and the backup read:
+/// History.json is written every minute of a game, so it has to stay small.
 /// </summary>
 public static class GameHistory
 {
     public const int MaxEntries = 400;
+    /// <summary>How many leave at a time, so that the older ones aren't written again on every join.</summary>
+    private const int MovedAtOnce = 100;
 
     /// <summary>How often the watcher notes that a visit goes on, and how long without a note means nobody is watching it.</summary>
     public static readonly TimeSpan SeenEvery = TimeSpan.FromMinutes(1), SeenGrace = TimeSpan.FromMinutes(3);
@@ -47,17 +51,30 @@ public static class GameHistory
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
     };
+    private static readonly JsonSerializerOptions Compact = new(Options) { WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
 
     // Several Blox Code processes (menu, watcher) may touch the file; a named mutex keeps writes whole.
     private const string LockName = "BloxCode-History";
 
     public static string FilePath => Path.Combine(Paths.StateDir, "History.json");
+    public static string OlderPath => Path.Combine(Paths.StateDir, "History.older.json");
 
-    public static List<PlayedGame> Load()
+    /// <summary>The last visits: what Home needs.</summary>
+    public static List<PlayedGame> Load() => Load(FilePath);
+
+    /// <summary>Every visit, for the statistics.</summary>
+    public static List<PlayedGame> LoadAll()
+    {
+        // In this order one that moves meanwhile is seen twice, not missed.
+        var recent = Load();
+        return Join(recent, Load(OlderPath));
+    }
+
+    private static List<PlayedGame> Load(string path)
     {
         try
         {
-            return File.Exists(FilePath) ? Parse(SafeFile.ReadText(FilePath)) : new();
+            return File.Exists(path) ? Parse(SafeFile.ReadText(path)) : new();
         }
         catch (Exception ex)
         {
@@ -66,11 +83,15 @@ public static class GameHistory
         }
     }
 
+    /// <summary>Both lists as one, newest first; a visit that is in both counts once.</summary>
+    private static List<PlayedGame> Join(IEnumerable<PlayedGame> first, IEnumerable<PlayedGame> second) =>
+        first.Concat(second).DistinctBy(g => (g.PlaceId, g.JoinedAt.ToUniversalTime())).OrderByDescending(g => g.JoinedAt.ToUniversalTime()).ToList();
+
     /// <summary>
     /// The visits in a History.json. A damaged or hand-edited file can hold null entries or a
     /// missing name; those are dropped or filled in, never handed to the menu.
     /// </summary>
-    private static List<PlayedGame> Parse(string json)
+    internal static List<PlayedGame> Parse(string json)
     {
         var list = JsonSerializer.Deserialize<List<PlayedGame?>>(json, Options) ?? new();
         var games = new List<PlayedGame>(list.Count);
@@ -100,8 +121,52 @@ public static class GameHistory
             JoinedAt = session.JoinedAt,
         });
         if (list.Count > MaxEntries)
-            list.RemoveRange(MaxEntries, list.Count - MaxEntries);
+            MoveOlder(list, MaxEntries - MovedAtOnce);
     });
+
+    /// <summary>
+    /// Leaves the first <paramref name="keep"/> in the list. The others are in their file before they
+    /// leave this one: cut short in between, they are in both, and count once.
+    /// </summary>
+    private static void MoveOlder(List<PlayedGame> list, int keep)
+    {
+        var older = list.Skip(keep).ToList();
+        foreach (var game in older)
+            game.LeftAt ??= game.LastSeenAt ?? game.JoinedAt;
+        try
+        {
+            WriteOlder(Join(older, LoadForChange(OlderPath)));
+            list.RemoveRange(keep, list.Count - keep);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("GameHistory::MoveOlder", ex.Message);   // They stay here until the next time.
+        }
+    }
+
+    private static void WriteOlder(List<PlayedGame> list) => SafeFile.WriteText(OlderPath, JsonSerializer.Serialize(list, Compact));
+
+    /// <summary>Adds the visits of a backup to the ones here.</summary>
+    /// <returns>How many weren't here yet.</returns>
+    public static int Merge(IReadOnlyCollection<PlayedGame> visits)
+    {
+        int added = 0;
+        foreach (var game in visits)
+            game.LeftAt ??= game.LastSeenAt ?? game.JoinedAt;   // Whatever was going on then isn't now.
+        Update(list =>
+        {
+            int before = Join(list, LoadForChange(OlderPath)).Count;
+            var all = Join(list, visits);
+            list.Clear();
+            list.AddRange(all);
+            if (list.Count > MaxEntries)
+                MoveOlder(list, MaxEntries - MovedAtOnce);
+            added = Join(list, LoadForChange(OlderPath)).Count - before;
+        });
+        return added;
+    }
+
+    internal static string ToJson(List<PlayedGame> list) => JsonSerializer.Serialize(list, Compact);
 
     public static void Left(GameSession session, DateTime? at = null) => Update(list =>
     {
@@ -138,9 +203,19 @@ public static class GameHistory
         }
     });
 
-    public static void Forget(long placeId) => Update(list => list.RemoveAll(g => g.PlaceId == placeId));
+    public static void Forget(long placeId) => Update(list =>
+    {
+        list.RemoveAll(g => g.PlaceId == placeId);
+        var older = LoadForChange(OlderPath);
+        if (older.RemoveAll(g => g.PlaceId == placeId) > 0)
+            WriteOlder(older);
+    });
 
-    public static void Clear() => Update(list => list.Clear());
+    public static void Clear() => Update(list =>
+    {
+        list.Clear();
+        File.Delete(OlderPath);
+    });
 
     /// <summary>The latest visit of each game, newest first.</summary>
     public static List<PlayedGame> Recent(int count, List<PlayedGame>? history = null) =>
@@ -203,20 +278,20 @@ public static class GameHistory
     /// (held by an antivirus) is retried and otherwise the change is skipped, and a file that isn't
     /// valid JSON is kept as History.json.corrupt before starting over.
     /// </summary>
-    private static List<PlayedGame> LoadForChange()
+    private static List<PlayedGame> LoadForChange(string path)
     {
-        if (!File.Exists(FilePath))
+        if (!File.Exists(path))
             return new();
 
-        string text = SafeFile.ReadText(FilePath);
+        string text = SafeFile.ReadText(path);
         try
         {
             return Parse(text);
         }
         catch (JsonException ex)
         {
-            Logger.Warn("GameHistory::Update", $"History.json is damaged ({ex.Message}); kept as History.json.corrupt");
-            File.Copy(FilePath, FilePath + ".corrupt", overwrite: true);
+            Logger.Warn("GameHistory::Update", $"{Path.GetFileName(path)} is damaged ({ex.Message}); kept as {Path.GetFileName(path)}.corrupt");
+            File.Copy(path, path + ".corrupt", overwrite: true);
             return new();
         }
     }
@@ -226,7 +301,7 @@ public static class GameHistory
         using var gate = Store.CrossProcessLock(LockName, seconds: 5);
         try
         {
-            var list = LoadForChange();
+            var list = LoadForChange(FilePath);
             change(list);
             SafeFile.WriteText(FilePath, JsonSerializer.Serialize(list, Options));
         }

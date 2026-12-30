@@ -164,6 +164,7 @@ public partial class BehaviourPage : UserControl
 
     private async void OnBackup(object sender, RoutedEventArgs e)
     {
+        bool personal = MessageDialog.Ask(_window, L.T("Take your games and notes too?"), L.T("Your play time, game notes and timers can go in the file. Leave them out if you're giving it to someone else."), L.T("Take everything"), L.T("Only the setup"));
         var dialog = new Microsoft.Win32.SaveFileDialog { Title = L.T("Save your setup"), FileName = Backup.SuggestedName, InitialDirectory = Paths.Desktop, Filter = "Zip (*.zip)|*.zip" };
         if (dialog.ShowDialog(_window) != true)
             return;
@@ -171,10 +172,10 @@ public partial class BehaviourPage : UserControl
         try
         {
             Store.SaveSettings();
-            await Backup.WriteAsync(dialog.FileName);
+            await Backup.WriteAsync(dialog.FileName, personal);
             BackupRow.Description = L.F($"Saved to {Path.GetFileName(dialog.FileName)}.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Logger.Error("BehaviourPage::Backup", ex);
             MessageDialog.Show(_window, L.T("Couldn't save the backup"), ex.Message);
@@ -192,10 +193,13 @@ public partial class BehaviourPage : UserControl
         try
         {
             var result = await Backup.RestoreAsync(dialog.FileName);
-            bool restyled = ThemeManager.Apply(Store.Settings.Theme);
+            bool portuguese = L.IsPortuguese;
+            L.Use(Store.Settings.Language);
+            bool restyled = ThemeManager.Apply(Store.Settings.Theme) || portuguese != L.IsPortuguese;
             _window.RefreshMascots();
             JumpLists.Refresh();
             MessageDialog.Show(_window, L.T("Setup restored"), L.F($"{result.Settings} settings, {result.Flags} Fast Flags and {result.Mods} mod files are back.")
+                + (result.Visits + result.Notes > 0 ? L.T(" Your play time and game notes came too.") : "")
                 + (result.SkippedFlags > 0 ? L.F($" {result.SkippedFlags} invalid flags were left out.") : "")
                 + (result.SkippedMods > 0 ? L.F($" {result.SkippedMods} files that aren't safe as mods were left out.") : "")
                 + L.F($"\n\nHow things were before: {Backup.BeforeRestore}"));
@@ -395,6 +399,9 @@ public partial class BehaviourPage : UserControl
     {
         if (!MessageDialog.Ask(_window, L.T("Uninstall Blox Code?"),
                 Installer.UninstallWarning, L.T("Uninstall"), L.T("Cancel"), danger: true))
+            return;
+        if (Installer.IsRobloxOpen()
+            && !MessageDialog.Ask(_window, L.T("Roblox is open"), Installer.RobloxOpenWarning, L.T("Close it and uninstall"), L.T("Cancel"), danger: true))
             return;
 
         Installer.Uninstall();

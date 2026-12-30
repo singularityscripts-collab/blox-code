@@ -71,14 +71,15 @@ public static class ActivityWatcher
             catch (ObjectDisposedException) { }   // Asked to just as it ended by itself; thrown from here, it would take the program down.
         }
         var stopWait = ThreadPool.RegisterWaitForSingleObject(stopSignal, (_, _) => Stop(), null, Timeout.Infinite, executeOnlyOnce: true);
-        using var discord = Store.Settings.DiscordRichPresence && Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
+        // There even when turned off: it can be turned on in the middle of the game. It connects when there is something to show.
+        using var discord = Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
         bool tookOver = false;
         using var probe = new SessionProbe();
         var optimizer = new PlaySession(launchedAt) { Probe = probe.Sample };
 
         try
         {
-            Logger.Info(ident, $"Watching (Discord: {(discord is null ? "off" : "on")}, server location: {(Store.Settings.ShowServerLocation ? "on" : "off")}, multi-instance: {(MultiInstance.IsHeld ? "on" : "off")})");
+            Logger.Info(ident, $"Watching (Discord: {(discord is not null && Store.Settings.DiscordRichPresence ? "on" : "off")}, server location: {(Store.Settings.ShowServerLocation ? "on" : "off")}, multi-instance: {(MultiInstance.IsHeld ? "on" : "off")})");
             await new Watch(http, launchedAt, discord, notify, openNote, optimizer).RunAsync(cts.Token);
         }
         catch (OperationCanceledException)
@@ -206,6 +207,7 @@ public static class ActivityWatcher
         /// <summary>One look at the windows and logs there are now; true when there is nothing left to watch.</summary>
         private bool Round(DateTime started, CancellationToken ct)
         {
+            FollowSettings(ct);
             Optimize(started);
             foreach (string log in RobloxLog.PlayerLogs(launchedAt))
                 lock (_sync)
@@ -262,9 +264,29 @@ public static class ActivityWatcher
         }
 
         private OptimizerSettings _options = Store.Settings.Optimizer;
-        private DateTime _optionsAt;
+        private bool _onDiscord = Store.Settings.DiscordRichPresence;
 
-        /// <summary>The Optimize page's part of each round; its options are read again whenever the settings file changes.</summary>
+        /// <summary>What was changed in the menu while the game is open works from the next round on.</summary>
+        private void FollowSettings(CancellationToken ct)
+        {
+            if (!Store.FollowSettings())
+                return;
+            _options = Store.Settings.Optimizer;
+            _break.Every = TimeSpan.FromMinutes(Store.Settings.BreakReminderMinutes);
+            if (discord is null || _onDiscord == Store.Settings.DiscordRichPresence)
+                return;
+            _onDiscord = Store.Settings.DiscordRichPresence;
+            Logger.Info("ActivityWatcher::Settings", $"Discord: {(_onDiscord ? "on" : "off")}");
+            _ = _onDiscord ? ShowLatestAsync(ct) : HideAsync(discord, ct);
+        }
+
+        private static async Task HideAsync(DiscordRpc discord, CancellationToken ct)
+        {
+            try { await discord.SetActivityAsync(null, ct); }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
+        }
+
+        /// <summary>The Optimize page's part of each round.</summary>
         private void Optimize(DateTime started)
         {
             try
@@ -272,12 +294,6 @@ public static class ActivityWatcher
                 // The launch window has gone by then.
                 if (DateTime.UtcNow - started > TimeSpan.FromSeconds(10))
                     Optimizer.StepBack();
-                var changed = File.GetLastWriteTimeUtc(Paths.SettingsFile);
-                if (changed != _optionsAt)
-                {
-                    _optionsAt = changed;
-                    _options = Store.ReadOptimizer();
-                }
                 optimizer.Tick(DateTime.UtcNow, _options);
             }
             catch (Exception ex)
@@ -467,7 +483,7 @@ public static class ActivityWatcher
         /// <summary>Discord shows the game joined last among the windows still in one, or nothing.</summary>
         private async Task ShowLatestAsync(CancellationToken ct)
         {
-            if (discord is null)
+            if (discord is null || !_onDiscord)
                 return;
             GameSession? latest;
             lock (_sync)
@@ -494,7 +510,7 @@ public static class ActivityWatcher
                     : Task.FromResult<string?>(null);
                 bool remember = showNotice && Store.Settings.RememberGames;
                 bool far = showNotice && Tools.Current.WarnFarServer;
-                var game = discord is not null || remember || far
+                var game = (discord is not null && _onDiscord) || remember || far
                     ? RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct)
                     : Task.FromResult<GameInfo?>(null);
 
@@ -516,9 +532,9 @@ public static class ActivityWatcher
                         L.T("Copy invite link"), session.Kind == ServerKind.Public ? RobloxGames.JoinLink(session) : null));
                 }
 
-                if (discord is not null)
+                if (discord is not null && _onDiscord)
                 {
-                    var info = await game;
+                    var info = await game ?? await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct);   // Turned on just now, nobody asked yet.
                     ct.ThrowIfCancellationRequested();
                     await discord.SetActivityAsync(BuildActivity(session, info), ct);
                 }

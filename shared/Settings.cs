@@ -124,6 +124,9 @@ public sealed class PinnedGame
     public string? IconUrl { get; set; }
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SettingsLoss { None, Copy, Defaults }
+
 public sealed class State
 {
     public string? VersionGuid { get; set; }
@@ -137,6 +140,8 @@ public sealed class State
     public bool ForceReinstall { get; set; }
     /// <summary>Set by the upgrade step so the next menu can say "updated to vX" once.</summary>
     public string? JustUpdatedTo { get; set; }
+    /// <summary>Settings.json was damaged, and what was used instead; until the person says they saw it.</summary>
+    public SettingsLoss SettingsLost { get; set; }
     /// <summary>The version of the installed copy, noted by itself (see Updater.OlderInstalledCopy).</summary>
     public string? InstalledVersion { get; set; }
     /// <summary>Linux: Sober's own fflags were pulled into FastFlags once, so the first sync can't drop them.</summary>
@@ -202,8 +207,9 @@ public static class Store
 
     public static void Load()
     {
-        var savedSettings = Read<Settings>(Paths.SettingsFile);
-        Settings = savedSettings ?? new Settings();
+        var savedSettings = Read<Settings>(Paths.SettingsFile, out bool damaged);
+        var copy = damaged ? ReadCopy() : null;
+        Settings = savedSettings ?? copy ?? new Settings();
         bool newState = !File.Exists(Paths.StateFile);
         var savedState = Read<State>(Paths.StateFile);
         State = savedState ?? new State();
@@ -232,6 +238,15 @@ public static class Store
             _settingsOnDisk = savedSettings is null ? null : JsonSerializer.Serialize(Settings, Options);
             _settingsWritten = File.GetLastWriteTimeUtc(Paths.SettingsFile);
         }
+        if (savedSettings is not null)
+            KeepCopy();
+        else if (damaged && (newState || savedState is not null))
+        {
+            Logger.Warn("Store::Load", $"Settings.json was damaged: {(copy is null ? "back to the defaults" : "its copy is in use")}");
+            State.SettingsLost = copy is null ? SettingsLoss.Defaults : SettingsLoss.Copy;
+            SaveSettings();
+            SaveState();
+        }
 
         // Once per person: the same flags chosen by hand later (Medium, with Medium textures) are a
         // choice, and undoing them at every start made it impossible to keep.
@@ -249,6 +264,57 @@ public static class Store
             if (newState || savedState is not null)
                 SaveState();
         }
+    }
+
+    private static string SettingsCopy => Paths.SettingsFile + ".bak";
+
+    /// <summary>The settings as they were the last time they could be read.</summary>
+    private static Settings? ReadCopy()
+    {
+        try { return File.Exists(SettingsCopy) ? JsonSerializer.Deserialize<Settings>(SafeFile.ReadText(SettingsCopy), Options) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Logger.Warn("Store::ReadCopy", ex.Message);
+            return null;
+        }
+    }
+
+    private static void KeepCopy()
+    {
+        try
+        {
+            string now = SafeFile.ReadText(Paths.SettingsFile);
+            if (!File.Exists(SettingsCopy) || SafeFile.ReadText(SettingsCopy) != now)
+                SafeFile.WriteText(SettingsCopy, now);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Logger.Warn("Store::KeepCopy", ex.Message); }
+    }
+
+    private static DateTime _followed;
+
+    /// <summary>
+    /// For the process that watches the game: takes what the menu changed meanwhile and counts while
+    /// playing, so it works in the game that is already open. Asked every couple of seconds.
+    /// </summary>
+    /// <returns>Whether anything may have changed.</returns>
+    public static bool FollowSettings()
+    {
+        var written = File.GetLastWriteTimeUtc(Paths.SettingsFile);
+        if (written == _followed || Read<Settings>(Paths.SettingsFile) is not { } fresh)
+            return false;
+        _followed = written;
+        Clean(fresh.Optimizer ??= new());
+        lock (Sync)
+        {
+            Settings.Optimizer = fresh.Optimizer;
+            Settings.RememberGames = fresh.RememberGames;
+            Settings.ShowServerLocation = fresh.ShowServerLocation;
+            Settings.DiscordRichPresence = fresh.DiscordRichPresence;
+            Settings.DiscordJoinButton = fresh.DiscordJoinButton;
+            Settings.BreakReminderMinutes = fresh.BreakReminderMinutes;
+            Settings.PrefetchUpdates = fresh.PrefetchUpdates;
+        }
+        return true;
     }
 
     private static void Clean(OptimizerSettings optimizer) =>
@@ -421,8 +487,12 @@ public static class Store
         }
     }
 
-    private static T? Read<T>(string path) where T : class
+    private static T? Read<T>(string path) where T : class => Read<T>(path, out _);
+
+    /// <param name="damaged">It is there and makes no sense, which waiting won't change.</param>
+    private static T? Read<T>(string path, out bool damaged) where T : class
     {
+        damaged = false;
         if (!File.Exists(path))
             return null;
         try
@@ -436,6 +506,7 @@ public static class Store
         {
             // Keep the broken file for the user instead of silently overwriting it with defaults.
             Logger.Error("Store::Read", ex);
+            damaged = ex is JsonException;
             lock (Sync)
             {
                 Unread.Add(path);

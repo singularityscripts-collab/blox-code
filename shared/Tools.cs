@@ -167,6 +167,23 @@ public static class Tools
         return data;
     }
 
+    /// <summary>For a backup: without what belongs to this PC and to the game that is open.</summary>
+    internal static string ToPortableJson()
+    {
+        var data = Parse(JsonSerializer.Serialize(Current, Options));
+        (data.FixedWindows, data.RobloxVolume, data.MuteInBackground, data.MutedNow) = (new(), null, false, false);
+        return JsonSerializer.Serialize(data, Options);
+    }
+
+    /// <summary>Adds what a backup brings to what is here: its options count, and nothing of this PC goes away.</summary>
+    internal static bool Merge(ToolsData saved) => Update(data =>
+    {
+        (data.ExplainDrops, data.WarnFarServer, data.TimerSound, data.Bar) = (saved.ExplainDrops, saved.WarnFarServer, saved.TimerSound, saved.Bar);
+        data.Timers = saved.Timers.Concat(data.Timers).DistinctBy(t => (t.PlaceId, t.Name, t.Minutes, t.OnTheClock)).ToList();
+        data.Notes = saved.Notes.Concat(data.Notes).DistinctBy(n => n.PlaceId).ToList();
+        data.Watched = saved.Watched.Concat(data.Watched).DistinctBy(w => w.PlaceId).ToList();
+    });
+
     /// <summary>Changes the file as it is now, whoever wrote it last. False when it couldn't be read or written.</summary>
     public static bool Update(Action<ToolsData> change)
     {

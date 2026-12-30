@@ -109,8 +109,18 @@ public sealed class WindowsOptimizerSystem(RegistryKey? currentUser = null) : IO
     public string? PathOf(ProcessEntry process)
     {
         using var handle = Open(process, QueryLimitedInformation, out _);
-        if (handle is null)
-            return null;
+        return handle is null ? null : PathOf(handle);
+    }
+
+    /// <summary>The program a process runs, or null when Windows doesn't say (it ended, or it's another person's).</summary>
+    public static string? PathOf(int pid)
+    {
+        using var handle = OpenProcess(QueryLimitedInformation, false, pid);
+        return handle.IsInvalid ? null : PathOf(handle);
+    }
+
+    private static string? PathOf(SafeProcessHandle handle)
+    {
         var path = new StringBuilder(1024);
         int length = path.Capacity;
         return QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null;

@@ -70,7 +70,7 @@ public sealed record LaunchProblem(string What, string Fix)
                 L.T("An antivirus or Windows' ransomware protection usually does this. Allow Blox Code there and try again."));
 
         if (Find<DamagedDownloadException>() is not null)
-            return new(L.T("Part of Roblox arrived damaged, three times in a row."),
+            return new(L.T("Part of Roblox arrived damaged, several times in a row."),
                 L.T("Usually it's an unstable connection, or an antivirus or VPN changing the download. Turn the VPN off and try again."));
 
         if (Find<HttpRequestException>(e => e.StatusCode is not null)?.StatusCode is { } status)

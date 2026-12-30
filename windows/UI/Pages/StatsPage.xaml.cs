@@ -22,7 +22,7 @@ public partial class StatsPage : UserControl
         _window = window;
         InitializeComponent();
         Localizer.Apply(this);
-        _history = Store.Settings.RememberGames ? GameHistory.Load() : new();
+        _history = Store.Settings.RememberGames ? GameHistory.LoadAll() : new();
         Render();
     }
 
