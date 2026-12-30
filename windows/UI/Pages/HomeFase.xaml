@@ -31,7 +31,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="pages:GameIsle">
-                        <Grid Background="Transparent">
+                        <Grid x:Name="All" Background="Transparent">
                             <pages:IsleArt x:Name="PART_Art" />
                             <TextBlock x:Name="PART_Letter" FontFamily="{StaticResource Font.Display}" FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Top"
                                        Foreground="{DynamicResource Brush.Text}" TextOptions.TextRenderingMode="Grayscale" />
@@ -47,6 +47,11 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="PART_More" Property="Visibility" Value="Visible" />
                                 <Setter TargetName="PART_Art" Property="IsLit" Value="True" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="All" Property="RenderTransform">
+                                    <Setter.Value><TranslateTransform Y="4" /></Setter.Value>
+                                </Setter>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="PART_More" Property="Visibility" Value="Visible" />

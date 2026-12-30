@@ -144,7 +144,8 @@ public partial class OptimizePage : UserControl
             _plan.Add((item, box));
         }
         ApplyButton.IsEnabled = _plan.Any(p => p.Box.IsChecked == true);
-        PlanPanel.Visibility = PlanButtons.Visibility = Visibility.Visible;
+        Motion.Show(PlanPanel, true);
+        PlanButtons.Visibility = Visibility.Visible;
         StartButtons.Visibility = Visibility.Collapsed;
         ApplyButton.Focus();
     }
@@ -187,7 +188,7 @@ public partial class OptimizePage : UserControl
     {
         ResultText.Text = text;
         ResultTick.Visibility = good ? Visibility.Visible : Visibility.Collapsed;
-        ResultRow.Visibility = Visibility.Visible;
+        Motion.Show(ResultRow, true);
         GoalHint.Visibility = Visibility.Collapsed;
     }
 

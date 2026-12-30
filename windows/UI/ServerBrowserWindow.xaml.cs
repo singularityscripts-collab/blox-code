@@ -102,6 +102,7 @@ public partial class ServerBrowserWindow : Window
         else
             shown = shown.OrderByDescending(s => s.Playing);
 
+        using var rows = Motion.Remake(ServerList);
         ServerList.Children.Clear();
         foreach (var server in shown)
             ServerList.Children.Add(Row(server));
@@ -136,7 +137,7 @@ public partial class ServerBrowserWindow : Window
         };
         details.SetResourceReference(StyleProperty, "Text.Muted");
 
-        var line = new Border { Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var line = new Border { Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1), Tag = server.Id };
         line.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
         return line;
     }

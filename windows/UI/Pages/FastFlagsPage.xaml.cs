@@ -53,7 +53,7 @@ public partial class FastFlagsPage : UserControl
         GameSettingsCard.IsEnabled = settings is not null && !open;
         GameSettingsNote.Title = settings is null ? L.T("Roblox hasn't saved its settings on this PC yet.") : L.T("Close Roblox to change these options.");
         GameSettingsNote.Description = settings is null ? L.T("Open it once, then come back.") : L.T("It saves its own settings when it closes and would undo yours.");
-        GameSettingsNote.Visibility = GameSettingsCard.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
+        Motion.Show(GameSettingsNote, !GameSettingsCard.IsEnabled);
         if (settings is null)
             return;
 
@@ -273,7 +273,7 @@ public partial class FastFlagsPage : UserControl
             bool current = graphics == recommended;
             string card = PartsStrip.Plain(gpu.Describe());
             RecommendRow.Title = L.F($"For your {card}, the best is {GraphicsPresetText.Name(recommended)}.");
-            RecommendRow.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+            Motion.Show(RecommendRow, !current);
             if (current)
                 GraphicsHint.Text += " " + L.F($"It's the best one for your {card}.");
         }
