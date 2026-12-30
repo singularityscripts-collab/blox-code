@@ -48,6 +48,15 @@
                             </ui:Flow>
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
+                    <ui:SettingRow x:Name="BackupRow" ui:RowsPanel.Wide="True" Title="Back up your setup" Description="Settings, flags, profiles, pinned games and mods in one file."
+                                   ToolTip.Tip="Settings, Fast Flags, profiles, pinned games and mods in one file, for another PC. One made on Windows works here too.">
+                        <ui:SettingRow.Actions>
+                            <ui:Flow>
+                                <Button x:Name="BackupButton" Theme="{DynamicResource Button.Secondary}" Content="Save a backup" Click="OnBackup" />
+                                <Button x:Name="RestoreButton" Theme="{DynamicResource Button.Secondary}" Content="Restore" Click="OnRestore" />
+                            </ui:Flow>
+                        </ui:SettingRow.Actions>
+                    </ui:SettingRow>
                     <ui:SettingRow x:Name="ReportRow" ui:RowsPanel.Wide="True" Title="When something goes wrong" Description="A zip with versions, settings and logs, to send to whoever helps you."
                                    ToolTip.Tip="Versions of your distro, Flatpak, Sober and NVIDIA driver, Blox Code's and Sober's settings and recent logs. No passwords or Roblox account data.">
                         <ui:SettingRow.Actions>

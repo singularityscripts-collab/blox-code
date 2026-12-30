@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+             x:Class="BloxCode.Linux.UI.Pages.StatsPage">
+    <ScrollViewer>
+        <ui:PagePanel Margin="{DynamicResource Page.End}">
+            <ui:PageBand Title="Stats" Description="Your time in Roblox. It stays on this PC." />
+
+            <!-- Nothing recorded: Bit says how to begin, and there is no row of zeros -->
+            <ui:Section x:Name="EmptySection" IsVisible="False">
+                <DockPanel Margin="0,4,0,0">
+                    <ui:BitStand DockPanel.Dock="Right" Unit="7" OnlyModel="True" VerticalAlignment="Center" Margin="28,0,40,0" />
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MaxWidth="480">
+                        <TextBlock x:Name="EmptyTitle" Theme="{DynamicResource Text.H1}" Margin="0,0,0,4" TextWrapping="Wrap" />
+                        <TextBlock x:Name="EmptyText" Theme="{DynamicResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,16" />
+                        <Button x:Name="EmptyButton" Theme="{DynamicResource Button.Secondary}" HorizontalAlignment="Left" Click="OnEmptyButton" />
+                    </StackPanel>
+                </DockPanel>
+            </ui:Section>
+
+            <ui:Section x:Name="PeriodSection">
+                <StackPanel>
+                    <ui:Flow Margin="0,6,0,0">
+                        <RadioButton x:Name="PeriodWeek" Theme="{DynamicResource Segment}" GroupName="StatsPeriod" Content="Week" IsChecked="True" IsCheckedChanged="OnPeriod" />
+                        <RadioButton x:Name="PeriodMonth" Theme="{DynamicResource Segment}" GroupName="StatsPeriod" Content="Month" IsCheckedChanged="OnPeriod" />
+                        <RadioButton x:Name="PeriodAll" Theme="{DynamicResource Segment}" GroupName="StatsPeriod" Content="All time" IsCheckedChanged="OnPeriod" />
+                    </ui:Flow>
+                    <ui:Flow x:Name="Numbers" Gap="44" Margin="0,18,0,0" />
+                    <TextBlock x:Name="NothingText" Theme="{DynamicResource Text.Body}" Margin="0,16,0,0" Text="Nothing in this period yet." IsVisible="False" />
+                </StackPanel>
+            </ui:Section>
+
+            <ui:Section x:Name="DaysSection" Title="Every day">
+                <StackPanel>
+                    <Grid x:Name="DayChart" Height="146" Margin="0,4,0,0" />
+                    <Grid x:Name="DayNames" Margin="0,8,0,0" IsVisible="False" />
+                    <DockPanel x:Name="ChartEnds" Margin="0,8,0,0">
+                        <TextBlock DockPanel.Dock="Right" Text="today" Theme="{DynamicResource Text.H2}" />
+                        <TextBlock x:Name="ChartStart" Theme="{DynamicResource Text.Muted}" />
+                    </DockPanel>
+                </StackPanel>
+            </ui:Section>
+
+            <ui:Section x:Name="TopSection" Title="Most played" Description="Click one to play it.">
+                <ui:RowsPanel x:Name="TopGames" />
+            </ui:Section>
+        </ui:PagePanel>
+    </ScrollViewer>
+</UserControl>

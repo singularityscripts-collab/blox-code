@@ -252,6 +252,19 @@ public static class SelfTest
                 SafeFile.DeleteFolder(Path.Combine(Paths.Modifications, "content"));
             });
 
+            Check("pinned games come first on Home, once each, and stay within what fits", () =>
+            {
+                var now = DateTime.UtcNow;
+                var played = Enumerable.Range(1, 10).Select(i => new PlayedGame { PlaceId = i, Name = "Game " + i, JoinedAt = now.AddHours(-i), LeftAt = now.AddHours(-i).AddMinutes(5) }).ToList();
+                var pins = new[] { new PinnedGame { PlaceId = 9, Name = "Game 9" }, new PinnedGame { PlaceId = 77, Name = "Never played" } };
+                var shown = UI.Pages.HomePage.GamesToShow(pins, played);
+                Expect(shown.Select(g => g.Info.PlaceId).SequenceEqual(new long[] { 9, 77, 1, 2, 3, 4, 5, 6 }), "order: " + string.Join(",", shown.Select(g => g.Info.PlaceId)));
+                Expect(shown[0].Pinned && shown[1].Pinned && !shown[2].Pinned, "which are pinned");
+                Expect(shown[0].Info.JoinedAt != default && shown[1].When == L.T("pinned"), "a pinned game keeps when it was played");
+                var many = Enumerable.Range(100, 12).Select(i => new PinnedGame { PlaceId = i, Name = "P" + i });
+                Expect(UI.Pages.HomePage.GamesToShow(many, played).Count == 8, "twelve pinned games don't overflow Home");
+            });
+
             Check("another launcher's settings that aren't settings don't stop the import", () =>
             {
                 string other = Path.Combine(sandbox, "Fishstrap");

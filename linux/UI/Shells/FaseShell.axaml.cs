@@ -15,7 +15,7 @@ public partial class FaseShell : ShellFrame
         InitializeComponent();
         Localizer.Apply(this);
         Chrome.MakeDragArea(window, TitleBar);
-        _more = new[] { NavAppearance, NavBehaviour, NavAbout };
+        _more = new[] { NavStats, NavAppearance, NavBehaviour, NavAbout };
         foreach (var tab in Tabs)
             tab.IsCheckedChanged += (_, _) => FitMenu();
         SizeChanged += (_, _) => FitMenu();
@@ -26,17 +26,17 @@ public partial class FaseShell : ShellFrame
     private void FitMenu()
     {
         double width = Bounds.Width, height = Bounds.Height;
-        bool folded = width < 1120, narrow = width < 900, low = height is > 0 and < 600;
+        bool folded = width < 1240, narrow = width < 980, close = width < 1120, low = height is > 0 and < 600;
         Brand.Margin = new Thickness(narrow ? 24 : 40, 0, narrow ? 16 : 28, 0);
         foreach (var tab in Tabs)
         {
-            tab.Padding = new Thickness(narrow ? 10 : 14, 0);
-            tab.Margin = new Thickness(0, 0, narrow ? 0 : 4, 0);
+            tab.Padding = new Thickness(close ? 10 : 14, 0);
+            tab.Margin = new Thickness(0, 0, close ? 0 : 4, 0);
         }
         foreach (var tab in _more)
-            tab.IsVisible = !folded;
+            tab.IsVisible = !folded || tab == NavStats && !narrow;
         More.IsVisible = folded;
-        var open = _more.FirstOrDefault(t => t.IsChecked == true);
+        var open = _more.FirstOrDefault(t => t.IsChecked == true && !t.IsVisible);
         MoreText.Text = open?.Content as string ?? L.T("Setup");
         Avalonia.Automation.AutomationProperties.SetName(More, open is null ? L.T("Setup") : L.F($"Setup, {open.Content}"));
         More.Classes.Set("open", open is not null);
@@ -55,7 +55,7 @@ public partial class FaseShell : ShellFrame
     private void OnMore(object? sender, RoutedEventArgs e)
     {
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, VerticalOffset = 6 };
-        foreach (var tab in _more)
+        foreach (var tab in _more.Where(t => !t.IsVisible))
         {
             var item = new MenuItem { Header = tab.Content, ToggleType = MenuItemToggleType.Radio, IsChecked = tab.IsChecked == true };
             item.Click += (_, _) => tab.IsChecked = true;
@@ -87,7 +87,8 @@ public partial class FaseShell : ShellFrame
     public override void ShowBand(PageBand? band)
     {
         Band.IsVisible = Sky.IsVisible = band is not null;
-        BandMascot.Mood = PageHost.Content is Pages.FastFlagsPage or Pages.FastFlagEditorPage or Pages.ToolsPage ? MascotMood.Work : MascotMood.Idle;
+        BandMascot.Mood = PageHost.Content is Pages.FastFlagsPage or Pages.FastFlagEditorPage or Pages.ToolsPage ? MascotMood.Work
+            : PageHost.Content is Pages.StatsPage && GameHistory.Load().Count > 0 ? MascotMood.Happy : MascotMood.Idle;
         BandTitle.Text = band?.Title ?? "";
         BandIntro.Text = band?.Description ?? "";
     }

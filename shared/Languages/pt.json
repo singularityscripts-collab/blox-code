@@ -598,6 +598,8 @@
   "No Roblox open": "Nenhum Roblox aberto",
   "No extra priority for Roblox": "Sem prioridade extra para o Roblox",
   "No file picker here": "Não há como escolher arquivos aqui",
+  "This desktop has no window for choosing files. Installing xdg-desktop-portal usually brings one.": "Este sistema não tem a janela de escolher arquivos. Instalar o xdg-desktop-portal costuma resolver.",
+  "Settings, Fast Flags, profiles, pinned games and mods in one file, for another PC. One made on Windows works here too.": "Configurações, Fast Flags, perfis, jogos fixados e mods num arquivo só, para outro PC. Um backup feito no Windows também serve aqui.",
   "No flags of your own yet": "Você ainda não tem flags suas",
   "No other window is open": "Nenhuma outra janela está aberta",
   "No program opens them today.": "Hoje nenhum programa abre esses links.",

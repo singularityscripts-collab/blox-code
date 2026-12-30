@@ -47,6 +47,7 @@ public abstract class HomePage : UserControl
             if (e.Key == Key.Enter)
                 OnLinkEnter();
         };
+        PinLink.Click += OnPinLink;
         RefreshBanners();
         RefreshGames();
         RefreshLink();
@@ -60,8 +61,9 @@ public abstract class HomePage : UserControl
     // ===== What a style's page provides =====
 
     protected abstract TextBox LinkBox { get; }
-    /// <summary>The line that says a link is wrong.</summary>
+    /// <summary>The line about the link: wrong, being looked up, pinned.</summary>
     protected abstract TextBlock LinkNote { get; }
+    protected abstract Button PinLink { get; }
     protected abstract Control FirstFocus { get; }
 
     protected abstract void ShowGames(IReadOnlyList<HomeGame> games, string week);
@@ -84,9 +86,45 @@ public abstract class HomePage : UserControl
     {
         string text = LinkBox.Text ?? "";
         Link = text.Trim().Length == 0 ? LinkState.Empty : RobloxLink.ToLaunchArgs(text) is not null ? LinkState.Valid : LinkState.Wrong;
+        PinLink.IsVisible = RobloxLink.PlaceIdOf(text) is { } place && Store.Settings.PinnedGames.All(p => p.PlaceId != place);
         Look.SetError(LinkBox, Link == LinkState.Wrong);
-        LinkNote.IsVisible = Link == LinkState.Wrong;
+        Note(Link == LinkState.Wrong ? L.T("That doesn't look like the link of a Roblox game.") : "", wrong: true);
         ShowLink();
+    }
+
+    private void Note(string text, bool wrong = false)
+    {
+        LinkNote.Text = text;
+        LinkNote.IsVisible = text.Length > 0;
+        Res.BindBrush(LinkNote, TextBlock.ForegroundProperty, wrong ? "Brush.Danger" : "Brush.TextMuted");
+    }
+
+    /// <summary>Pins the game of the link in the field, without having to play it first.</summary>
+    private async void OnPinLink(object? sender, RoutedEventArgs e)
+    {
+        string asked = LinkBox.Text ?? "";
+        if (RobloxLink.PlaceIdOf(asked) is not { } placeId)
+            return;
+        PinLink.IsVisible = false;
+        Note(L.T("Looking the game up…"));
+        GameInfo? game = null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            game = await RobloxGames.GetAsync(App.Http, placeId, null, timeout.Token);
+        }
+        catch (OperationCanceledException) { }
+        if (LinkBox.Text != asked)
+            return;   // Another link by now.
+        if (game is null)
+        {
+            PinLink.IsVisible = true;
+            Note(L.T("Couldn't find that game. Check the link and your connection."), wrong: true);
+            return;
+        }
+        TogglePin(new PlayedGame { PlaceId = placeId, Name = game.Name, IconUrl = game.IconUrl }, pinned: false);
+        LinkBox.Clear();
+        Note(L.F($"{Trim(HomeGame.ShortName(game.Name), 40)} is pinned to Home"));
     }
 
     /// <summary>Ctrl+V outside the field, with the link of a game copied, fills the field.</summary>
@@ -122,16 +160,24 @@ public abstract class HomePage : UserControl
             _window.LaunchRoblox(args);
     }
 
+    private async void ChooseServer(PlayedGame game)
+    {
+        var browser = new ServerBrowserWindow(game.PlaceId, GameHistory.PlainName(game.Name));
+        await browser.ShowDialog(_window);
+        if (browser.Choice is { } args)
+            _window.LaunchRoblox(args);
+    }
+
     // ===== The games =====
 
-    /// <summary>The last games played (read from Sober's log while it ran), and this week's play time.</summary>
+    /// <summary>The pinned games, then the last ones played (read from Sober's log while it ran), and this week's play time.</summary>
     private void RefreshGames()
     {
         // The games are a nicety: whatever is wrong with them must never keep the menu from opening.
         try
         {
             var history = Store.Settings.RememberGames ? GameHistory.Load() : new();
-            var games = GameHistory.Recent(MostGames, history).Select(g => new HomeGame(g)).ToList();
+            var games = GamesToShow(Store.Settings.PinnedGames, history);
             var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
             WeekShort = week.Total < TimeSpan.FromMinutes(1) ? "" : L.F($"{GameHistory.Duration(week.Total)} this week");
             ShowGames(games, WeekShort.Length > 0 && week.TopGame is { } top && games.Count > 1 ? L.F($"{WeekShort}, mostly {Trim(HomeGame.ShortName(top), 22)}") : WeekShort);
@@ -141,6 +187,52 @@ public abstract class HomePage : UserControl
             Logger.Error("HomePage::RefreshGames", ex);
             ShowGames(Array.Empty<HomeGame>(), "");
         }
+    }
+
+    internal static List<HomeGame> GamesToShow(IEnumerable<PinnedGame> pins, List<PlayedGame> history)
+    {
+        var pinned = pins
+            .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true))
+            .Take(MostGames).ToList();
+        var recent = GameHistory.Recent(MostGames, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
+        return pinned.Concat(recent).Take(MostGames).ToList();
+    }
+
+    private void TogglePin(PlayedGame game, bool pinned)
+    {
+        Store.Settings.PinnedGames.RemoveAll(p => p.PlaceId == game.PlaceId);
+        if (!pinned)
+            Store.Settings.PinnedGames.Insert(0, new PinnedGame { PlaceId = game.PlaceId, Name = game.Name, IconUrl = game.IconUrl });
+        Store.SaveSettings();
+        RefreshGames();
+    }
+
+    /// <summary>Everything else that can be done with a game: on a right click, and on its "..." button.</summary>
+    protected MenuFlyout MenuFor(HomeGame home)
+    {
+        var game = home.Info;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        void Add(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+
+        Add(L.T("Play"), () => Play(home));
+        // The same server is only worth trying while it may still be up, and only public ones take a server id.
+        if (game.Kind == ServerKind.Public && game.JobId is { } job && DateTime.UtcNow - (game.LeftAt ?? game.JoinedAt) < TimeSpan.FromHours(6))
+            Add(L.T("Rejoin the same server"), () => _window.LaunchRoblox(ServerBrowser.JoinArgs(game.PlaceId, job)));
+        Add(L.T("Choose a server…"), () => ChooseServer(game));
+        Add(home.Pinned ? L.T("Unpin from Home") : L.T("Pin to Home"), () => TogglePin(game, home.Pinned));
+        Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(game.PlaceId), _window));
+        if (game.JoinedAt != default)
+            Add(L.T("Remove from recent"), () =>
+            {
+                GameHistory.Forget(game.PlaceId);
+                RefreshGames();
+            });
+        return menu;
     }
 
     private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";

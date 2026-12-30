@@ -82,13 +82,14 @@ which keeps several accounts. Opening several accounts at once goes against Robl
 | --- | :---: | :---: |
 | Opens `roblox://` links from the browser | ✓ | ✓ |
 | Updates itself from this repository's releases | ✓ | ✓ |
-| Recent games and time played | ✓ | recent games |
+| Recent and pinned games, time played | ✓ | ✓ |
+| Choose a server, save Fast Flag profiles | ✓ | ✓ |
 | Shows where the server is after you join | ✓ | ✓ |
 | Discord Rich Presence | ✓ | through Sober |
-| Choose a server, several windows, pinned Roblox version | ✓ | |
+| Several windows, pinned Roblox version | ✓ | |
 | Roblox Studio | ✓ | |
 | Sober's own options, explained | | ✓ |
-| Backup of settings, flags, profiles and mods in one file | ✓ | |
+| Backup of settings, flags, profiles and mods in one file | ✓ | ✓ |
 | Dark and light themes | ✓ | ✓ |
 | Interface in English and Portuguese | ✓ | ✓ |
 

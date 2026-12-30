@@ -196,6 +196,13 @@ public partial class App : Application
             await Task.Delay(120);
             SaveShot(note, $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-Note");
             note.Close();
+            var servers = new UI.ServerBrowserWindow(1, "Blox Fruits");
+            servers.Show();
+            await Task.Delay(120);
+            if (servers.Bounds.Height < 100)
+                throw new InvalidOperationException($"The server list didn't render in {nextStyle}, {nextTheme}");
+            SaveShot(servers, $"{(L.IsPortuguese ? "pt" : "en")}-{nextStyle}-{nextTheme}-Servers");
+            servers.Close();
             window.ShowPage(new UI.Pages.FastFlagEditorPage(window));
             await Task.Delay(120);
         }

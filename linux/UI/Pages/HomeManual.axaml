@@ -21,8 +21,13 @@
                                         Padding="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Focusable="False" IsVisible="False">
                                     <Path Data="M0,0 L16,9 L0,18 Z" Fill="{DynamicResource Brush.OnAccent}" Margin="3,0,0,0" />
                                 </Button>
+                                <Button x:Name="PART_More" Theme="{DynamicResource Button.Secondary}" MinHeight="0" Padding="0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Focusable="False" IsVisible="False">
+                                    <Path Data="M0,2 A2,2 0 1 1 4,2 A2,2 0 1 1 0,2 Z M7,2 A2,2 0 1 1 11,2 A2,2 0 1 1 7,2 Z M14,2 A2,2 0 1 1 18,2 A2,2 0 1 1 14,2 Z"
+                                          Fill="{DynamicResource Brush.OnButton2}" />
+                                </Button>
                             </Panel>
-                            <!-- When it was played is in the tooltip -->
+                            <!-- When it was played and whether it is pinned are in the tooltip and the menu -->
                             <DockPanel x:Name="Words" HorizontalAlignment="Left">
                                 <Panel x:Name="Tick" DockPanel.Dock="Right" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Top" IsVisible="False">
                                     <Ellipse Fill="{DynamicResource Brush.AccentFill}" />
@@ -43,7 +48,12 @@
             <Style Selector="^ /template/ Button#PART_Play">
                 <Setter Property="Margin" Value="0,0,8,8" />
             </Style>
-            <Style Selector="^:pointerover /template/ Button#PART_Play">
+            <Style Selector="^ /template/ Button#PART_More">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Margin" Value="0,8,8,0" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Button#PART_Play, ^:pointerover /template/ Button#PART_More, ^:focus-visible /template/ Button#PART_More">
                 <Setter Property="IsVisible" Value="True" />
             </Style>
             <Style Selector="^:selected /template/ Rectangle#Ring, ^:focus-visible /template/ Rectangle#Ring">
@@ -65,6 +75,11 @@
             </Style>
             <Style Selector="^[Side=64] /template/ Button#PART_Play">
                 <Setter Property="Margin" Value="0,0,2,2" />
+            </Style>
+            <Style Selector="^[Side=64] /template/ Button#PART_More">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Margin" Value="0,2,2,0" />
             </Style>
             <Style Selector="^[IsSmall=True] /template/ Panel#Tick">
                 <Setter Property="IsVisible" Value="False" />
@@ -104,8 +119,10 @@
                     <TextBox x:Name="LinkInput" Theme="{DynamicResource Input}" Height="44" Watermark="https://www.roblox.com/games/..." AutomationProperties.Name="Game link" />
                     <!-- Always there, so that a message moves nothing -->
                     <Panel Height="24">
-                        <TextBlock x:Name="LinkText" Text="That doesn't look like the link of a Roblox game." Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="LinkText" Theme="{DynamicResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="PinButton" Theme="{DynamicResource Button.Ghost}" Content="Pin to Home" MinHeight="24" Height="24" Padding="6,0" Margin="-6,0,0,0"
+                                HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="False" />
                     </Panel>
                 </StackPanel>
                 <TextBlock x:Name="NoGames" Grid.Row="3" Theme="{DynamicResource Text.Body}" Margin="0,8,0,0" Text="The games you open show up here." IsVisible="False" />

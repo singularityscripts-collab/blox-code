@@ -35,11 +35,18 @@
                         <Rectangle x:Name="PART_Picture" HorizontalAlignment="Center" VerticalAlignment="Top" />
                         <TextBlock x:Name="PART_Name" FontFamily="{DynamicResource Font.Label}" FontWeight="Normal" VerticalAlignment="Top" TextAlignment="Center"
                                    Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="PART_More" Theme="{DynamicResource Button.Secondary}" Width="32" Height="32" MinHeight="0" Padding="0" HorizontalAlignment="Center"
+                                VerticalAlignment="Top" Focusable="False" IsVisible="False">
+                            <Path Data="M0,0 H4 V4 H0 Z M8,0 H12 V4 H8 Z M16,0 H20 V4 H16 Z" Fill="{DynamicResource Brush.OnButton2}" />
+                        </Button>
                     </Panel>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ pages|IsleArt#PART_Art">
                 <Setter Property="IsLit" Value="True" />
+            </Style>
+            <Style Selector="^:pointerover /template/ Button#PART_More, ^:focus-visible /template/ Button#PART_More">
+                <Setter Property="IsVisible" Value="True" />
             </Style>
         </ControlTheme>
     </pages:HomePage.Resources>
@@ -72,8 +79,10 @@
                     <TextBox x:Name="LinkInput" TabIndex="0" Theme="{DynamicResource Input}" Height="44" Watermark="Paste it here" AutomationProperties.Name="Game link" />
                 </DockPanel>
                 <Panel Height="26">
-                    <TextBlock x:Name="LinkText" Text="That doesn't look like the link of a Roblox game." Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}"
-                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="LinkText" Theme="{DynamicResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" IsVisible="False"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Name="PinButton" Theme="{DynamicResource Button.Ghost}" Content="Pin to Home" MinHeight="24" Height="24" Padding="6,0" Margin="-6,0,0,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="False" />
                 </Panel>
             </StackPanel>
             <StackPanel x:Name="Notice" Grid.Column="2" VerticalAlignment="Top">

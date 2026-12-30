@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:BloxCode.Linux.UI"
+        x:Class="BloxCode.Linux.UI.ServerBrowserWindow"
+        Title="Choose a server" Width="560" Height="600" CanResize="False"
+        SystemDecorations="None" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Border Classes="edge">
+        <DockPanel>
+            <ui:DialogBar DockPanel.Dock="Top" />
+            <DockPanel Margin="24,18,24,20">
+                <!-- Title, game, sorting -->
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Choose a server" Theme="{DynamicResource Text.DialogTitle}" />
+                    <DockPanel Margin="0,2,0,12">
+                        <TextBlock x:Name="CountText" DockPanel.Dock="Right" Theme="{DynamicResource Text.Muted}" Margin="12,0,0,0" />
+                        <TextBlock x:Name="GameText" Theme="{DynamicResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ui:Flow Margin="0,0,0,6">
+                        <RadioButton x:Name="SortFull" Theme="{DynamicResource Segment}" GroupName="ServerSort" Content="Most players" IsChecked="True" IsCheckedChanged="OnSortChanged" />
+                        <RadioButton x:Name="SortEmpty" Theme="{DynamicResource Segment}" GroupName="ServerSort" Content="Fewest players" IsCheckedChanged="OnSortChanged" />
+                        <RadioButton x:Name="SortPing" Theme="{DynamicResource Segment}" GroupName="ServerSort" Content="Lowest ping" IsCheckedChanged="OnSortChanged" />
+                    </ui:Flow>
+                </StackPanel>
+
+                <!-- Footer: more servers, and what the numbers mean -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button x:Name="MoreButton" DockPanel.Dock="Right" Theme="{DynamicResource Button.Secondary}" Content="Load more" Click="OnMore" IsVisible="False" />
+                    <TextBlock x:Name="NoteText" Theme="{DynamicResource Text.Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+
+                <Panel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-16,0">
+                        <StackPanel x:Name="ServerList" Margin="0,0,18,0" />
+                    </ScrollViewer>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusText" Theme="{DynamicResource Text.Muted}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="RetryButton" Theme="{DynamicResource Button.Secondary}" Content="Try again" Margin="0,12,0,0" HorizontalAlignment="Center"
+                                IsVisible="False" Click="OnRetry" />
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+        </DockPanel>
+    </Border>
+</Window>

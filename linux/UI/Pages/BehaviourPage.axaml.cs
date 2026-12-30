@@ -139,6 +139,59 @@ public partial class BehaviourPage : UserControl
         App.Exit();
     }
 
+    private async void OnBackup(object? sender, RoutedEventArgs e)
+    {
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = false;
+        try
+        {
+            Store.SaveSettings();
+            if (await Files.SaveAsync(_window, L.T("Save your setup"), Backup.SuggestedName, "Zip", Backup.WriteAsync) is { } name)
+                BackupRow.Description = L.F($"Saved to {name}.");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("BehaviourPage::Backup", ex);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't save the backup"), ex.Message);
+        }
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
+    }
+
+    private async void OnRestore(object? sender, RoutedEventArgs e)
+    {
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = false;
+        try
+        {
+            await Files.OpenAsync(_window, L.T("A backup made by Blox Code"), "Zip", new[] { "*.zip" }, async (path, _) =>
+            {
+                if (!await MessageDialog.AskAsync(_window, L.T("Restore this backup?"), L.T("Its settings, Fast Flags, profiles and pinned games replace the ones you have now, and its mod files replace yours of the same name. A copy of how things are now is kept."), L.T("Restore"), L.T("Cancel")))
+                    return;
+                bool portuguese = L.IsPortuguese;
+                var result = await Backup.RestoreAsync(path);
+                SystemLanguage.Use(Store.Settings.Language);
+                bool remade = ThemeManager.Apply(Store.Settings.Theme) || portuguese != L.IsPortuguese;
+                await MessageDialog.ShowAsync(_window, L.T("Setup restored"), L.F($"{result.Settings} settings, {result.Flags} Fast Flags and {result.Mods} mod files are back.")
+                    + (result.SkippedFlags > 0 ? L.F($" {result.SkippedFlags} invalid flags were left out.") : "")
+                    + (result.SkippedMods > 0 ? L.F($" {result.SkippedMods} files that aren't safe as mods were left out.") : "")
+                    + L.F($"\n\nHow things were before: {Backup.BeforeRestore}"));
+                // A fresh page: this one's switches still show, and would save, what was set before.
+                if (remade)
+                    _window.Reopen("Behaviour");
+                else
+                {
+                    _window.RefreshMascots();
+                    _window.RefreshFooter();
+                    _window.ShowPage(new BehaviourPage(_window));
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("BehaviourPage::Restore", ex);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't restore the backup"), ex.Message);
+        }
+        BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
+    }
+
     private async void OnExportDiagnostics(object? sender, RoutedEventArgs e)
     {
         ReportRow.Description = L.T("Collecting...");

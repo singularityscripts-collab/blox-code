@@ -29,6 +29,7 @@ public partial class HomeManual : HomePage
 
     protected override TextBox LinkBox => LinkInput;
     protected override TextBlock LinkNote => LinkText;
+    protected override Button PinLink => PinButton;
     protected override Control FirstFocus => Games.Items.Count > 0 ? PlayButton : LinkInput;
 
     // ===== Step 1 =====
@@ -39,7 +40,7 @@ public partial class HomeManual : HomePage
         Games.Items.Clear();
         foreach (var game in games)
         {
-            var tile = new GameTile(game);
+            var tile = new GameTile(game) { ContextFlyout = MenuFor(game) };
             tile.Play += (_, _) => Play(game);
             Games.Items.Add(tile);
         }
@@ -47,7 +48,8 @@ public partial class HomeManual : HomePage
         Games.IsVisible = LinkLabel.IsVisible = !none;
         NoGames.IsVisible = none;
         ChooseTitle.Text = none ? L.T("Paste the game's link") : L.T("Choose the game");
-        _chosen = games.FirstOrDefault();
+        // The one that was chosen stays so; at first, the first one.
+        _chosen = games.FirstOrDefault(g => g.Info.PlaceId == _chosen?.Info.PlaceId) ?? games.FirstOrDefault();
         ShowLink();
         Fit();
     }
@@ -306,7 +308,7 @@ public sealed class GameTile : ListBoxItem
         AutomationProperties.SetName(this, $"{game.Name}, {game.When}");
         DoubleTapped += (_, e) =>
         {
-            // The button on it acts on its own first click.
+            // The buttons on it act on their own first click.
             if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is null)
                 Play?.Invoke(this, EventArgs.Empty);
         };
@@ -341,11 +343,18 @@ public sealed class GameTile : ListBoxItem
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        if (e.NameScope.Find<Button>("PART_Play") is not { } play)
-            return;
-        ToolTip.SetTip(play, L.F($"Play {Game.Name}"));
-        AutomationProperties.SetName(play, L.F($"Play {Game.Name}"));
-        play.Click += (_, _) => Play?.Invoke(this, EventArgs.Empty);
+        if (e.NameScope.Find<Button>("PART_Play") is { } play)
+        {
+            ToolTip.SetTip(play, L.F($"Play {Game.Name}"));
+            AutomationProperties.SetName(play, L.F($"Play {Game.Name}"));
+            play.Click += (_, _) => Play?.Invoke(this, EventArgs.Empty);
+        }
+        if (e.NameScope.Find<Button>("PART_More") is { } more)
+        {
+            ToolTip.SetTip(more, L.T("More options"));
+            AutomationProperties.SetName(more, L.T("More options"));
+            more.Click += (_, _) => ContextFlyout?.ShowAt(more);
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

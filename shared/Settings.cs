@@ -47,7 +47,7 @@ public sealed class Settings
     public bool DiscordJoinButton { get; set; }
     /// <summary>Windows: say roughly where the server is after joining a game.</summary>
     public bool ShowServerLocation { get; set; } = true;
-    /// <summary>Windows: keep the games played (History.json) for the Home page and the stats.</summary>
+    /// <summary>Keep the games played (History.json) for the Home page and the stats.</summary>
     public bool RememberGames { get; set; } = true;
     /// <summary>Windows: let several Roblox players run at once (see MultiInstance).</summary>
     public bool MultiInstance { get; set; }

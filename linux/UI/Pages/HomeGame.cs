@@ -8,7 +8,7 @@ using BloxCode.Core;
 namespace BloxCode.Linux.UI.Pages;
 
 /// <summary>A game on Home, with what is said about it.</summary>
-public sealed record HomeGame(PlayedGame Info)
+public sealed record HomeGame(PlayedGame Info, bool Pinned)
 {
     public string Name { get; } = ShortName(Info.Name);
 
@@ -23,11 +23,13 @@ public sealed record HomeGame(PlayedGame Info)
     /// <summary>Shown while there is no picture.</summary>
     public string Letter => new System.Globalization.StringInfo(Name.Length > 0 ? Name : "?").SubstringByTextElements(0, 1).ToUpperInvariant();
 
-    /// <summary>"2h ago, 35m".</summary>
+    /// <summary>"2h ago, 35m", or "pinned" for one that was never played (or left the history).</summary>
     public string When
     {
         get
         {
+            if (Info.JoinedAt == default)
+                return L.T("pinned");
             string ago = GameHistory.Ago(Info.LeftAt ?? Info.JoinedAt);
             return Info.Played < TimeSpan.FromMinutes(1) ? ago : $"{ago}, {GameHistory.Duration(Info.Played)}";
         }

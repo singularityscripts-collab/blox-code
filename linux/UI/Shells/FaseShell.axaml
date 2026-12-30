@@ -80,6 +80,7 @@
                     <RadioButton Theme="{StaticResource Tab}" Tag="FastFlags" IsCheckedChanged="OnNavigate" Content="Graphics" />
                     <RadioButton Theme="{StaticResource Tab}" Tag="Mods" IsCheckedChanged="OnNavigate" Content="Mods" />
                     <RadioButton Theme="{StaticResource Tab}" Tag="Sober" IsCheckedChanged="OnNavigate" Content="Sober" />
+                    <RadioButton x:Name="NavStats" Theme="{StaticResource Tab}" Tag="Stats" IsCheckedChanged="OnNavigate" Content="Stats" />
                     <RadioButton Theme="{StaticResource Tab}" Tag="Tools" IsCheckedChanged="OnNavigate" Content="Tools" />
                     <RadioButton x:Name="NavAppearance" Theme="{StaticResource Tab}" Tag="Appearance" IsCheckedChanged="OnNavigate" Content="Look" />
                     <RadioButton x:Name="NavBehaviour" Theme="{StaticResource Tab}" Tag="Behaviour" IsCheckedChanged="OnNavigate" Content="Settings" />

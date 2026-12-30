@@ -29,6 +29,7 @@ public partial class HomeFase : HomePage
 
     protected override TextBox LinkBox => LinkInput;
     protected override TextBlock LinkNote => LinkText;
+    protected override Button PinLink => PinButton;
     protected override Control FirstFocus => PlayButton;
 
     // ===== The games =====
@@ -39,7 +40,7 @@ public partial class HomeFase : HomePage
         Isles.Children.Clear();
         foreach (var game in games)
         {
-            var isle = new GameIsle(game);
+            var isle = new GameIsle(game) { ContextFlyout = MenuFor(game) };
             isle.Click += (_, _) => Play(game);
             Isles.Children.Add(isle);
         }
@@ -247,12 +248,20 @@ public sealed class GameIsle : Button
 
     protected override Type StyleKeyOverride => typeof(GameIsle);
 
-    private sealed record Isle(IsleArt Art, Rectangle Picture, TextBlock Letter, TextBlock Name);
+    private sealed record Isle(IsleArt Art, Rectangle Picture, TextBlock Letter, TextBlock Name, Button More);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _parts = new Isle(e.NameScope.Get<IsleArt>("PART_Art"), e.NameScope.Get<Rectangle>("PART_Picture"), e.NameScope.Get<TextBlock>("PART_Letter"), e.NameScope.Get<TextBlock>("PART_Name"));
+        _parts = new Isle(e.NameScope.Get<IsleArt>("PART_Art"), e.NameScope.Get<Rectangle>("PART_Picture"), e.NameScope.Get<TextBlock>("PART_Letter"), e.NameScope.Get<TextBlock>("PART_Name"),
+            e.NameScope.Get<Button>("PART_More"));
+        ToolTip.SetTip(_parts.More, L.T("More options"));
+        AutomationProperties.SetName(_parts.More, L.T("More options"));
+        _parts.More.Click += (sender, args) =>
+        {
+            args.Handled = true;   // Or it would be a click on the island too, and play.
+            ContextFlyout?.ShowAt((Control)sender!);
+        };
         Arrange();
         ShowPicture(_parts.Picture);
     }
@@ -265,10 +274,10 @@ public sealed class GameIsle : Button
 
     private void Arrange()
     {
-        if (_parts is not var (art, picture, letter, name))
+        if (_parts is not var (art, picture, letter, name, more))
             return;
         var (side, wide, tall, text, seed) = _size;
-        art.Set(side, tall, seed, empty: _game is null);
+        art.Set(side, tall, seed, _game?.Pinned == true, empty: _game is null);
         picture.Width = picture.Height = side - 8;
         picture.Margin = new Thickness(0, 4, 0, 0);
         letter.Text = _game?.Letter ?? "";
@@ -284,6 +293,7 @@ public sealed class GameIsle : Button
         double lines = two ? 2 * name.LineHeight : name.LineHeight;
         name.MaxHeight = lines;
         name.Margin = new Thickness(6, side + (tall + 8 - lines) / 2 - 1, 6, 0);
+        more.Margin = new Thickness(side - 8 - 32 - 8, 8, 0, 0);
     }
 }
 
@@ -296,16 +306,16 @@ public sealed class IsleArt : ThemedElement
 
     private double _side, _tall;
     private uint _seed;
-    private bool _empty;
+    private bool _pinned, _empty;
 
     public IsleArt() => RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
     /// <summary>The pointer is on it.</summary>
     public bool IsLit { get => GetValue(IsLitProperty); set => SetValue(IsLitProperty, value); }
 
-    public void Set(double side, double tall, uint seed, bool empty)
+    public void Set(double side, double tall, uint seed, bool pinned, bool empty)
     {
-        (_side, _tall, _seed, _empty) = (side, tall, seed, empty);
+        (_side, _tall, _seed, _pinned, _empty) = (side, tall, seed, pinned, empty);
         InvalidateVisual();
     }
 
@@ -331,5 +341,11 @@ public sealed class IsleArt : ThemedElement
         s.Fill(x + 4, 0, _side - 8, _side, frame);
         s.Fill(x, 4, _side, _side - 4, frame);
         s.Fill(x + 4, 4, _side - 8, _side - 8, "Brush.SurfaceAlt");
+        if (_pinned)
+        {
+            // A little flag in the grass, beside the picture.
+            s.Fill(4, _side - 20, 4, 20, "Brush.Ink");
+            s.Fill(8, _side - 20, 8, 8, "Scene.Petal");
+        }
     }
 }

@@ -93,6 +93,20 @@ Feche e abra pelo menu de aplicativos para conferir.
 2. Abra o Roblox. **Esperado:** o cursor trocado.
 3. Clique em **Restaurar** e abra o Roblox de novo. **Esperado:** o cursor normal.
 
+## 6b. Início, Estatísticas, perfis e backup
+
+1. Jogue algo pelo Blox Code por uns minutos e feche. **Esperado:** o jogo aparece no **Início** e em **Estatísticas**,
+   com o tempo.
+2. No Início, clique com o botão direito no jogo e em **Fixar no Início**. **Esperado:** ele vai para o começo e fica lá.
+   Colar o link de outro jogo mostra **Fixar no Início** embaixo da caixa.
+3. No mesmo menu, **Escolher um servidor…**, e **Entrar** em um deles. **Esperado:** entra nesse servidor.
+4. Em **Gráficos → Perfis**, salve um perfil, mude a qualidade e clique no perfil. **Esperado:** volta ao que era.
+5. Em **Configurações → Fazer backup da sua configuração**, salve, mude algo e restaure. **Esperado:** tudo volta. Um backup feito
+   no Windows também serve.
+
+Se a janela de escolher arquivo não abrir, falta o `xdg-desktop-portal` (com o da sua área de trabalho, como
+`xdg-desktop-portal-kde` ou `-gnome`).
+
 ## 7. Se algo der errado: diagnóstico
 
 Em **Configurações → Salvar relatório**. Ele cria `BloxCode-diagnostics-<data>.zip` na sua pasta

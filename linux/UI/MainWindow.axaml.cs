@@ -29,6 +29,7 @@ public partial class MainWindow : Window
             ["FastFlags"] = () => new FastFlagsPage(this),
             ["Mods"] = () => new ModsPage(this),
             ["Sober"] = () => new SoberPage(this),
+            ["Stats"] = () => new StatsPage(this),
             ["Tools"] = () => new ToolsPage(this),
             ["Appearance"] = () => new AppearancePage(this),
             ["Behaviour"] = () => new BehaviourPage(this),
@@ -163,7 +164,7 @@ public partial class MainWindow : Window
         Close();
     }
 
-    /// <summary>Ctrl+1 to Ctrl+7 open the pages in the menu's order.</summary>
+    /// <summary>Ctrl+1 to Ctrl+9 open the pages in the menu's order.</summary>
     private void OnKey(object? sender, KeyEventArgs e)
     {
         int index = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
