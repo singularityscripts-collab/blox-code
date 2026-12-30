@@ -146,7 +146,10 @@ public partial class BehaviourPage : UserControl
         {
             Store.SaveSettings();
             if (await Files.SaveAsync(_window, L.T("Save your setup"), Backup.SuggestedName, "Zip", Backup.WriteAsync) is { } name)
+            {
                 BackupRow.Description = L.F($"Saved to {name}.");
+                Motion.Say(BackupRow);
+            }
         }
         catch (Exception ex)
         {

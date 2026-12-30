@@ -89,6 +89,7 @@ public partial class FastFlagsPage : UserControl
             : active is null
                 ? L.T("Your current flags don't match a saved profile. Click one to switch; right-click for more.")
                 : L.F($"Using {active}. Click another to switch; right-click for more.");
+        using var chips = Motion.Rebuilding(ProfileChips, AutomationProperties.GetName, new Avalonia.Vector(-12, 0));
         ProfileChips.Children.Clear();
         foreach (var (name, flags) in profiles.OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase))
             ProfileChips.Children.Add(ProfileChip(name, flags, name == active));
@@ -158,6 +159,7 @@ public partial class FastFlagsPage : UserControl
         FastFlagPresets.ReplaceAll(flags);
         Store.SaveSettings();
         Sync();
+        Motion.Press(ProfileChips.Children.FirstOrDefault(c => AutomationProperties.GetName(c) == name));
     }
 
     private async void OnSaveProfile(object? sender, RoutedEventArgs e)

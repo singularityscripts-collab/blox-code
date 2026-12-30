@@ -7,7 +7,7 @@
     <Border Classes="edge">
         <StackPanel>
             <ui:DialogBar />
-            <StackPanel Margin="24,18,24,24">
+            <StackPanel x:Name="Words" Margin="24,18,24,24">
                 <DockPanel Margin="0,0,0,12">
                     <!-- His hop needs room above him, which isn't part of the picture -->
                     <ui:BitMascot x:Name="Mascot" DockPanel.Dock="Left" Unit="2.5" VerticalAlignment="Top" Margin="0,-8,16,0"

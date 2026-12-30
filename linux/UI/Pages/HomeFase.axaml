@@ -28,7 +28,8 @@
             <Setter Property="FocusAdorner" Value="{StaticResource Focus.RingOnFrame}" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Panel Background="Transparent">
+                    <!-- What goes down under a click is inside, or the edge would leave the pointer and the click be lost -->
+                    <Panel Background="Transparent"><Panel x:Name="Ground">
                         <pages:IsleArt x:Name="PART_Art" />
                         <ui:TightText x:Name="PART_Letter" FontFamily="{DynamicResource Font.Display}" FontWeight="Normal" HorizontalAlignment="Center" VerticalAlignment="Top"
                                    Foreground="{DynamicResource Brush.Text}" />
@@ -39,9 +40,12 @@
                                 VerticalAlignment="Top" Focusable="False" IsVisible="False">
                             <Path Data="M0,0 H4 V4 H0 Z M8,0 H12 V4 H8 Z M16,0 H20 V4 H16 Z" Fill="{DynamicResource Brush.OnButton2}" />
                         </Button>
-                    </Panel>
+                    </Panel></Panel>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^:pressed /template/ Panel#Ground">
+                <Setter Property="RenderTransform" Value="translateY(4px)" />
+            </Style>
             <Style Selector="^:pointerover /template/ pages|IsleArt#PART_Art">
                 <Setter Property="IsLit" Value="True" />
             </Style>

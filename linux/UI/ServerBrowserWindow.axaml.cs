@@ -62,6 +62,7 @@ public partial class ServerBrowserWindow : Window
         _loading = true;
         MoreButton.IsEnabled = false;
         RetryButton.IsVisible = false;
+        Waiting.IsVisible = _servers.Count == 0;
         StatusText.Text = _servers.Count == 0 ? L.T("Asking Roblox for servers…") : "";
         NoteText.Text = L.T(PingNote);
         try
@@ -93,7 +94,7 @@ public partial class ServerBrowserWindow : Window
             // A load that a newer one replaced must not unlock the button for it.
             if (ct == _cts.Token)
             {
-                _loading = false;
+                _loading = Waiting.IsVisible = false;
                 MoreButton.IsEnabled = true;
             }
         }
@@ -105,6 +106,7 @@ public partial class ServerBrowserWindow : Window
             : SortEmpty.IsChecked == true ? _servers.OrderBy(s => s.Playing)
             : _servers.OrderByDescending(s => s.Playing);
 
+        using var rows = Motion.Rebuilding(ServerList, row => row.Tag, new Vector(16, 0));
         ServerList.Children.Clear();
         ServerList.Children.AddRange(shown.Select(Row));
         StatusText.Text = _servers.Count == 0 ? L.T("No public server with room right now.") : "";
@@ -140,7 +142,7 @@ public partial class ServerBrowserWindow : Window
             Theme = Res.Theme("Text.Muted"), VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var line = new Border { Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var line = new Border { Tag = server.Id, Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1) };
         Res.BindBrush(line, Border.BorderBrushProperty, "Brush.Border");
         return line;
     }

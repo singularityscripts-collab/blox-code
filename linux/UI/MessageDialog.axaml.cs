@@ -35,6 +35,7 @@ public partial class MessageDialog : Window
         foreach (string command in commands)
             Commands.Children.Add(UI.CommandRow.Create(command));
         Commands.IsVisible = commands.Length > 0;
+        Motion.Slide(Words, new Avalonia.Vector(0, 8), time: 160);
 
         KeyDown += (_, e) =>
         {
