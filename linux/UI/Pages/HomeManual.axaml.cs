@@ -209,6 +209,7 @@ public partial class HomeManual : HomePage
 
     /// <summary>The smallest picture, for the lowest window.</summary>
     public const double Tiny = 64;
+    private const double Word = 92;
 
     // Under the tiles of step 1: the link with its label and message.
     private const double Below = 20 + 27 + 44 + 24;
@@ -251,6 +252,12 @@ public partial class HomeManual : HomePage
             // The smallest ones leave no room for names: up to 6 games, three to a line, give them more.
             if (side <= 86 && count <= 6 && across >= 3)
                 (across, gap) = (3, Math.Floor((first + gap) / 3) - side);
+            // More of them: as many to a line as leave room for a word like "Brookhaven", or it would be cut in two.
+            else if (side == Tiny && first >= Word)
+            {
+                across = Math.Min(across, (int)(first / Word));
+                gap = Math.Max(least, Math.Floor((first + least) / across) - side);
+            }
             // A second line of a name takes its room from the rows.
             if (Games.Items.OfType<GameTile>().Any(t => t.IsLong(side + gap - 10, side < 100)))
                 pitch += side < 100 ? side > Tiny ? 4 : 14 : 20;

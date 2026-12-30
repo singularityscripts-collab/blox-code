@@ -18,6 +18,8 @@ recebe cada versão automaticamente na próxima vez que abrir.
 - **Restaurar um backup em outro idioma** troca o idioma na mesma hora.
 - **Desinstalar** diz tudo o que vai embora, avisa se o Roblox estiver aberto e não deixa arquivos para trás.
 - **Internet lenta:** ao abrir, uma janela mostra o que está acontecendo, em vez de nada na tela.
+- **Nomes dos jogos** não são mais cortados no meio de uma palavra quando há um aviso no Início.
+- **Linux:** "Mês" nas Estatísticas e a ordem dos servidores valem já no primeiro clique.
 
 ## 1.20.0 — O Linux alcança o Windows
 
