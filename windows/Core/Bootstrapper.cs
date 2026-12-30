@@ -375,7 +375,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         string url = Deployment.GetLocation($"/{versionGuid}-{package.Name}");
         // What came before a connection dropped stays, even for the next launch: the rest is asked for from there.
         string part = package.DownloadPath + ".part";
-        int failures = 0;   // In a row, without getting any further.
+        int failures = 0;   // In a row, without getting any further than ever.
+        long best = 0;
         while (true)
         {
             long had = 0, read = 0;
@@ -400,6 +401,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                 stall.CancelAfter(StallTimeout);
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                best = Math.Max(best, had);
                 if (had > 0)
                     request.Headers.Range = new(had, null);
                 using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token))
@@ -449,7 +451,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             {
                 if (ex is DamagedDownloadException)
                     TryDelete(part);   // There's no telling which piece of it is wrong.
-                bool further = ex is not DamagedDownloadException && read - had >= WorthGoingOn;
+                // Than ever, not than this try started: a server that always sends it from the beginning would go on for good.
+                bool further = ex is not DamagedDownloadException && read - best >= WorthGoingOn;
+                best = Math.Max(best, read);
                 failures = further ? 1 : failures + 1;
                 string reason = ex is OperationCanceledException ? $"no data for {StallTimeout.TotalSeconds:0}s" : ex.Message;
                 if (failures >= MostFailures)

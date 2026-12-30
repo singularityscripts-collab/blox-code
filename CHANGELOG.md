@@ -3,6 +3,22 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.21.0 — Nada se perde
+
+### Consertado
+
+- **Backup completo:** agora ele pode levar o tempo de jogo, as anotações e os temporizadores. O Blox Code pergunta antes,
+  para você deixar isso de fora quando for passar o arquivo para outra pessoa.
+- **Backup com muitos mods** sempre pode ser restaurado. Antes, um backup muito grande salvava e depois não abria.
+- **Estatísticas:** "Desde o início" conta tudo mesmo. Antes, só as últimas 400 partidas ficavam guardadas.
+- **Jogos fixados:** com mais de oito, todos aparecem no Início.
+- **Internet que cai:** o download do Roblox continua de onde parou, até na próxima vez que você abrir.
+- **Configurações corrompidas:** o Blox Code usa uma cópia e avisa você, em vez de voltar ao padrão em silêncio.
+- **Com o jogo aberto:** ligar o lembrete de pausa, o Discord ou a localização do servidor vale na hora.
+- **Restaurar um backup em outro idioma** troca o idioma na mesma hora.
+- **Desinstalar** diz tudo o que vai embora, avisa se o Roblox estiver aberto e não deixa arquivos para trás.
+- **Internet lenta:** ao abrir, uma janela mostra o que está acontecendo, em vez de nada na tela.
+
 ## 1.20.0 — O Linux alcança o Windows
 
 ### Novo no Linux

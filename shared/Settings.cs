@@ -300,7 +300,16 @@ public static class Store
     public static bool FollowSettings()
     {
         var written = File.GetLastWriteTimeUtc(Paths.SettingsFile);
-        if (written == _followed || Read<Settings>(Paths.SettingsFile) is not { } fresh)
+        if (written == _followed)
+            return false;
+        // Saved by this very process (the menu the game was opened from): it has them, and its pages are using them.
+        lock (Sync)
+            if (written == _settingsWritten)
+            {
+                _followed = written;
+                return true;
+            }
+        if (Read<Settings>(Paths.SettingsFile) is not { } fresh)
             return false;
         _followed = written;
         Clean(fresh.Optimizer ??= new());
@@ -328,18 +337,6 @@ public static class Store
         state.GpuPreferences = Known(state.GpuPreferences);
         state.OptimizedFlags = Known(state.OptimizedFlags);
         state.FrameReadings = (state.FrameReadings ?? new()).Where(r => r is not null).Take(FrameStats.Keep).ToList();
-    }
-
-    /// <summary>
-    /// The Optimize page's options as they are on disk now. The process watching Roblox loaded its
-    /// settings when the game started; a switch flipped since, in the settings window, counts too.
-    /// </summary>
-    public static OptimizerSettings ReadOptimizer()
-    {
-        if (Read<Settings>(Paths.SettingsFile)?.Optimizer is not { } optimizer)
-            return Settings.Optimizer;
-        Clean(optimizer);
-        return optimizer;
     }
 
     /// <summary>The state as this process last read or wrote it: what it changed since is what it saves.</summary>

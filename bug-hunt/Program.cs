@@ -1217,14 +1217,16 @@ Check("O12", "desligar uma opção no meio do jogo vale na hora", () =>
     var player = pc.Start("RobloxPlayerBeta", t, window: true);
     var chat = pc.Start("Chat", t.AddHours(-1));
     var session = new PlaySession(t);
-    session.Tick(t, Store.ReadOptimizer());
+    Store.FollowSettings();
+    session.Tick(t, Store.Settings.Optimizer);
     Expect(pc.Active == FakePc.Fast && player.Tuning.Priority == ProcessTuning.AboveNormal && chat.Tuning.Priority == ProcessTuning.BelowNormal, "não aplicou");
     // What the settings window (another process) writes.
     var json = JsonNode.Parse(File.ReadAllText(Paths.SettingsFile))!;
     foreach (string option in new[] { "PrioritizeRoblox", "BestPowerPlan", "CalmBackgroundApps" })
         json["Optimizer"]![option] = false;
     File.WriteAllText(Paths.SettingsFile, json.ToJsonString());
-    session.Tick(t.AddSeconds(4), Store.ReadOptimizer());
+    Store.FollowSettings();
+    session.Tick(t.AddSeconds(4), Store.Settings.Optimizer);
     Expect(pc.Active == FakePc.Balanced && player.Tuning.Priority == ProcessTuning.Normal && chat.Tuning.Priority == ProcessTuning.Normal, "continuou ligado");
     Expect(Store.State.TunedProcesses.Count == 0 && Store.State.PowerPlan is null, "ficou rastro");
 });
@@ -3116,6 +3118,8 @@ Check("Z5", "download que cai continua de onde parou, e um pedaço estragado com
         File.Delete(package.DownloadPath);
 
         // Nothing comes: it gives up, and what there was stays for the next launch.
+        r = Run(package, (_, _) => (0, 900_000, false));
+        Expect(r.Error is HttpRequestException && r.Asked == 4, $"sem retomada e caindo sempre no mesmo lugar: {r.Asked} pedidos");
         File.WriteAllBytes(part, content[..700_000]);
         r = Run(package, (q, _) => (From(q), 0, true));
         Expect(r.Error is HttpRequestException && r.Asked == 4 && new FileInfo(part).Length == 700_000, $"{r.Error?.GetType().Name}, {r.Asked} pedidos");
