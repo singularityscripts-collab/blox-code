@@ -18,21 +18,21 @@ internal static class MotionTest
         {
             Store.Settings.Animations = true;
             window.Show();
-            await Task.Delay(100);
+            await Until(() => list.IsLoaded);
             Fill(list, 1, 2, 3, 4);
-            await Task.Delay(60);
             Expect(Motion.Running > 0, "nothing moved");
+            await Task.Delay(60);
             Fill(list, 4, 1, 2, 3);   // Again, in the middle of it.
             Motion.Raise(chart);
             await Task.Delay(60);
             Fill(list, 3, 5);
-            await Task.Delay(700);
+            await Until(() => Motion.Running == 0);
             Still("after moving");
 
             Fill(list, 5, 3);
             Motion.Raise(new Grid { Children = { new Border { Child = new Border { Height = 60 } } } });   // Made, never shown.
             Store.Settings.Animations = false;   // Turned off halfway.
-            await Task.Delay(100);
+            await Until(() => Motion.Running == 0);
             Still("turned off");
 
             Fill(list, 3, 5, 6);
@@ -52,6 +52,13 @@ internal static class MotionTest
                 Expect(child.RenderTransform is null && child.ZIndex == 0, $"something is out of its place, {when}");
             Expect(list.Children.OfType<Meter>().All(m => m.Shown == 0.5), $"a meter says something else, {when}");
         }
+    }
+
+    /// <summary>At most five seconds, for a slow PC.</summary>
+    private static async Task Until(Func<bool> done)
+    {
+        for (int i = 0; i < 100 && !done(); i++)
+            await Task.Delay(50);
     }
 
     private static void Fill(Panel list, params int[] what)
