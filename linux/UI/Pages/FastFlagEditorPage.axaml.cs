@@ -187,8 +187,8 @@ public partial class FastFlagEditorPage : UserControl
         EmptyTitle.Text = searching ? L.T("Nothing matches your search") : L.T("No flags of your own yet");
         EmptyText.Text = searching ? L.T("Try part of the name or the value.") : L.T("Add one by name, or paste a whole JSON config.");
 
-        var parts = new List<string> { _entries.Count == 1 ? "1 flag" : $"{_entries.Count} flags" };
-        if (hiddenPresets > 0) parts.Add(L.F($"{hiddenPresets} from the Graphics page hidden"));
+        var parts = new List<string> { _entries.Count == 1 ? L.T("1 flag") : L.F($"{_entries.Count} flags") };
+        if (hiddenPresets > 0) parts.Add(hiddenPresets == 1 ? L.T("1 from the Graphics page hidden") : L.F($"{hiddenPresets} from the Graphics page hidden"));
         if (problems > 0) parts.Add(problems == 1 ? L.T("1 needs attention") : L.F($"{problems} need attention"));
         Summary.Text = string.Join(", ", parts);
     }

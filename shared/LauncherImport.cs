@@ -43,7 +43,7 @@ public static class LauncherImport
         name == "Bloxstrap" && File.Exists(Path.Combine(folder, "Corestrap.exe")) ? "Corestrap" : name;
 
     /// <summary>
-    /// Imports one launcher. Its Fast Flags become a profile named after it, and the current flags
+    /// Imports one launcher. Its Fast Flags become a profile (see <see cref="ProfileName"/>), and the current flags
     /// too when there are none yet; mod files are copied where Blox Code has no file of its own;
     /// Discord, server location and launch confirmation follow the other launcher's choices.
     /// </summary>
@@ -52,7 +52,7 @@ public static class LauncherImport
         var (flags, skipped) = ReadFlags(source.Folder);
         if (flags.Count > 0)
         {
-            Store.Settings.FastFlagProfiles[source.Name] = new(flags);
+            Store.Settings.FastFlagProfiles[ProfileName(source)] = new(flags);
             if (Store.Settings.FastFlags.Count == 0)
                 Store.Settings.FastFlags = new(flags);
         }
@@ -74,6 +74,19 @@ public static class LauncherImport
         Store.SaveSettings();
         Logger.Info("LauncherImport::Import", $"{source.Name}: {flags.Count} flags ({skipped} skipped), {mods} mod files, {settings} settings");
         return new ImportResult(source.Name, flags.Count, skipped, mods, settings);
+    }
+
+    /// <summary>The launcher's name, or "Bloxstrap 2" when that profile is already here with other flags: it may have been changed since.</summary>
+    public static string ProfileName(ImportSource source)
+    {
+        var flags = ReadFlags(source.Folder).Valid;
+        string name = source.Name;
+        for (int n = 2; Store.Settings.FastFlagProfiles.TryGetValue(name, out var there) && !Same(there, flags); n++)
+            name = $"{source.Name} {n}";
+        return name;
+
+        static bool Same(Dictionary<string, string> a, Dictionary<string, string> b) =>
+            a.Count == b.Count && a.All(f => b.TryGetValue(f.Key, out var value) && value == f.Value);
     }
 
     private static (Dictionary<string, string> Valid, int Skipped) ReadFlags(string folder)

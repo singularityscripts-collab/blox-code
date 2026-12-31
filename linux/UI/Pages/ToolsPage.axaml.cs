@@ -31,7 +31,12 @@ public partial class ToolsPage : UserControl
         RefreshWatched();
         DetachedFromVisualTree += (_, _) => _gone.Cancel();
         // Back from a note: its first line is on the list.
-        void Again(object? s, EventArgs e) => RefreshNotes();
+        void Again(object? s, EventArgs e)
+        {
+            RefreshNotes();
+            if (NextTimers() != _timersShown)
+                RefreshTimers();
+        }
         AttachedToVisualTree += (_, _) => _window.Activated += Again;
         DetachedFromVisualTree += (_, _) => _window.Activated -= Again;
         AttachedToVisualTree += async (_, _) => await CheckWatchedAsync(now: false);
@@ -141,8 +146,15 @@ public partial class ToolsPage : UserControl
 
     // ===== Timers =====
 
+    private string _timersShown = "";
+
+    /// <summary>When each timer that follows the clock rings next: what the list says goes stale as time passes.</summary>
+    private static string NextTimers() =>
+        string.Join(';', Tools.Current.Timers.Where(t => t.OnTheClock).Select(t => TimerClock.NextOnTheClock(t.Minutes, DateTime.Now).ToString("HH:mm")));
+
     private void RefreshTimers()
     {
+        _timersShown = NextTimers();
         TimerList.Children.Clear();
         foreach (var timer in Tools.Current.Timers)
         {

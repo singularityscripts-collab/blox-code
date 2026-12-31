@@ -65,6 +65,7 @@ public partial class MessageDialog : Window
         var dialog = new MessageDialog(owner, title, message, yes, L.T("Cancel"), false);
         dialog.InputBox.Visibility = Visibility.Visible;
         dialog.InputBox.Text = initial;
+        System.Windows.Automation.AutomationProperties.SetName(dialog.InputBox, title);
         dialog.Loaded += (_, _) => { dialog.InputBox.Focus(); dialog.InputBox.SelectAll(); };
         return dialog.ShowDialog() == true && dialog.InputBox.Text.Trim() is { Length: > 0 } text ? text : null;
     }

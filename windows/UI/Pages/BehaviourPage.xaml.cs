@@ -141,7 +141,7 @@ public partial class BehaviourPage : UserControl
     public static bool RunImport(Window owner, ImportSource source)
     {
         if (!MessageDialog.Ask(owner, L.F($"Import from {source.Name}?"),
-                L.F($"Its Fast Flags become a profile called \"{source.Name}\" (and your flags, if you have none yet), its mod files are copied where you have none, and Discord, server location and launch confirmation follow its settings. {source.Name} itself isn't changed."),
+                L.F($"Its Fast Flags become a profile called \"{LauncherImport.ProfileName(source)}\" (and your flags, if you have none yet), its mod files are copied where you have none, and Discord, server location and launch confirmation follow its settings. {source.Name} itself isn't changed."),
                 L.T("Import"), L.T("Cancel")))
             return false;
         try
@@ -293,7 +293,7 @@ public partial class BehaviourPage : UserControl
 
     private void OnClearHistory(object sender, RoutedEventArgs e)
     {
-        if (MessageDialog.Ask(_window, L.T("Clear your game history?"), L.T("Recent games and play time on Home start over."), L.T("Clear"), L.T("Cancel"), danger: true))
+        if (MessageDialog.Ask(_window, L.T("Clear your game history?"), L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone."), L.T("Clear"), L.T("Cancel"), danger: true))
         {
             GameHistory.Clear();
             JumpLists.Refresh();

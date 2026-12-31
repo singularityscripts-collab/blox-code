@@ -51,7 +51,11 @@ public partial class MainWindow : Window
 
         RefreshMascots();
         RefreshFooter();
-        Closing += (_, _) => Store.SaveSettings();
+        Closing += (_, _) =>
+        {
+            FocusManager?.ClearFocus();   // A box hands over its text when it loses the focus.
+            Store.SaveSettings();
+        };
         Closed += (_, _) =>
         {
             _said?.Stop();

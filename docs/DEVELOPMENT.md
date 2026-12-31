@@ -36,7 +36,7 @@ Detalhes de cada sistema, da atualização automática e de como publicar uma ve
 
 ## Windows
 
-Baixe o `BloxCode.exe`, abra e clique em **Install**. Ele vai para `%LocalAppData%\BloxCode`, ganha
+Baixe o `BloxCode.exe`, abra e clique em **Instalar**. Ele vai para `%LocalAppData%\BloxCode`, ganha
 atalhos e uma entrada em Aplicativos, e passa a abrir os links do Roblox.
 
 - Escolhe o espelho de CDN mais rápido, consulta a versão do canal e baixa os pacotes do
@@ -71,8 +71,8 @@ nativamente e se atualiza sozinho.
    chmod +x BloxCode-x86_64.AppImage && ./BloxCode-x86_64.AppImage
    ```
 
-2. Na tela inicial, clique em **Install** (vai para o menu de aplicativos, em `~/.local/bin/bloxcode`,
-   e passa a abrir os links `roblox://`) e em **Install Sober** se ele ainda não estiver instalado.
+2. Na tela inicial, clique em **Instalar** (vai para o menu de aplicativos, em `~/.local/bin/bloxcode`,
+   e passa a abrir os links `roblox://`) e em **Instalar o Sober** se ele ainda não estiver instalado.
 
 O que muda em relação ao Windows:
 
@@ -140,7 +140,7 @@ Para mexer na versão Linux pelo Windows, rode o `BloxCode.Linux` com `BLOXCODE_
 temporário (as pastas seguem o padrão do Linux dentro dele). `BloxCode --self-test` roda os testes
 sem tela numa pasta temporária, em qualquer sistema.
 
-**Idiomas (Windows).** O texto em inglês no código é a chave: `L.T("Cancel")`, `L.F($"Delete {name}?")` e, em
+**Idiomas.** O texto em inglês no código é a chave: `L.T("Cancel")`, `L.F($"Delete {name}?")` e, em
 tabelas fixas, `L.K("Off")` (traduzido onde aparece). Os textos do XAML são trocados por `Localizer.Apply`. O
 português fica em [shared/Languages/pt.json](../shared/Languages/pt.json); o que faltar lá aparece em inglês, e o
 teste `I5` do `bug-hunt` acusa.

@@ -3377,6 +3377,90 @@ Check("A5", "as Fast Flags são gravadas mesmo com um antivírus lendo o arquivo
     Expect(Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 1, "sobrou um arquivo temporário");
 });
 
+Check("A6", "um perfil apagado deixa de aparecer como gráfico de um jogo, e outro com o mesmo nome não toma o lugar", () =>
+{
+    var flags = new Dictionary<string, string> { ["FFlagDebugSkyGray"] = "True" };
+    try
+    {
+        Store.Settings.FastFlagProfiles["Apagar"] = new(flags);
+        GameProfiles.Set(334, GameProfiles.ProfilePrefix + "Apagar");
+        Expect(GameProfiles.Describe(GameProfiles.ChoiceFor(334)) is not null, "a preparação falhou");
+        Store.Settings.FastFlagProfiles.Remove("Apagar");   // How versions before 1.21.1 deleted one.
+        Expect(GameProfiles.ChoiceFor(334) is null, "ainda diz: " + GameProfiles.Describe(GameProfiles.ChoiceFor(334)));
+        Store.Settings.FastFlagProfiles["Apagar"] = new(flags);
+        GameProfiles.RemoveProfile("Apagar");
+        Store.Settings.FastFlagProfiles["Apagar"] = new(flags);
+        Expect(GameProfiles.ChoiceFor(334) is null, "um perfil novo com o nome antigo entrou no jogo sozinho");
+    }
+    finally { Store.Settings.FastFlagProfiles.Remove("Apagar"); GameProfiles.Set(334, null); }
+});
+
+Check("A7", "um ícone somente leitura pode ser trocado e tirado", () =>
+{
+    string first = Path.Combine(sandbox, "a.ico"), second = Path.Combine(sandbox, "b.ico"), copy = Path.Combine(Paths.Base, "CustomIcon.ico");
+    File.WriteAllBytes(first, new byte[] { 0, 0, 1, 0 });
+    File.WriteAllBytes(second, new byte[] { 0, 0, 1, 0, 9 });
+    File.SetAttributes(first, FileAttributes.ReadOnly);
+    File.SetAttributes(second, FileAttributes.ReadOnly);
+    try
+    {
+        Installer.SetCustomIcon(first);
+        Installer.SetCustomIcon(second);
+        Expect(new FileInfo(copy).Length == 5, "ficou o antigo");
+        Installer.SetCustomIcon(null);
+        Expect(!File.Exists(copy) && Store.Settings.CustomIcon is null, "sobrou o ícone");
+    }
+    finally { SafeFile.AllowChanges(first); SafeFile.AllowChanges(second); SafeFile.AllowChanges(copy); File.Delete(copy); Store.Settings.CustomIcon = null; }
+});
+
+Check("A8", "importar de novo não troca um perfil que você mudou", () =>
+{
+    string folder = Path.Combine(sandbox, "outros"), file = Path.Combine(folder, "Fishstrap", "Modifications", "ClientSettings", "ClientAppSettings.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(file, "{\"DFIntDebugFRMQualityLevelOverride\":\"1\"}");
+    var source = LauncherImport.Find(folder).Single();
+    var profiles = Store.Settings.FastFlagProfiles;
+    try
+    {
+        LauncherImport.Import(source);
+        LauncherImport.Import(source);
+        Expect(profiles.ContainsKey("Fishstrap") && !profiles.ContainsKey("Fishstrap 2"), "o mesmo perfil entrou duas vezes");
+        profiles["Fishstrap"] = new() { ["FFlagDebugSkyGray"] = "True" };
+        LauncherImport.Import(source);
+        Expect(profiles["Fishstrap"].ContainsKey("FFlagDebugSkyGray"), "o perfil mudado foi trocado");
+        Expect(profiles.TryGetValue("Fishstrap 2", out var again) && again.ContainsKey("DFIntDebugFRMQualityLevelOverride"), "o importado não entrou");
+    }
+    finally { profiles.Remove("Fishstrap"); profiles.Remove("Fishstrap 2"); }
+});
+
+Check("A9", "fechar a janela guarda o que ainda está sendo digitado", () =>
+{
+    Exception? error = null;
+    string kept = "";
+    var ui = new Thread(() =>
+    {
+        try
+        {
+            // Never shown: the focus inside a window doesn't need it on screen.
+            var row = new System.Windows.Controls.TextBlock { Text = "antigo" };
+            var box = new System.Windows.Controls.TextBox();
+            box.SetBinding(System.Windows.Controls.TextBox.TextProperty, new System.Windows.Data.Binding("Text") { Source = row, Mode = System.Windows.Data.BindingMode.TwoWay });
+            var window = new System.Windows.Window { Content = box };
+            System.Windows.Input.FocusManager.SetFocusedElement(window, box);
+            box.Text = "novo";
+            if (row.Text != "antigo") throw new Exception("a preparação falhou: guardou antes da hora");
+            typeof(BloxCode.UI.MainWindow).GetMethod("KeepTyped", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { window });
+            kept = row.Text;
+        }
+        catch (Exception ex) { error = ex; }
+    }) { IsBackground = true };
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    Expect(ui.Join(TimeSpan.FromSeconds(15)), "não respondeu");
+    if (error is not null) throw error;
+    Expect(kept == "novo", $"ficou \"{kept}\"");
+});
+
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }
 return bugs;

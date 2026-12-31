@@ -63,12 +63,12 @@ Feche e abra pelo menu de aplicativos para conferir.
   primeiro download é grande). **Esperado:** "O Sober está instalado" e o aviso some.
 - Com o Sober: a linha de baixo da janela mostra a versão do Sober e quantas Fast Flags e mods há.
 - NVIDIA: se aparecer o aviso "O Sober pode rodar sem a sua placa NVIDIA", rode o `flatpak update` que
-  ele mostra e clique em Home de novo.
+  ele mostra e clique em Início de novo.
 
 ## 4. Jogar
 
-1. Clique em **Jogar Roblox**. **Esperado:** a tela de launch com o Bit, "Roblox is
-   aberto", e o Sober abre. Na primeira vez o Sober pede login no Roblox.
+1. Clique em **Jogar Roblox**. **Esperado:** a tela de abertura com o Bit, "O Roblox
+   está aberto", e o Sober abre. Na primeira vez o Sober pede login no Roblox.
 2. Feche o Roblox. No site do Roblox, num navegador, clique em **Jogar** em algum jogo. **Esperado:**
    o navegador pergunta se pode abrir o link; o Blox Code mostra a tela de launch e o jogo abre.
 3. Cole o link de um jogo (`https://www.roblox.com/games/...`) na caixa da tela inicial e aperte

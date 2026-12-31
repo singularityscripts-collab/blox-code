@@ -15,6 +15,7 @@ public partial class ServerBrowserWindow : Window
     private readonly long _placeId;
     private readonly List<ServerInfo> _servers = new();
     private string? _cursor;
+    private ServerSort _sort;   // The order the servers here came in: a cursor only works with its own.
     private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. Where a server is shows once you join.");
     private CancellationTokenSource _cts = new();
     private bool _loading;
@@ -49,6 +50,7 @@ public partial class ServerBrowserWindow : Window
             _cts = new CancellationTokenSource();
             _servers.Clear();
             _cursor = null;
+            _sort = ApiSort;
             ServerList.Children.Clear();
         }
         var ct = _cts.Token;
@@ -59,7 +61,7 @@ public partial class ServerBrowserWindow : Window
         NoteText.Text = L.T(PingNote);
         try
         {
-            var page = await ServerBrowser.GetAsync(App.Http, _placeId, ApiSort, _cursor, ct);
+            var page = await ServerBrowser.GetAsync(App.Http, _placeId, _sort, _cursor, ct);
             if (ct.IsCancellationRequested)
                 return;
             _servers.AddRange(page.Servers.Where(s => _servers.All(o => o.Id != s.Id)));
@@ -147,7 +149,7 @@ public partial class ServerBrowserWindow : Window
         if (!IsLoaded)
             return;
         // Players sort on Roblox's side (its order decides which servers come first); ping sorts what's loaded.
-        if (sender == SortPing)
+        if (sender == SortPing && _servers.Count > 0)
             Render();
         else
             await LoadAsync(reset: true);

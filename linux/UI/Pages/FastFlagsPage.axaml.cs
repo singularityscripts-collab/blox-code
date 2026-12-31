@@ -128,7 +128,7 @@ public partial class FastFlagsPage : UserControl
         {
             if (!await MessageDialog.AskAsync(_window, L.F($"Delete {name}?"), L.T("Only the saved profile goes; the flags you have now stay as they are."), L.T("Delete"), L.T("Cancel"), danger: true))
                 return;
-            Store.Settings.FastFlagProfiles.Remove(name);
+            GameProfiles.RemoveProfile(name);
             Store.SaveSettings();
             RefreshProfiles();
         });
@@ -164,7 +164,7 @@ public partial class FastFlagsPage : UserControl
 
     private async void OnSaveProfile(object? sender, RoutedEventArgs e)
     {
-        if (await MessageDialog.PromptAsync(_window, L.T("Save as a profile"), L.F($"A name for the {Store.Settings.FastFlags.Count} flags you have now."), "", L.T("Save")) is { } name && await MayTakeAsync(name))
+        if (await MessageDialog.PromptAsync(_window, L.T("Save as a profile"), Store.Settings.FastFlags.Count == 1 ? L.T("A name for the flag you have now.") : L.F($"A name for the {Store.Settings.FastFlags.Count} flags you have now."), "", L.T("Save")) is { } name && await MayTakeAsync(name))
             SaveProfile(name, Store.Settings.FastFlags);
     }
 
@@ -200,7 +200,7 @@ public partial class FastFlagsPage : UserControl
                     await MessageDialog.ShowAsync(_window, L.T("Nothing to import"), skipped == 0 ? L.T("That file has no flags.") : L.F($"None of its {skipped} entries is a valid Fast Flag."));
                     return;
                 }
-                string found = L.F($"{flags.Count} flags found") + (skipped > 0 ? L.F($" ({skipped} invalid left out)") : "") + L.T(". A name for this profile:");
+                string found = (flags.Count == 1 ? L.T("1 flag found") : L.F($"{flags.Count} flags found")) + (skipped > 0 ? L.F($" ({skipped} invalid left out)") : "") + L.T(". A name for this profile:");
                 if (await MessageDialog.PromptAsync(_window, L.T("Import as a profile"), found, Path.GetFileNameWithoutExtension(file), L.T("Import")) is { } name && await MayTakeAsync(name))
                     SaveProfile(name, flags);
             });

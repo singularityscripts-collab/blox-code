@@ -20,6 +20,7 @@ public partial class ServerBrowserWindow : Window
     private readonly List<ServerInfo> _servers = new();
     private readonly bool _ready;
     private string? _cursor;
+    private ServerSort _sort;   // The order the servers here came in: a cursor only works with its own.
     private CancellationTokenSource _cts = new();
     private bool _loading;
 
@@ -56,6 +57,7 @@ public partial class ServerBrowserWindow : Window
             _cts = new CancellationTokenSource();
             _servers.Clear();
             _cursor = null;
+            _sort = ApiSort;
             ServerList.Children.Clear();
         }
         var ct = _cts.Token;
@@ -67,7 +69,7 @@ public partial class ServerBrowserWindow : Window
         NoteText.Text = L.T(PingNote);
         try
         {
-            var page = await ServerBrowser.GetAsync(App.Http, _placeId, ApiSort, _cursor, ct);
+            var page = await ServerBrowser.GetAsync(App.Http, _placeId, _sort, _cursor, ct);
             if (ct.IsCancellationRequested)
                 return;
             _servers.AddRange(page.Servers.Where(s => _servers.All(o => o.Id != s.Id)));

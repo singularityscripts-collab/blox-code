@@ -51,6 +51,8 @@ public partial class ToolsPage : UserControl
         {
             RefreshNotes();
             RefreshFixed();
+            if (NextTimers() != _timersShown)
+                RefreshTimers();
         }
         Loaded += (_, _) => _window.Activated += Again;
         Unloaded += (_, _) => _window.Activated -= Again;
@@ -218,8 +220,15 @@ public partial class ToolsPage : UserControl
 
     // ===== Timers =====
 
+    private string _timersShown = "";
+
+    /// <summary>When each timer that follows the clock rings next: what the list says goes stale as time passes.</summary>
+    private static string NextTimers() =>
+        string.Join(';', Tools.Current.Timers.Where(t => t.OnTheClock).Select(t => TimerClock.NextOnTheClock(t.Minutes, DateTime.Now).ToString("HH:mm")));
+
     private void RefreshTimers()
     {
+        _timersShown = NextTimers();
         using var rows = Motion.Remake(TimerList);
         TimerList.Children.Clear();
         foreach (var timer in Tools.Current.Timers)

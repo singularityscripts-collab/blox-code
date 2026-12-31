@@ -98,7 +98,7 @@ guarda várias contas. Abrir várias contas ao mesmo tempo vai contra as regras 
 
 ## Instalar
 
-**Windows:** abra o `BloxCode.exe` e clique em **Install**. Ele vai para `%LocalAppData%\BloxCode`, ganha atalhos
+**Windows:** abra o `BloxCode.exe` e clique em **Instalar**. Ele vai para `%LocalAppData%\BloxCode`, ganha atalhos
 e uma entrada em Aplicativos, e passa a abrir os links do Roblox. Para remover, use Configurações →
 Aplicativos. Sem instalar também funciona, como cópia portátil, que não se atualiza sozinha.
 
@@ -108,7 +108,7 @@ Aplicativos. Sem instalar também funciona, como cópia portátil, que não se a
 chmod +x BloxCode-x86_64.AppImage && ./BloxCode-x86_64.AppImage
 ```
 
-Depois clique em **Install**, e em **Install Sober** se ainda não tiver. Se o AppImage não abrir, falta o FUSE:
+Depois clique em **Instalar**, e em **Instalar o Sober** se ainda não tiver. Se o AppImage não abrir, falta o FUSE:
 `sudo pacman -S --needed fuse3` (Arch) ou `sudo apt install fuse3` (Debian/Ubuntu), ou rode com
 `--appimage-extract-and-run`. O Sober precisa do Flatpak.
 
@@ -155,7 +155,7 @@ O `BloxCode.exe` ainda não tem certificado de assinatura de código, por isso o
 - **Mantenedor, revisor e quem aprova cada release:** [singularityscripts-collab](https://github.com/singularityscripts-collab)
 - **Mudanças no sistema:** o instalador avisa o que vai fazer antes de fazer (a pasta em `%LocalAppData%\BloxCode`,
   atalhos no menu Iniciar e na área de trabalho, links `roblox://` e uma entrada em Aplicativos). Para desinstalar,
-  use Configurações → Aplicativos ou a página Settings do app.
+  use Configurações → Aplicativos ou a página Configurações do app.
 
 ## Créditos
 

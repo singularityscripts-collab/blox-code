@@ -139,12 +139,12 @@ public static class Installer
         if (source is null)
         {
             Store.Settings.CustomIcon = null;
-            try { File.Delete(target); } catch (IOException) { }
+            try { SafeFile.Delete(target); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         else
         {
             if (!string.Equals(Path.GetFullPath(source), target, StringComparison.OrdinalIgnoreCase))
-                File.Copy(source, target, overwrite: true);
+                SafeFile.Copy(source, target);
             Store.Settings.CustomIcon = target;
         }
         Store.SaveSettings();

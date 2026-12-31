@@ -21,9 +21,10 @@ public static partial class GameProfiles
     public static long? PlaceIdOf(string robloxArgs) =>
         PlaceIdRegex().Match(robloxArgs) is { Success: true } m && long.TryParse(m.Groups[1].Value, out long id) ? id : null;
 
-    /// <summary>The choice saved for a game: "preset:Low", "profile:Max FPS", or null.</summary>
+    /// <summary>The choice saved for a game: "preset:Low", "profile:Max FPS", or null (also when that profile is gone).</summary>
     public static string? ChoiceFor(long placeId) =>
-        Store.Settings.GameProfiles.TryGetValue(placeId, out var choice) ? choice : null;
+        Store.Settings.GameProfiles.TryGetValue(placeId, out var choice)
+        && (!choice.StartsWith(ProfilePrefix, StringComparison.Ordinal) || Store.Settings.FastFlagProfiles.ContainsKey(choice[ProfilePrefix.Length..])) ? choice : null;
 
     /// <summary>Saves (or with null clears) a game's choice.</summary>
     public static void Set(long placeId, string? choice)
@@ -53,6 +54,15 @@ public static partial class GameProfiles
         foreach (var (placeId, choice) in Store.Settings.GameProfiles.ToList())
             if (choice == ProfilePrefix + name)
                 Store.Settings.GameProfiles[placeId] = ProfilePrefix + renamed;
+    }
+
+    /// <summary>Deletes a saved flag profile; the games that used it go back to the usual flags. Doesn't save.</summary>
+    public static void RemoveProfile(string name)
+    {
+        Store.Settings.FastFlagProfiles.Remove(name);
+        foreach (var (placeId, choice) in Store.Settings.GameProfiles.ToList())
+            if (choice == ProfilePrefix + name)
+                Store.Settings.GameProfiles.Remove(placeId);
     }
 
     /// <summary>"Low preset", "Max FPS profile"; null when nothing is set.</summary>

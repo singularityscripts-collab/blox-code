@@ -159,7 +159,8 @@ Blox Code has no accounts, ads, analytics or telemetry, and sends no personal da
 connects to these services, to do what you ask it to:
 
 - **GitHub** (`github.com`, `api.github.com` and GitHub's download servers): to check for and download
-  Blox Code updates. You can turn this off in Settings.
+  Blox Code updates. You can turn this off in Settings. Only when you ask: the emoji styles on the Mods page,
+  and on Windows the separate programs Blox Turbo and Blox Contas.
 - **Roblox**, on Windows: `clientsettingscdn.roblox.com` / `clientsettings.roblox.com` to find the
   current Roblox version, and Roblox's download mirrors (`setup.rbxcdn.com`, `setup-aws.rbxcdn.com`,
   `setup-ak.rbxcdn.com`, `s3.amazonaws.com/setup.roblox.com`) to
@@ -170,10 +171,11 @@ connects to these services, to do what you ask it to:
   Roblox server's address (not yours) to say where that server is. Rich Presence talks only to the
   Discord app on your own computer. Each of these can be turned off in Settings. On Linux the same
   happens from Sober's log, and the server notice is a desktop notification (`notify-send`).
-- **Only when you ask**, on Windows: `games.roblox.com` for a game's public servers (Choose a
-  server…), the game's icon from Roblox for a desktop shortcut, and Roblox's status page
-  (`api.status.io`) when a launch fails, to say whether Roblox itself is down.
-- **While you play**, on Windows, if "Download Roblox updates while you play" is on: the same
+- **Only when you ask**: `games.roblox.com` for a game's public servers (Choose a server…) and, at most once an
+  hour, for when the games you marked on the Tools page changed; the connection test, which pings `1.1.1.1` and
+  Roblox and asks `www.roblox.com`. On Windows also the game's icon from Roblox for a desktop shortcut, and
+  Roblox's status page (`api.status.io`) when a launch fails, to say whether Roblox itself is down.
+- **While you play**, on Windows, if "Update while you play" is on: the same
   Roblox addresses as a normal update, to fetch a newer version ahead of time (on a weak PC, once you
   stop playing).
 

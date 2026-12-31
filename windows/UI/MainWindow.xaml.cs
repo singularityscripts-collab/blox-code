@@ -49,7 +49,11 @@ public partial class MainWindow : Window
         RefreshMascots();
         RefreshFooter();
         SourceInitialized += (_, _) => App.MarkMenu(new System.Windows.Interop.WindowInteropHelper(this).Handle);
-        Closing += (_, _) => Store.SaveSettings();
+        Closing += (_, _) =>
+        {
+            KeepTyped(this);
+            Store.SaveSettings();
+        };
         Closed += (_, _) =>
         {
             if (!_reopening)
@@ -58,6 +62,9 @@ public partial class MainWindow : Window
         JumpLists.Refresh();
         Loaded += async (_, _) => await TellOfChangedGamesAsync();
     }
+
+    /// <summary>A box hands over its text when it loses the focus, which closing with Alt+F4 doesn't do.</summary>
+    internal static void KeepTyped(DependencyObject window) => FocusManager.SetFocusedElement(window, null);
 
     /// <summary>Opens a page as if its tab was clicked.</summary>
     public void Navigate(string page)
@@ -156,7 +163,7 @@ public partial class MainWindow : Window
     /// <summary>Asks first, then opens Roblox downloading all of it again.</summary>
     public void ReinstallRoblox()
     {
-        if (!MessageDialog.Ask(this, L.T("Reinstall Roblox?"), L.T("Blox Code will re-download and re-extract Roblox the next time it launches."), L.T("Reinstall now"), L.T("Cancel")))
+        if (!MessageDialog.Ask(this, L.T("Reinstall Roblox?"), L.T("Blox Code downloads all of Roblox again now and opens it."), L.T("Reinstall now"), L.T("Cancel")))
             return;
         Store.State.ForceReinstall = true;
         Store.SaveState();

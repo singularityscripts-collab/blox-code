@@ -22,7 +22,7 @@
             <!-- ===== Add single ===== -->
             <StackPanel x:Name="SinglePanel">
                 <TextBlock Text="Name" Style="{StaticResource Text.H2}" Margin="0,0,0,6" />
-                <TextBox x:Name="NameBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="e.g. FFlagDebugGraphicsPreferVulkan"
+                <TextBox x:Name="NameBox" AutomationProperties.Name="Name" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="e.g. FFlagDebugGraphicsPreferVulkan"
                          TextChanged="OnSingleChanged" />
 
                 <!-- Quick prefixes: one click starts the name with the right type -->
@@ -35,7 +35,7 @@
                     <RadioButton x:Name="ValueTrue" Style="{StaticResource Segment}" GroupName="BoolValue" Content="True" IsChecked="True" Checked="OnSingleChanged" />
                     <RadioButton x:Name="ValueFalse" Style="{StaticResource Segment}" GroupName="BoolValue" Content="False" Checked="OnSingleChanged" />
                 </ui:Flow>
-                <TextBox x:Name="ValueBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="value" TextChanged="OnSingleChanged" />
+                <TextBox x:Name="ValueBox" AutomationProperties.Name="Value" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" Tag="value" TextChanged="OnSingleChanged" />
                 <TextBlock x:Name="ValueHint" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
             </StackPanel>
 
@@ -45,7 +45,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Margin="0,0,-16,0" Content="Open .json file…" Click="OnLoadFile" />
                     <TextBlock Text="Paste your flags" Style="{StaticResource Text.H2}" VerticalAlignment="Center" />
                 </DockPanel>
-                <TextBox x:Name="JsonBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="13" Height="220"
+                <TextBox x:Name="JsonBox" AutomationProperties.Name="Paste your flags" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="13" Height="220"
                          AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" VerticalContentAlignment="Top"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          Tag="{}{ &quot;FFlagDebugGraphicsPreferVulkan&quot;: &quot;True&quot;, &quot;FIntDebugForceMSAASamples&quot;: 2 }"

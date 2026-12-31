@@ -56,6 +56,7 @@ public partial class MessageDialog : Window
         var dialog = new MessageDialog(title, message, yes, L.T("Cancel"), false, Array.Empty<string>());
         dialog.InputBox.IsVisible = true;
         dialog.InputBox.Text = initial;
+        Avalonia.Automation.AutomationProperties.SetName(dialog.InputBox, title);
         dialog.Opened += (_, _) => { dialog.InputBox.Focus(); dialog.InputBox.SelectAll(); };
         return await RunAsync(owner, dialog) && dialog.InputBox.Text?.Trim() is { Length: > 0 } text ? text : null;
     }

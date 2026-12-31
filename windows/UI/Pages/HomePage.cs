@@ -255,11 +255,11 @@ public abstract class HomePage : UserControl
     private MenuItem GraphicsMenu(long placeId)
     {
         string? current = GameProfiles.ChoiceFor(placeId);
-        var root = new MenuItem { Header = GameProfiles.Describe(current) is { } d ? L.F($"Graphics for this game: {d}") : L.T("Graphics for this game") };
+        var root = new MenuItem { Header = Plain(GameProfiles.Describe(current) is { } d ? L.F($"Graphics for this game: {d}") : L.T("Graphics for this game")) };
 
         MenuItem Item(string header, string? choice)
         {
-            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = current == choice };
+            var item = new MenuItem { Header = Plain(header), IsCheckable = true, IsChecked = current == choice };
             item.Click += (_, _) =>
             {
                 GameProfiles.Set(placeId, choice);
@@ -275,6 +275,9 @@ public abstract class HomePage : UserControl
             root.Items.Add(Item(L.F($"Profile: {profile}"), GameProfiles.ProfilePrefix + profile));
         return root;
     }
+
+    /// <summary>A menu takes one "_" as the mark of a shortcut key and hides it; a profile may have one in its name.</summary>
+    private static string Plain(string header) => header.Replace("_", "__");
 
     private static string Trim(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 

@@ -94,6 +94,8 @@ public partial class AppearancePage : UserControl
                 ThemeManager.ApplyAccent(accent);
                 Store.SaveSettings();
                 BuildAccentSwatches();
+                // The one clicked was made again: with the keyboard, the way goes on from here.
+                AccentSwatches.Children[Array.IndexOf(Enum.GetValues<AccentColor>(), accent)].Focus();
             };
             AccentSwatches.Children.Add(button);
         }
