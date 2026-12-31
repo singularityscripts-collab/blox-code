@@ -135,6 +135,35 @@ public static partial class Deployment
         return mirror;
     }
 
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9_-]{1,64}$")]
+    private static partial System.Text.RegularExpressions.Regex ValidChannelRegex();
+
+    /// <summary>The channel as it goes into a URL. Anything but a plain name (spaces, slashes) is a typo, and means the default one.</summary>
+    public static string ChannelName(string? typed)
+    {
+        string channel = (typed ?? "").Trim().ToLowerInvariant();
+        if (ValidChannelRegex().IsMatch(channel))
+            return channel;
+        if (channel.Length > 0)
+            Logger.Warn("Deployment::ChannelName", $"Ignoring invalid channel '{channel}'");
+        return DefaultChannel;
+    }
+
+    /// <summary>The latest version in a channel, or in the default one when that channel doesn't exist.</summary>
+    public static async Task<(string Channel, ClientVersion Info)> GetLatest(HttpClient http, string? typed, CancellationToken ct, string binaryType = BinaryType)
+    {
+        string channel = ChannelName(typed);
+        try
+        {
+            return (channel, await GetInfo(http, channel, ct, binaryType));
+        }
+        catch (InvalidChannelException ex) when (channel != DefaultChannel)
+        {
+            Logger.Warn("Deployment::GetLatest", $"{ex.Message} - using {DefaultChannel}");
+            return (DefaultChannel, await GetInfo(http, DefaultChannel, ct, binaryType));
+        }
+    }
+
     public static async Task<ClientVersion> GetInfo(HttpClient http, string channel, CancellationToken ct, string binaryType = BinaryType)
     {
         const string ident = "Deployment::GetInfo";

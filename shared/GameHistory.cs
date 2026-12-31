@@ -20,6 +20,9 @@ public sealed class PlayedGame
     /// mid-game nobody writes the leave, and the visit ends here instead of at the next start.
     /// </summary>
     public DateTime? LastSeenAt { get; set; }
+    /// <summary>Taken off the recent games by hand. The time played still counts, and playing it again brings the game back.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; set; }
 
     [JsonIgnore]
     public TimeSpan Played => (EndAt(DateTime.UtcNow) - JoinedAt) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
@@ -203,12 +206,11 @@ public static class GameHistory
         }
     });
 
-    public static void Forget(long placeId) => Update(list =>
+    /// <summary>Takes a game off the recent ones until it is played again; the statistics keep its visits.</summary>
+    public static void HideFromRecent(long placeId) => Update(list =>
     {
-        list.RemoveAll(g => g.PlaceId == placeId);
-        var older = LoadForChange(OlderPath);
-        if (older.RemoveAll(g => g.PlaceId == placeId) > 0)
-            WriteOlder(older);
+        foreach (var game in list.Where(g => g.PlaceId == placeId))
+            game.Hidden = true;
     });
 
     public static void Clear() => Update(list =>
@@ -217,9 +219,9 @@ public static class GameHistory
         File.Delete(OlderPath);
     });
 
-    /// <summary>The latest visit of each game, newest first.</summary>
+    /// <summary>The latest visit of each game, newest first, without the ones taken off by hand.</summary>
     public static List<PlayedGame> Recent(int count, List<PlayedGame>? history = null) =>
-        (history ?? Load()).GroupBy(g => g.PlaceId).Select(g => g.First()).Take(count).ToList();
+        (history ?? Load()).GroupBy(g => g.PlaceId).Select(g => g.First()).Where(g => !g.Hidden).Take(count).ToList();
 
     public static PlayStats Stats(TimeSpan window, List<PlayedGame>? history = null)
     {

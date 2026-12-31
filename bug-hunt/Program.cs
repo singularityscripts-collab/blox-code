@@ -83,7 +83,7 @@ Check("B2", "histórico corrompido não é apagado sem backup", () =>
     Directory.CreateDirectory(Paths.StateDir);
     string broken = "[{\"PlaceId\": 1, \"Name\": \"Meu jogo\", \"JoinedAt\": \"2026-11-01T10:00:00Z\"}, {\"PlaceId\": 2, ";   // cut short
     File.WriteAllText(GameHistory.FilePath, broken);
-    GameHistory.Forget(999);   // any change: here, forgetting a game that isn't even there
+    GameHistory.HideFromRecent(999);   // any change: here, hiding a game that isn't even there
     string after = File.ReadAllText(GameHistory.FilePath);
     bool backup = Directory.EnumerateFiles(Paths.StateDir, "History.json.*").Any(f => File.ReadAllText(f) == broken);
     Expect(after.Contains("Meu jogo") || backup, $"o arquivo virou '{after.Trim()}' e nenhuma cópia do original foi guardada");
@@ -3043,8 +3043,6 @@ Check("Z3", "o histórico guarda todas as visitas: as antigas saem do arquivo pe
     Expect(all.Count == 402 && all.Aggregate(TimeSpan.Zero, (t, g) => t + g.Played) == TimeSpan.FromMinutes(30 * 402), $"{all.Count} visitas guardadas");
     Expect(GameHistory.Load().Count <= GameHistory.MaxEntries && File.Exists(GameHistory.OlderPath), "o arquivo pequeno cresceu");
     Expect(PlayStatsReport.Build(all, null, start.AddDays(60)).Total.TotalHours > 200, "a página de estatísticas perdeu horas");
-    GameHistory.Forget(101);
-    Expect(GameHistory.LoadAll().All(g => g.PlaceId != 101), "esquecer um jogo deixou as visitas antigas dele");
     File.WriteAllText(GameHistory.OlderPath, "{ quebrado");
     Expect(GameHistory.LoadAll().Count == GameHistory.Load().Count, "o arquivo antigo estragado derrubou o resto");
     GameHistory.Clear();
@@ -3206,6 +3204,177 @@ Check("Z9", "desinstalar: vê o Roblox aberto, fecha o que roda da pasta e insis
     held.Dispose();
     Expect(cmd.WaitForExit(12000), "não terminou");
     Expect(waited && !Directory.Exists(folder), "sobrou a pasta");
+});
+
+// ---------- 1.21.1 ----------
+Check("T14", "o vigia novo espera o anterior terminar de fechar os programas, mesmo que demore", () =>
+{
+    if (ActivityWatcher.IsRunning || MultiInstance.RunningPlayers() > 0)
+        return;
+    string? before = Environment.GetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS");
+    Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", Path.Combine(sandbox, "sem-logs"));
+    // The one before: Roblox closed, and it is still closing the programs that opened with it.
+    using var gate = new Semaphore(0, 1, "BloxCode-Activity");
+    using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, "BloxCode-Activity-Stop");
+    try
+    {
+        var watch = Task.Run(() => ActivityWatcher.RunAsync(new HttpClient { Timeout = TimeSpan.FromSeconds(3) }, DateTime.UtcNow, _ => { }));
+        Thread.Sleep(6000);
+        Expect(!watch.IsCompleted, "desistiu, e a partida nova ficou sem vigia");
+        stop.Reset();
+        gate.Release();
+        Thread.Sleep(1500);
+        bool taken = !gate.WaitOne(0);
+        if (!taken) gate.Release();
+        stop.Set();
+        Expect(watch.Wait(TimeSpan.FromSeconds(8)), "não parou quando pediram");
+        Expect(taken, "não assumiu depois que o anterior saiu");
+    }
+    finally { Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", before); }
+});
+
+Check("T15", "um log preso por outro programa é lido assim que solta", () =>
+{
+    if (ActivityWatcher.IsRunning || MultiInstance.RunningPlayers() > 0)
+        return;
+    string folder = Path.Combine(sandbox, "falso-preso"), logs = Path.Combine(sandbox, "falso-preso-logs");
+    string? before = Environment.GetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS");
+    Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", logs);
+    Directory.CreateDirectory(folder);
+    Directory.CreateDirectory(logs);
+    string player = Path.Combine(folder, "RobloxPlayerBeta.exe"), log = Path.Combine(logs, "0.0_20261231T200000Z_Player_BBBB_last.log");
+    File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), player);
+    Tools.Update(d => d.Notes.Add(new GameNote { PlaceId = 43, Game = "Jogo", OpenOnJoin = true }));
+    var notes = new System.Collections.Concurrent.ConcurrentQueue<GameNote>();
+    using var roblox = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(player, "-n 60 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+    using var stop = new EventWaitHandle(false, EventResetMode.AutoReset, "BloxCode-Activity-Stop");
+    try
+    {
+        File.WriteAllText(log, "inicio\n");
+        Task watch;
+        using (new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            watch = ActivityWatcher.RunAsync(new HttpClient { Timeout = TimeSpan.FromSeconds(3) }, DateTime.UtcNow, _ => { }, notes.Enqueue);
+            Thread.Sleep(2500);
+        }
+        Thread.Sleep(7000);
+        File.AppendAllText(log, "2026-12-31T20:03:59.049Z,350.04,1b98,7 " + $"[FLog::Output] ! Joining game '{Job}' place 43 at 10.0.0.1\n");
+        File.AppendAllText(log, "2026-12-31T20:03:59.049Z,350.04,1b98,7 [FLog::Network] serverId: 10.0.0.1|1234\n");
+        for (int i = 0; i < 80 && notes.IsEmpty; i++) Thread.Sleep(100);
+        stop.Set();
+        Expect(watch.Wait(TimeSpan.FromSeconds(8)), "não parou quando pediram");
+        Expect(notes.Any(n => n.PlaceId == 43), "nunca mais leu o log daquela janela");
+    }
+    finally
+    {
+        if (!roblox.HasExited)
+            roblox.Kill();
+        Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", before);
+        File.Delete(Tools.FilePath);
+    }
+});
+
+Check("A1", "remover dos recentes tira o jogo da lista, mas não o tempo jogado; jogar de novo traz de volta", () =>
+{
+    GameHistory.Clear();
+    var start = DateTime.UtcNow.AddDays(-2);
+    foreach (int i in new[] { 0, 1, 2 })
+    {
+        var visit = new GameSession(i == 2 ? 72 : 71, "r" + i, "1.2.3.4", ServerKind.Public, null, start.AddHours(i));
+        GameHistory.Joined(visit, null);
+        GameHistory.Left(visit, visit.JoinedAt.AddMinutes(30));
+    }
+    GameHistory.HideFromRecent(71);
+    Expect(GameHistory.Recent(8).Select(g => g.PlaceId).SequenceEqual(new long[] { 72 }), "continuou nos recentes");
+    Expect(BloxCode.UI.Pages.HomePage.GamesToShow(Array.Empty<PinnedGame>(), GameHistory.Load()).All(g => g.Info.PlaceId != 71), "continuou no Início");
+    Expect(PlayStatsReport.Build(GameHistory.LoadAll(), null, DateTime.UtcNow).Total == TimeSpan.FromMinutes(90), "o tempo jogado sumiu das estatísticas");
+    GameHistory.Joined(new GameSession(71, "r9", "1.2.3.4", ServerKind.Public, null, DateTime.UtcNow), null);
+    Expect(GameHistory.Recent(8)[0].PlaceId == 71, "jogar de novo não trouxe de volta");
+    GameHistory.Clear();
+});
+
+Check("A2", "Discord aberto como administrador: não mostra nada, mas também não quebra", () =>
+{
+    string real = DiscordRpc.PipeName;
+    DiscordRpc.PipeName = "bughunt-admin-" + Guid.NewGuid().ToString("N")[..8] + "-";
+    try
+    {
+        var security = new System.IO.Pipes.PipeSecurity();
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+        security.AddAccessRule(new System.IO.Pipes.PipeAccessRule(me, System.IO.Pipes.PipeAccessRights.ReadWrite, System.Security.AccessControl.AccessControlType.Deny));
+        using var server = System.IO.Pipes.NamedPipeServerStreamAcl.Create(DiscordRpc.PipeName + "0", System.IO.Pipes.PipeDirection.InOut, 1,
+            System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 0, 0, security);
+        using var rpc = new DiscordRpc("1");
+        rpc.SetActivityAsync(new JsonObject { ["details"] = "Jogo" }, CancellationToken.None).GetAwaiter().GetResult();
+        Expect(!rpc.IsConnected, "conectou num Discord que recusa");
+    }
+    finally { DiscordRpc.PipeName = real; }
+});
+
+Check("A3", "servidor privado que falhou não deixa o próximo, público, marcado como privado", () =>
+{
+    var parser = new ActivityParser();
+    void Join(int place)
+    {
+        parser.Feed(Line($"[FLog::Output] ! Joining game '{Job}' place {place} at 1.2.3.4"));
+        parser.Feed(Line("[FLog::Network] serverId: 1.2.3.4|53260"));
+    }
+    parser.Feed(Line("[FLog::GameJoinUtil] GameJoinUtil::joinGamePostPrivateServer"));   // Full, or not allowed in: no "! Joining game".
+    parser.Feed(Line("[FLog::GameJoinUtil] GameJoinUtil::joinGamePostStandard"));
+    Join(1);
+    Expect(parser.Current?.Kind == ServerKind.Public, $"o público ficou {parser.Current?.Kind}");
+    parser.Feed(Line("[FLog::GameJoinUtil] GameJoinUtil::initiateTeleportToReservedServer"));
+    Join(2);
+    Expect(parser.Current?.Kind == ServerKind.Reserved, $"o reservado ficou {parser.Current?.Kind}");
+    parser.Feed(Line("[FLog::GameJoinUtil] GameJoinUtil::joinGamePostPrivateServer"));
+    Join(3);
+    Expect(parser.Current?.Kind == ServerKind.Private, $"o privado ficou {parser.Current?.Kind}");
+});
+
+Check("A4", "baixar a próxima versão com um canal que não existe usa o canal padrão, como ao abrir", () =>
+{
+    Store.Load();
+    var (version, channel) = (Store.State.VersionGuid, Store.Settings.Channel);
+    Store.State.VersionGuid = "version-00000000000000ab";
+    try
+    {
+        foreach (string typed in new[] { "nao-existe", "com espaço/barra" })
+        {
+            var asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            using var http = new HttpClient(new Answers(request =>
+            {
+                string url = request.RequestUri!.ToString();
+                asked.Enqueue(url);
+                if (url.EndsWith("/versionStudio", StringComparison.Ordinal))
+                    return new HttpResponseMessage { Content = new StringContent("version-012732894899482c") };
+                return url.Contains("/channel/", StringComparison.Ordinal)
+                    ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                    : new HttpResponseMessage { Content = new StringContent("{\"version\":\"0.1\",\"clientVersionUpload\":\"version-00000000000000ab\"}", System.Text.Encoding.UTF8, "application/json") };
+            }));
+            Store.Settings.Channel = typed;
+            Expect(Prefetch.RunAsync(http, CancellationToken.None).GetAwaiter().GetResult() == 0, "baixou algo");
+            Expect(asked.Any(u => u.EndsWith("/client-version/WindowsPlayer", StringComparison.Ordinal)), "não perguntou pelo canal padrão");
+        }
+    }
+    finally { (Store.State.VersionGuid, Store.Settings.Channel) = (version, channel); }
+});
+
+Check("A5", "as Fast Flags são gravadas mesmo com um antivírus lendo o arquivo por um instante", () =>
+{
+    string version = Path.Combine(sandbox, "flags-presas"), file = Path.Combine(version, "ClientSettings", "ClientAppSettings.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(file, "{}");
+    var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+    var release = Task.Run(async () => { await Task.Delay(400); held.Dispose(); });
+    try
+    {
+        typeof(Bootstrapper).GetMethod("WriteFastFlags", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, new object[] { version, new Dictionary<string, string> { ["FFlagDebugSkyGray"] = "True" } });
+    }
+    catch (System.Reflection.TargetInvocationException ex) { throw ex.InnerException!; }
+    finally { release.Wait(); }
+    Expect(File.ReadAllText(file).Contains("FFlagDebugSkyGray"), "não gravou");
+    Expect(Directory.GetFiles(Path.GetDirectoryName(file)!).Length == 1, "sobrou um arquivo temporário");
 });
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");

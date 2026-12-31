@@ -31,7 +31,7 @@ public sealed class DiscordRpc : IDisposable
 
     /// <summary>There is a status to show, and Discord, closed when it was sent, is open now.</summary>
     public bool CanCatchUp => _activity is not null && !IsConnected && !_refused && Pipes().Count > 0;
-    private bool _refused;
+    private bool _refused, _denied;
 
     /// <summary>The pipes there are, lowest number first. Trying each of the ten by its name took 2.5 seconds without Discord.</summary>
     private static List<string> Pipes()
@@ -81,6 +81,13 @@ public sealed class DiscordRpc : IDisposable
             catch (Exception ex) when (ex is TimeoutException or IOException or JsonException)
             {
                 pipe.Dispose();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                pipe.Dispose();
+                if (!_denied)
+                    Logger.Warn("DiscordRpc::Connect", $"{name} is closed to us: Discord is probably running as administrator");
+                _denied = true;   // Said once; it is tried again in case Discord is reopened the usual way.
             }
         }
         return false;

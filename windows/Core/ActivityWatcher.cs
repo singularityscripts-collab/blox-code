@@ -16,6 +16,15 @@ public static class ActivityWatcher
     private const string LockName = "BloxCode-Activity";
     private const string StopName = "BloxCode-Activity-Stop";
 
+    /// <summary>
+    /// How long a newer launch waits for the watcher before it. One whose game just closed may still be
+    /// closing the programs that opened with Roblox, and each gets a few seconds to save its things.
+    /// </summary>
+    private static readonly TimeSpan HandOverPatience = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long until a log that couldn't be read is tried again.</summary>
+    private static readonly TimeSpan ReadAgainAfter = TimeSpan.FromSeconds(5);
+
     /// <summary>The game being played, the one joined last when there are several; null between games. Only in the process that watches.</summary>
     public static GameSession? Playing { get; private set; }
 
@@ -53,8 +62,10 @@ public static class ActivityWatcher
         {
             Logger.Info(ident, "Taking over from the previous watcher");
             stopSignal.Set();
-            if (!gate.WaitOne(TimeSpan.FromSeconds(5)))
+            for (var waiting = Stopwatch.StartNew(); !gate.WaitOne(0); await Task.Delay(100))
             {
+                if (waiting.Elapsed < HandOverPatience)
+                    continue;
                 Logger.Warn(ident, "The previous watcher didn't stop; leaving it running");
                 return;
             }
@@ -394,7 +405,7 @@ public static class ActivityWatcher
             parser.Dropped += (session, code) => OnDropped(follower, session, code);
 
             // On the thread pool, so the first lines (read synchronously) never run under _sync.
-            follower.Task = Task.Run(() => RobloxLog.FollowAsync(log, line =>
+            follower.Task = Task.Run(() => ReadAsync(follower, () => RobloxLog.FollowAsync(log, line =>
             {
                 follower.LastLine = DateTime.UtcNow;
                 // One odd line must not end the reading of this window for good.
@@ -406,7 +417,23 @@ public static class ActivityWatcher
                 // Already in a game when we started reading (a late attach): show it, without the notice.
                 if (parser.Current is { } current)
                     OnJoined(follower, current, ct, lateAttach: true);
-            }));
+            }), ct));
+        }
+
+        /// <summary>A log that can't be read now (held by an antivirus) is let go, so that a later round starts it again.</summary>
+        private async Task ReadAsync(Follower follower, Func<Task> read, CancellationToken ct)
+        {
+            try { await read(); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Warn("ActivityWatcher::Read", $"{Path.GetFileName(follower.Log)}: {ex.Message}");
+                try { await Task.Delay(ReadAgainAfter, ct); }
+                catch (OperationCanceledException) { return; }
+                lock (_sync)
+                    if (_followers.GetValueOrDefault(follower.Log) == follower)
+                        _followers.Remove(follower.Log);
+            }
         }
 
         private void OnJoined(Follower follower, GameSession session, CancellationToken ct, bool lateAttach = false)

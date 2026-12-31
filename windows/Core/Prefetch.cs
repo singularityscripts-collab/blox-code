@@ -39,7 +39,7 @@ public static class Prefetch
 
         stall.CancelAfter(2 * StallTimeout);
         await Deployment.InitializeConnectivity(http, ct);
-        var info = await Deployment.GetInfo(http, Store.Settings.Channel, ct);
+        var (_, info) = await Deployment.GetLatest(http, Store.Settings.Channel, ct);
         if (info.VersionGuid == Store.State.VersionGuid)
         {
             Logger.Info(ident, $"Roblox is current ({info.VersionGuid})");

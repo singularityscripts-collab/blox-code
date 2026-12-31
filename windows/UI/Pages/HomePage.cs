@@ -241,7 +241,7 @@ public abstract class HomePage : UserControl
         Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(game.PlaceId)));
         Add(L.T("Remove from recent"), () =>
         {
-            GameHistory.Forget(game.PlaceId);
+            GameHistory.HideFromRecent(game.PlaceId);
             RefreshGames();
             JumpLists.Refresh();
         });

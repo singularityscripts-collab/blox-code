@@ -85,13 +85,14 @@ guarda várias contas. Abrir várias contas ao mesmo tempo vai contra as regras 
 | --- | :---: | :---: |
 | Abre os links `roblox://` do navegador | ✓ | ✓ |
 | Se atualiza sozinho pelos releases deste repositório | ✓ | ✓ |
-| Jogos recentes e tempo jogado | ✓ | jogos recentes |
+| Jogos recentes e fixados, tempo jogado | ✓ | ✓ |
+| Escolher o servidor, salvar perfis de Fast Flags | ✓ | ✓ |
 | Mostra onde fica o servidor quando você entra | ✓ | ✓ |
 | Status no Discord (Rich Presence) | ✓ | pelo Sober |
-| Escolher servidor, várias janelas, versão fixa do Roblox | ✓ | |
+| Várias janelas, versão fixa do Roblox | ✓ | |
 | Roblox Studio | ✓ | |
 | Opções do próprio Sober, explicadas | | ✓ |
-| Backup de configurações, flags, perfis e mods num arquivo só | ✓ | |
+| Backup de configurações, flags, perfis e mods num arquivo só | ✓ | ✓ |
 | Temas escuro e claro | ✓ | ✓ |
 | Interface em português e inglês | ✓ | ✓ |
 

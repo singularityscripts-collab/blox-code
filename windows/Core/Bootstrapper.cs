@@ -41,8 +41,6 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     [GeneratedRegex("channel:([a-zA-Z0-9-_]+)", RegexOptions.IgnoreCase)]
     private static partial Regex ChannelArgRegex();
 
-    [GeneratedRegex("^[a-z0-9_-]{1,64}$")]
-    private static partial Regex ValidChannelRegex();
 
     public string? VersionGuid { get; private set; }
 
@@ -124,26 +122,9 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
     private async Task<(string Channel, ClientVersion Info)> ResolveVersion(CancellationToken ct)
     {
-        string channel = (launch.Channel ?? ChannelFromArgs() ?? Store.Settings.Channel ?? "").Trim().ToLowerInvariant();
-        // The channel ends up in a URL path; anything but a plain name (spaces, slashes) is a typo.
-        if (!ValidChannelRegex().IsMatch(channel))
-        {
-            if (channel.Length > 0)
-                Logger.Warn("Bootstrapper::ResolveVersion", $"Ignoring invalid channel '{channel}'");
-            channel = Deployment.DefaultChannel;
-        }
-
+        string channel = Deployment.ChannelName(launch.Channel ?? ChannelFromArgs() ?? Store.Settings.Channel);
         if (Studio)
-        {
-            try
-            {
-                return (channel, await Deployment.GetInfo(http, channel, ct, Deployment.StudioBinaryType));
-            }
-            catch (InvalidChannelException) when (channel != Deployment.DefaultChannel)
-            {
-                return (Deployment.DefaultChannel, await Deployment.GetInfo(http, Deployment.DefaultChannel, ct, Deployment.StudioBinaryType));
-            }
-        }
+            return await Deployment.GetLatest(http, channel, ct, Deployment.StudioBinaryType);
 
         // A pinned version skips the channel lookup: the packages are fetched by their version-… name.
         if (Store.Settings.PinnedVersion is { } pinned)
@@ -156,15 +137,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             Logger.Warn("Bootstrapper::ResolveVersion", $"Ignoring invalid pinned version '{pinned}'");
         }
 
-        try
-        {
-            return (channel, await Deployment.GetInfo(http, channel, ct));
-        }
-        catch (InvalidChannelException ex) when (channel != Deployment.DefaultChannel)
-        {
-            Logger.Warn("Bootstrapper::ResolveVersion", $"{ex.Message} - resetting channel to {Deployment.DefaultChannel}");
-            return (Deployment.DefaultChannel, await Deployment.GetInfo(http, Deployment.DefaultChannel, ct));
-        }
+        return await Deployment.GetLatest(http, channel, ct);
     }
 
     [GeneratedRegex(@"^version-[0-9a-f]{16}$")]
@@ -696,7 +669,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "ClientAppSettings.json");
         SafeFile.AllowChanges(file);   // Some people lock it by hand, to keep their flags.
-        File.WriteAllText(file, JsonSerializer.Serialize(flags, new JsonSerializerOptions { WriteIndented = true }));
+        SafeFile.WriteText(file, JsonSerializer.Serialize(flags, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private void StartRoblox(string versionDir)

@@ -229,7 +229,7 @@ public abstract class HomePage : UserControl
         if (game.JoinedAt != default)
             Add(L.T("Remove from recent"), () =>
             {
-                GameHistory.Forget(game.PlaceId);
+                GameHistory.HideFromRecent(game.PlaceId);
                 RefreshGames();
             });
         return menu;

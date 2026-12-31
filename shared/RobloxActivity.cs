@@ -99,6 +99,10 @@ public sealed partial class ActivityParser
                 _kind = ServerKind.Private;
             else if (line.Contains("GameJoinUtil::initiateTeleportToReservedServer", StringComparison.Ordinal))
                 _kind = ServerKind.Reserved;
+            // A private server that was full or refused never says "! Joining game": the next, public one isn't private.
+            else if (line.Contains("GameJoinUtil::joinGamePostStandard", StringComparison.Ordinal)
+                     || line.Contains("GameJoinUtil::initiateTeleportToPlace", StringComparison.Ordinal))
+                _kind = ServerKind.Public;
             return;
         }
 
