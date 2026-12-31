@@ -3461,9 +3461,368 @@ Check("A9", "fechar a janela guarda o que ainda está sendo digitado", () =>
     Expect(kept == "novo", $"ficou \"{kept}\"");
 });
 
+Check("A10", "desfazer o limite de FPS devolve qualquer valor de antes, espera o arquivo soltar, e vale ao desinstalar", () =>
+{
+    string file = Path.Combine(sandbox, "a10.xml");
+    void Start(int cap)
+    {
+        File.WriteAllText(file, $"<roblox version=\"4\"><Item class=\"UserGameSettings\"><Properties><int name=\"FramerateCap\">{cap}</int></Properties></Item></roblox>");
+        FreshPc();
+        Optimizer.RobloxSettingsPath = file;
+    }
+    try
+    {
+        Start(75);   // Not one of the menu's: another launcher set it.
+        Expect(Optimizer.SetFrameCap(144), "não gravou");
+        Optimizer.RestoreFrameCap();
+        Expect(RobloxSettingsFile.ReadFrameCap(file) == 75 && Store.State.FrameCap is null, $"ficou {RobloxSettingsFile.ReadFrameCap(file)}");
+
+        foreach (var share in new[] { FileShare.Read, FileShare.None })
+        {
+            Start(-1);
+            Expect(Optimizer.SetFrameCap(144), "não gravou");
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, share))
+                Optimizer.RestoreFrameCap();
+            Expect(OnDisk().FrameCap is not null && OnDisk().FrameCapUndoWaits, $"esqueceu o que faltava desfazer ({share})");
+            Optimizer.Recover(watched: false);
+            Expect(RobloxSettingsFile.ReadFrameCap(file) == -1 && !Optimizer.HasSomethingToUndo, "não desfez depois que soltou");
+        }
+
+        Start(-1);
+        Expect(Optimizer.SetFrameCap(30), "não gravou");
+        Optimizer.RestoreSystem();   // What uninstalling calls.
+        Expect(RobloxSettingsFile.ReadFrameCap(file) == -1, "desinstalar deixou o limite");
+    }
+    finally { Optimizer.RobloxSettingsPath = null; Store.State.FrameCap = null; Store.State.FrameCapUndoWaits = false; Store.SaveState(); }
+});
+
+Check("A11", "PC dormindo com o jogo aberto não conta como tempo de jogo", () =>
+{
+    var now = DateTime.UtcNow;
+    GameSession Slept(long place) => new(place, Job, "1.2.3.4", ServerKind.Public, null, now.AddHours(-9));
+    double Hours(long place) => GameHistory.Load().Where(g => g.PlaceId == place).Sum(g => g.Played.TotalHours);
+    GameHistory.Clear();
+    try
+    {
+        // Still connected after waking up: the rest counts from there.
+        GameHistory.Joined(Slept(1), null);
+        GameHistory.Seen(new[] { Slept(1) }, now.AddHours(-8));
+        GameHistory.Seen(new[] { Slept(1) }, now.AddMinutes(-30));
+        for (int m = 29; m >= 1; m--)
+            GameHistory.Seen(new[] { Slept(1) }, now.AddMinutes(-m));
+        GameHistory.Left(Slept(1), now);
+        Expect(Math.Abs(Hours(1) - 1.5) < 0.05, $"continuou jogando: {Hours(1):0.00} h em vez de 1,5");
+        // Dropped as it woke up.
+        GameHistory.Joined(Slept(2), null);
+        GameHistory.Seen(new[] { Slept(2) }, now.AddHours(-8));
+        GameHistory.Left(Slept(2), now);
+        Expect(Math.Abs(Hours(2) - 1) < 0.05, $"caiu ao acordar: {Hours(2):0.00} h em vez de 1");
+        // The log read again from the start says the same join again.
+        int visits = GameHistory.Load().Count;
+        GameHistory.Joined(Slept(2), null);
+        Expect(GameHistory.Load().Count == visits, "a mesma entrada contou duas vezes");
+    }
+    finally { GameHistory.Clear(); }
+});
+
+Check("A12", "uma rede que bloqueia o Roblox não é \"canal errado\", e o outro endereço é tentado", () =>
+{
+    foreach (int code in new[] { 401, 403, 404 })
+    {
+        int asked = 0;
+        using var http = new HttpClient(new Answers(_ => { asked++; return new HttpResponseMessage((System.Net.HttpStatusCode)code); }));
+        Exception? error = null;
+        try { Deployment.GetInfo(http, "production", CancellationToken.None).GetAwaiter().GetResult(); } catch (Exception ex) { error = ex; }
+        var problem = LaunchProblem.From(error!);
+        Expect(asked == 2 && problem.What.Contains("network refused"), $"{code}: {asked} endereço(s), \"{problem.What}\"");
+    }
+});
+
+Check("A13", "cancelar na hora de abrir não abre o Roblox", () =>
+{
+    const string guid = "version-00000000000000a3";
+    string dir = Path.Combine(Paths.Versions, guid);
+    Store.Load();
+    var (pinned, before) = (Store.Settings.PinnedVersion, Store.State.VersionGuid);
+    using var http = new HttpClient(new Answers(request => request.RequestUri!.AbsolutePath.EndsWith("versionStudio", StringComparison.Ordinal)
+        ? new HttpResponseMessage { Content = new StringContent("version-012732894899482c") }
+        : new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError)));
+    try
+    {
+        Directory.CreateDirectory(dir);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), Path.Combine(dir, "RobloxPlayerBeta.exe"));
+        Store.Settings.PinnedVersion = Store.State.VersionGuid = guid;
+        Store.SaveState();
+        using var cancel = new CancellationTokenSource();
+        var boot = new Bootstrapper(http, LaunchSettings.ForPlayer(), new AtOnce(p => { if (p.Phase == BootstrapPhase.Launching) cancel.Cancel(); }));
+        Exception? error = null;
+        try { boot.RunAsync(cancel.Token).GetAwaiter().GetResult(); } catch (Exception ex) { error = ex; }
+        Expect(error is OperationCanceledException && boot.LaunchedAt is null && !boot.PastStopping, $"abriu mesmo assim ({error?.Message ?? "sem erro"})");
+    }
+    finally
+    {
+        (Store.Settings.PinnedVersion, Store.State.VersionGuid) = (pinned, before);
+        Store.State.ModManifest.Clear();
+        Store.SaveState();
+        Directory.Delete(dir, recursive: true);
+    }
+});
+
+Check("A14", "o Blox Code só sai quando a última janela em uso fecha", () =>
+{
+    Exception? error = null;
+    bool early = false, exited = false;
+    var ui = new Thread(() =>
+    {
+        try
+        {
+            var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+            app.Exit += (_, _) => exited = true;
+            var note = new System.Windows.Window { Left = -4000, Top = -4000, Width = 50, Height = 50, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual };
+            note.Show();
+            BloxCode.App.ExitOnceUnused(app);
+            var later = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+            later.Tick += (_, _) => { later.Stop(); early = exited || !note.IsVisible; note.Close(); };
+            later.Start();
+            app.Run();
+        }
+        catch (Exception ex) { error = ex; }
+    }) { IsBackground = true };
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    Expect(ui.Join(TimeSpan.FromSeconds(12)), "não saiu depois que a janela fechou");
+    if (error is not null) throw error;
+    Expect(!early && exited, "saiu com a janela aberta");
+});
+
+Check("A15", "desinstalar tira da área de trabalho os atalhos de jogos, e só eles", () =>
+{
+    string desk = Path.Combine(sandbox, "a15");
+    Directory.CreateDirectory(desk);
+    string Make(string name, string target, string arguments) { string lnk = Path.Combine(desk, name + ".lnk"); ShellLink.Create(lnk, target, arguments, name); return lnk; }
+    string game = Make("Jogo", Paths.Application, $"-player \"{GameShortcuts.LaunchLink(42)}\"");
+    string other = Make("Outro", Path.Combine(Environment.SystemDirectory, "notepad.exe"), "-player \"roblox://x\""), mine = Make("Meu", Paths.Application, "-menu");
+    string broken = Path.Combine(desk, "quebrado.lnk");
+    File.WriteAllText(broken, "não é um atalho");
+    int removed = GameShortcuts.RemoveAll(desk);
+    Expect(removed == 1 && !File.Exists(game), $"tirou {removed}");
+    Expect(File.Exists(other) && File.Exists(mine) && File.Exists(broken), "apagou o que não era dele");
+});
+
+Check("A16", "o Roblox de outra conta do Windows não conta como seu", () =>
+{
+    string folder = Path.Combine(sandbox, "a16"), player = Path.Combine(folder, "RobloxPlayerBeta.exe");
+    Directory.CreateDirectory(folder);
+    File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), player);
+    using var roblox = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(player, "-n 20 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+    try
+    {
+        var of = typeof(MultiInstance).GetMethod("PlayerIds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static, new[] { typeof(int) })!;
+        Expect(MultiInstance.PlayerIds().Contains(roblox.Id) && MultiInstance.RunningPlayers() > 0, "não viu o Roblox daqui");
+        Expect(!((List<int>)of.Invoke(null, new object[] { roblox.SessionId + 1 })!).Contains(roblox.Id), "contou o de outra conta");
+    }
+    finally { roblox.Kill(); roblox.WaitForExit(3000); }
+});
+
+Check("A17", "o volume e o mudo valem por aparelho de som, uma vez em cada", () =>
+{
+    if (Audio.Default(microphone: false) is null)
+        return;   // A PC without sound.
+    int me = Environment.ProcessId;
+    var wav = new byte[44 + 44100 * 2];   // A second of silence: enough for Windows to give this program a slider.
+    using (var w = new BinaryWriter(new MemoryStream(wav)))
+    {
+        w.Write("RIFF"u8); w.Write(wav.Length - 8); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1);
+        w.Write(44100); w.Write(88200); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(wav.Length - 44);
+    }
+    using var player = new System.Media.SoundPlayer(new MemoryStream(wav));
+    player.PlayLooping();
+    (float Volume, bool Muted)? before = null;
+    for (int i = 0; i < 50 && (before = Audio.Volume(new[] { me })) is null; i++)
+        Thread.Sleep(100);
+    if (before is not { } was)
+        throw new Exception("este programa não apareceu no mixer do Windows");
+    try
+    {
+        var done = new HashSet<SoundSlider>();
+        Expect(Audio.SetVolume(new[] { me }, 0.35f, done) && Math.Abs(Audio.Volume(new[] { me })!.Value.Volume - 0.35) < 0.01 && done.Count > 0 && done.All(s => s.Program == me && s.Device.Length > 0), "não mudou o volume");
+        Audio.SetVolume(new[] { me }, 0.6f);   // By hand, in Windows' mixer.
+        Expect(Audio.SetVolume(new[] { me }, 0.35f, done) && Math.Abs(Audio.Volume(new[] { me })!.Value.Volume - 0.6) < 0.01, "atropelou o que foi posto à mão");
+        // As if the one it was set on were another device: headphones plugged in meanwhile.
+        done = done.Select(s => s with { Device = "outro" }).ToHashSet();
+        Expect(Audio.SetVolume(new[] { me }, 0.35f, done) && Math.Abs(Audio.Volume(new[] { me })!.Value.Volume - 0.35) < 0.01, "não valeu no aparelho novo");
+        Expect(Audio.SetMuted(new[] { me }, true, new()) && Audio.Volume(new[] { me })!.Value.Muted, "não ficou mudo");
+        Expect(Audio.SetMuted(new[] { me }, false) && !Audio.Volume(new[] { me })!.Value.Muted, "o som não voltou");
+
+        // What follows the game does with it, as if this program were the game.
+        Exception? error = null;
+        var ui = new Thread(() =>
+        {
+            try
+            {
+                using var companion = new BloxCode.UI.PlayCompanion();
+                var sound = typeof(BloxCode.UI.PlayCompanion).GetMethod("Sound", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                var data = new ToolsData { RobloxVolume = 45, MuteInBackground = true };
+                (float Volume, bool Muted) After(bool playing, bool again)
+                {
+                    sound.Invoke(companion, new object[] { data, new List<int> { me }, playing, again });
+                    return Audio.Volume(new[] { me })!.Value;
+                }
+                var now = After(playing: true, again: false);
+                Expect(Math.Abs(now.Volume - 0.45) < 0.01 && !now.Muted, $"no jogo: {now}");
+                Expect(After(playing: false, again: false).Muted && Tools.Current.MutedNow, "não ficou mudo ao trocar de janela");
+                Expect(After(playing: false, again: true).Muted, "olhar de novo desfez o mudo");
+                now = After(playing: true, again: true);
+                Expect(!now.Muted && !Tools.Current.MutedNow && Math.Abs(now.Volume - 0.45) < 0.01, $"de volta ao jogo: {now}");
+                Expect(After(playing: false, again: false).Muted, "na segunda vez não ficou mudo");
+                Expect(!After(playing: true, again: false).Muted, "na segunda vez o som não voltou");
+            }
+            catch (Exception ex) { error = ex; }
+        }) { IsBackground = true };
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        Expect(ui.Join(TimeSpan.FromSeconds(15)), "o som não respondeu");
+        if (error is not null) throw error;
+    }
+    finally { Audio.SetVolume(new[] { me }, was.Volume); Audio.SetMuted(new[] { me }, was.Muted); player.Stop(); }
+});
+
+// A Roblox made of ping, with logs of its own, and what the watcher says of it.
+void Watched(string name, Action<string> prepare, Action<string, DateTime> play)
+{
+    if (ActivityWatcher.IsRunning || MultiInstance.RunningPlayers() > 0)
+        return;
+    GameHistory.Clear();
+    string folder = Path.Combine(sandbox, name), logs = Path.Combine(sandbox, name + "-logs"), player = Path.Combine(folder, "RobloxPlayerBeta.exe");
+    string? before = Environment.GetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS");
+    Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", logs);
+    Directory.CreateDirectory(folder);
+    Directory.CreateDirectory(logs);
+    File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), player);
+    prepare(logs);
+    using var roblox = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(player, "-n 60 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+    Task? watch = null;
+    try
+    {
+        var launched = DateTime.UtcNow;
+        File.WriteAllText(Path.Combine(logs, "0.0_B_Player_BBBB_last.log"), "inicio\n");
+        watch = ActivityWatcher.RunAsync(new HttpClient(new Asked()), launched, _ => { }, _ => { });
+        play(logs, launched);
+    }
+    finally
+    {
+        roblox.Kill();
+        watch?.Wait(TimeSpan.FromSeconds(12));
+        Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_LOGS", before);
+        GameHistory.Clear();
+    }
+}
+string Joining(DateTime at, long place) => string.Concat(new[] { $"[FLog::Output] ! Joining game '{Job}' place {place} at 10.0.0.1", "[FLog::Network] serverId: 10.0.0.1|1234" }
+    .Select(l => $"{at:yyyy-MM-dd'T'HH:mm:ss.fff'Z'},350.04,1b98,7 {l}\n"));
+
+Check("T16", "um jogo aberto num Roblox que já estava na bandeja é acompanhado", () =>
+{
+    FileStream? writer = null;
+    try
+    {
+        Watched("bandeja", logs =>
+        {
+            string log = Path.Combine(logs, "0.0_A_Player_AAAA_last.log");
+            File.WriteAllText(log, "inicio\n");
+            File.SetCreationTimeUtc(log, DateTime.UtcNow.AddHours(-1));
+            File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-10));
+            writer = new FileStream(log, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        }, (_, _) =>
+        {
+            void Say(string text) { writer!.Write(System.Text.Encoding.UTF8.GetBytes(text)); writer.Flush(); }
+            Thread.Sleep(2500);
+            Say(Joining(DateTime.UtcNow, 42));
+            bool seen = false;
+            for (int i = 0; i < 12 && !seen; i++) { Thread.Sleep(1000); Say("conversa\n"); seen = ActivityWatcher.Playing is { PlaceId: 42 } && GameHistory.Load().Count == 1; }
+            Expect(seen, $"jogando: {ActivityWatcher.Playing?.PlaceId.ToString() ?? "nada"}, visitas: {GameHistory.Load().Count}");
+        });
+    }
+    finally { writer?.Dispose(); }
+});
+
+Check("T17", "depois de o Roblox travar, o jogo antigo não volta ao reabrir", () =>
+    Watched("travou", logs =>
+    {
+        string log = Path.Combine(logs, "0.0_A_Player_AAAA_last.log");
+        File.WriteAllText(log, Joining(DateTime.UtcNow.AddMinutes(-20), 42));
+        File.SetCreationTimeUtc(log, DateTime.UtcNow.AddMinutes(-20));
+        File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-1));
+    }, (logs, _) =>
+    {
+        Thread.Sleep(5000);
+        Expect(ActivityWatcher.Playing is null, $"na tela inicial do Roblox, o vigia diz que o jogo é o {ActivityWatcher.Playing?.PlaceId}");
+        File.AppendAllText(Path.Combine(logs, "0.0_B_Player_BBBB_last.log"), Joining(DateTime.UtcNow, 43));
+        Thread.Sleep(3500);
+        Expect(ActivityWatcher.Playing is { PlaceId: 43 }, "não viu o jogo novo");
+    }));
+
+// In a group of its own: a program has only one App.
+Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () =>
+{
+    Exception? error = null;
+    var ui = new Thread(() =>
+    {
+        try
+        {
+            // Only its styles: started for real, it would open the menu.
+            var hooks = System.Windows.Threading.Dispatcher.CurrentDispatcher.Hooks;
+            void Drop(object? s, System.Windows.Threading.DispatcherHookEventArgs e) => e.Operation.Abort();
+            hooks.OperationPosted += Drop;
+            var app = new BloxCode.App();
+            hooks.OperationPosted -= Drop;
+            app.InitializeComponent();
+            BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+
+            const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            using var http = new HttpClient(new Asked());
+            var boot = new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>());
+            var starting = typeof(BloxCode.UI.BootstrapperWindow).GetField("_starting", inside)!;
+            BloxCode.UI.BootstrapperWindow Open(out Func<bool> closed)
+            {
+                var window = BloxCode.UI.BootstrapperWindow.ForSearch();
+                (window.WindowStartupLocation, window.Left, window.Top, window.ShowInTaskbar, window.ShowActivated) = (System.Windows.WindowStartupLocation.Manual, -4000, -4000, false, false);
+                bool gone = false;
+                window.Closed += (_, _) => gone = true;
+                closed = () => gone;
+                window.Show();
+                starting.SetValue(window, boot);
+                return window;
+            }
+
+            var early = Open(out var earlyClosed);
+            early.Close();
+            Expect(earlyClosed(), "antes de o Roblox abrir, fechar devia cancelar");
+
+            typeof(Bootstrapper).GetField("_pastStopping", inside)!.SetValue(boot, true);
+            var late = Open(out var lateClosed);
+            late.Close();
+            Expect(!lateClosed() && !late.IsVisible, "fechou, e ninguém seguiria o jogo");
+            starting.SetValue(late, null);   // It finished opening Roblox.
+            late.Close();
+            Expect(lateClosed(), "ficou escondida para sempre");
+        }
+        catch (Exception ex) { error = ex; }
+    }) { IsBackground = true };
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    Expect(ui.Join(TimeSpan.FromSeconds(20)), "não respondeu");
+    if (error is not null) throw error;
+});
+
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }
 return bugs;
+
+/// <summary>Unlike Progress, says it before going on.</summary>
+internal sealed class AtOnce(Action<BootstrapProgress> say) : IProgress<BootstrapProgress>
+{
+    public void Report(BootstrapProgress value) => say(value);
+}
 
 /// <summary>Answers every request with an empty list, and counts them.</summary>
 internal sealed class Asked : System.Net.Http.HttpMessageHandler

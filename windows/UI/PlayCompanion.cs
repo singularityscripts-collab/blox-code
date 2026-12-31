@@ -14,9 +14,9 @@ public sealed class PlayCompanion : IDisposable
 {
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly PcNow _pc = new();
-    private readonly HashSet<int> _set = new();   // The players whose volume was set, to what it says below.
+    private readonly HashSet<SoundSlider> _set = new();   // The ones whose volume was set, to what it says below.
     private int? _volume;
-    private readonly HashSet<int> _silenced = new();
+    private readonly HashSet<SoundSlider> _silenced = new();
     private bool _owed = Tools.Current.MutedNow;   // Muted by a run that ended before it could undo it.
     private PlayBar? _bar;
     private static readonly TimeSpan ListEvery = TimeSpan.FromSeconds(3);
@@ -101,13 +101,14 @@ public sealed class PlayCompanion : IDisposable
         }
         var (window, pid) = FixedWindows.Foreground();
         // Asking Windows for its whole list of programs is most of what a round costs: only when another window came to the front, or now and then.
-        if (pid != _front || DateTime.UtcNow - _listedAt >= ListEvery)
+        bool again = pid != _front || DateTime.UtcNow - _listedAt >= ListEvery;
+        if (again)
             (_players, _front, _listedAt) = (MultiInstance.PlayerIds(), pid, DateTime.UtcNow);
         var players = _players;
         bool inFront = players.Contains(pid);
         if (sound)
             // The notes of the game opened over it are ours, and are still playing.
-            Sound(data, players, inFront || pid == Environment.ProcessId);
+            Sound(data, players, inFront || pid == Environment.ProcessId, again);
 
         if (inFront && GetAncestor(window, 3) is var whole && !IsBox(whole))   // ROOTOWNER
             Follow(whole, pid);
@@ -130,36 +131,33 @@ public sealed class PlayCompanion : IDisposable
         _bar?.Hide();
     }
 
-    private void Sound(ToolsData data, List<int> players, bool playing)
+    /// <param name="again">Look at the players already done too: headphones plugged in during the game bring a slider of their own.</param>
+    private void Sound(ToolsData data, List<int> players, bool playing, bool again)
     {
         if (_volume != data.RobloxVolume)
         {
             _volume = data.RobloxVolume;
             _set.Clear();
         }
-        // Each player once: moved by hand in Windows' mixer afterwards, it stays where it was put.
-        if (_volume is { } volume)
-            foreach (int player in players)
-                if (!_set.Contains(player) && Audio.SetVolume(new[] { player }, volume / 100f))
-                    _set.Add(player);
+        // Each slider once: moved by hand in Windows' mixer afterwards, it stays where it was put.
+        if (_volume is { } volume && Due(players, _set, again) is { Count: > 0 } due)
+            Audio.SetVolume(due, volume / 100f, _set);
 
         if (data.MuteInBackground && !playing)
-            Silence(players);
+            Silence(Due(players, _silenced, again));
         else
             Unsilence(players);
     }
 
+    /// <summary>The players to look at: windows opened later make their sound later. No sound from one yet: tried again in a second.</summary>
+    private static List<int> Due(List<int> players, HashSet<SoundSlider> done, bool again) =>
+        again ? players : players.Where(p => done.All(s => s.Program != p)).ToList();
+
     private void Silence(List<int> players)
     {
-        // Each one, as windows opened later make their sound later. No sound from it yet: tried again in a second.
-        foreach (int player in players.Where(p => !_silenced.Contains(p)))
-        {
-            // Noted first: a crash in between must not leave Roblox silent for good.
-            if (!Tools.Current.MutedNow && !Tools.Update(d => d.MutedNow = true))
-                return;
-            if (Audio.SetMuted(new[] { player }, true))
-                _silenced.Add(player);
-        }
+        // Noted first: a crash in between must not leave Roblox silent for good.
+        if (players.Count > 0 && (Tools.Current.MutedNow || Tools.Update(d => d.MutedNow = true)))
+            Audio.SetMuted(players, true, _silenced);
     }
 
     private void Unsilence(List<int> players)

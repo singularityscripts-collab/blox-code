@@ -112,6 +112,8 @@ public static class GameHistory
     /// <summary>Records a join; returns the entry so the leave can close it.</summary>
     public static void Joined(GameSession session, GameInfo? game) => Update(list =>
     {
+        if (list.Any(g => g.PlaceId == session.PlaceId && g.JobId == session.JobId && g.JoinedAt.ToUniversalTime() == session.JoinedAt.ToUniversalTime()))
+            return;   // Its log was read again from the start.
         list.Insert(0, new PlayedGame
         {
             PlaceId = session.PlaceId,
@@ -173,19 +175,37 @@ public static class GameHistory
 
     public static void Left(GameSession session, DateTime? at = null) => Update(list =>
     {
-        if (Open(list, session) is { } entry)
-            entry.LeftAt = at ?? DateTime.UtcNow;
+        if (Open(list, session) is not { } entry)
+            return;
+        var end = at ?? DateTime.UtcNow;
+        entry.LeftAt = SleptSince(entry, end) ?? end;
     });
+
+    /// <summary>When this visit was last noted, if that is longer ago than the watcher ever takes: the PC slept in between.</summary>
+    private static DateTime? SleptSince(PlayedGame entry, DateTime now) => entry.LastSeenAt is { } seen && now - seen > SeenGrace ? seen : null;
 
     private static PlayedGame? Open(List<PlayedGame> list, GameSession session) =>
         list.FirstOrDefault(g => g.JobId == session.JobId && g.PlaceId == session.PlaceId && g.LeftAt is null);
 
-    /// <summary>Notes that these visits are still going on.</summary>
+    /// <summary>Notes that these visits are still going on. After the PC slept, what comes next is a visit of its own: the sleep isn't play time.</summary>
     public static void Seen(IEnumerable<GameSession> sessions, DateTime at) => Update(list =>
     {
         foreach (var session in sessions)
-            if (Open(list, session) is { } entry)
-                entry.LastSeenAt = at;
+        {
+            if (Open(list, session) is not { } entry)
+                continue;
+            if (SleptSince(entry, at) is { } slept)
+            {
+                entry.LeftAt = slept;
+                entry = new PlayedGame
+                {
+                    PlaceId = entry.PlaceId, UniverseId = entry.UniverseId, JobId = entry.JobId, Name = entry.Name, Creator = entry.Creator,
+                    IconUrl = entry.IconUrl, Kind = entry.Kind, Hidden = entry.Hidden, JoinedAt = at,
+                };
+                list.Insert(0, entry);
+            }
+            entry.LastSeenAt = at;
+        }
     });
 
     /// <summary>

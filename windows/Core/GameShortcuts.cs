@@ -32,6 +32,26 @@ public static class GameShortcuts
         return lnk;
     }
 
+    /// <summary>Deletes the shortcuts made here from the desktop: without Blox Code they open nothing. Says how many.</summary>
+    public static int RemoveAll(string? folder = null)
+    {
+        int removed = 0;
+        foreach (string lnk in Directory.GetFiles(folder ?? Paths.Desktop, "*.lnk"))
+            try
+            {
+                var (target, arguments) = ShellLink.Read(lnk);
+                if (!target.Equals(Paths.Application, StringComparison.OrdinalIgnoreCase) || !arguments.StartsWith("-player \"roblox://", StringComparison.Ordinal))
+                    continue;
+                File.Delete(lnk);
+                removed++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                Logger.Warn("GameShortcuts::RemoveAll", $"{Path.GetFileName(lnk)}: {ex.Message}");
+            }
+        return removed;
+    }
+
     /// <summary>
     /// The game's icon as an .ico (one 256-pixel PNG inside, which Windows Vista and later read);
     /// null if it can't be fetched, so the shortcut falls back to Blox Code's own icon.

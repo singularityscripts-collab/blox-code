@@ -195,10 +195,27 @@ public static class RobloxLog
     /// </summary>
     public static List<string> PlayerLogs(DateTime since, string? directory = null) =>
         PlayerLogFiles(directory)
-            .Where(f => f.CreationTimeUtc >= since.AddSeconds(-5) || DateTime.UtcNow - f.LastWriteTimeUtc < TimeSpan.FromMinutes(3))
+            // Asked of each file: while Roblox keeps its log open, the folder's listing doesn't follow what is written.
+            .Where(f => IsNew(f.CreationTimeUtc, since) || DateTime.UtcNow - File.GetLastWriteTimeUtc(f.FullName) < TimeSpan.FromMinutes(3))
             .OrderBy(f => f.CreationTimeUtc)
             .Select(f => f.FullName)
             .ToList();
+
+    private static bool IsNew(DateTime created, DateTime since) => created >= since.AddSeconds(-5);
+
+    /// <summary>A log from before <paramref name="since"/> that no Roblox has open any more: it crashed or was closed, and the game in it is over.</summary>
+    public static bool IsLeftover(string path, DateTime since)
+    {
+        if (IsNew(File.GetCreationTimeUtc(path), since))
+            return false;
+        try
+        {
+            // Allowed only when nobody has it open to write.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>
     /// Reads <paramref name="path"/> from the start and keeps reading what Roblox appends, until

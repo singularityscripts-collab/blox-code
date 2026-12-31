@@ -78,7 +78,7 @@ public sealed record LaunchProblem(string What, string Fix)
             {
                 HttpStatusCode.TooManyRequests => new(L.T("Roblox asked us to slow down."), L.T("Wait a few minutes and try again.")),
                 >= HttpStatusCode.InternalServerError => new(L.T("Roblox's servers are having trouble."), L.T("There's nothing to fix on your side. Try again in a few minutes.")),
-                HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.ProxyAuthenticationRequired => new(L.T("The network refused the download from Roblox."),
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.ProxyAuthenticationRequired => new(L.T("The network refused the download from Roblox."),
                     L.T("A school or work network, a VPN or a filter may be blocking Roblox. Try another network.")),
                 _ => new(L.F($"Roblox's servers gave an answer Blox Code didn't expect ({(int)status})."), L.T("Try again in a few minutes.")),
             };

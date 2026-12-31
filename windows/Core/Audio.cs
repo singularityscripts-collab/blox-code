@@ -7,6 +7,9 @@ namespace BloxCode.Core;
 /// <param name="Volume">0–1.</param>
 public sealed record AudioDevice(string Name, float Volume, bool Muted);
 
+/// <summary>One program's slider in the volume mixer: each device it plays on has its own.</summary>
+public readonly record struct SoundSlider(int Program, string Device);
+
 /// <summary>
 /// Windows' sound: the default devices, how loud the microphone hears, and Roblox's own slider in the
 /// volume mixer. All of it through the mixer's documented interfaces; nothing in Roblox is touched.
@@ -120,18 +123,65 @@ public static class Audio
 
     /// <summary>
     /// Does something to each of these programs' sliders in the volume mixer; says how many there were.
-    /// A program has none until it first plays a sound.
+    /// A program has none until it first plays a sound, and one on each device it plays on.
     /// </summary>
-    private static int ForSessions(ICollection<int> pids, Action<ISimpleAudioVolume> act)
+    private static int ForSessions(ICollection<int> pids, Action<ISimpleAudioVolume, SoundSlider> act)
     {
-        IMMDevice? device = null;
+        int found = 0;
+        if (pids.Count > 0)
+            foreach (var (device, id) in Outputs())
+                try { found += ForSessions(device, id, pids, act); }
+                finally { Release(device); }
+        return found;
+    }
+
+    /// <summary>Every output in use, the default one first: headphones plugged in during a game leave the old slider where it was.</summary>
+    private static List<(IMMDevice Device, string Id)> Outputs()
+    {
+        var found = new List<(IMMDevice, string)>();
+        void Add(IMMDevice device)
+        {
+            string id = "";
+            if (device.GetId(out IntPtr text) == 0)
+            {
+                id = Marshal.PtrToStringUni(text) ?? "";
+                Marshal.FreeCoTaskMem(text);
+            }
+            if (found.Any(f => f.Item2 == id))
+                Release(device);
+            else
+                found.Add((device, id));
+        }
+
+        IMMDeviceEnumerator? devices = null;
+        IMMDeviceCollection? all = null;
+        try
+        {
+            devices = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            if (devices.GetDefaultAudioEndpoint(Render, Console, out var first) == 0)
+                Add(first);
+            const int active = 1;
+            if (devices.EnumAudioEndpoints(Render, active, out all) == 0 && all.GetCount(out int count) == 0)
+                for (int i = 0; i < count; i++)
+                    if (all.Item(i, out var device) == 0)
+                        Add(device);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException) { Logger.Warn("Audio::Outputs", ex.Message); }
+        finally
+        {
+            Release(all);
+            Release(devices);
+        }
+        return found;
+    }
+
+    private static int ForSessions(IMMDevice device, string id, ICollection<int> pids, Action<ISimpleAudioVolume, SoundSlider> act)
+    {
         IAudioSessionManager2? manager = null;
         IAudioSessionEnumerator? sessions = null;
         int found = 0;
         try
         {
-            if (pids.Count == 0 || (device = Endpoint(microphone: false)) is null)
-                return 0;
             manager = (IAudioSessionManager2)Activate(device, typeof(IAudioSessionManager2).GUID);
             Marshal.ThrowExceptionForHR(manager.GetSessionEnumerator(out sessions));
             Marshal.ThrowExceptionForHR(sessions.GetCount(out int count));
@@ -143,7 +193,7 @@ public static class Audio
                 {
                     if (session is IAudioSessionControl2 control && control.GetProcessId(out int pid) >= 0 && pids.Contains(pid) && session is ISimpleAudioVolume volume)
                     {
-                        act(volume);
+                        act(volume, new(pid, id));
                         found++;
                     }
                 }
@@ -155,29 +205,44 @@ public static class Audio
         {
             Release(sessions);
             Release(manager);
-            Release(device);
         }
         return found;
     }
 
     /// <summary>Sets their volume, 0–1. False when none of them has a slider yet.</summary>
-    public static bool SetVolume(ICollection<int> pids, float volume)
+    /// <param name="done">The sliders to leave alone; the ones changed now are added.</param>
+    public static bool SetVolume(ICollection<int> pids, float volume, HashSet<SoundSlider>? done = null)
     {
         var context = Guid.Empty;
-        return ForSessions(pids, s => s.SetMasterVolume(Math.Clamp(volume, 0, 1), ref context)) > 0;
+        return ForNew(pids, done, s => s.SetMasterVolume(Math.Clamp(volume, 0, 1), ref context));
     }
 
-    public static bool SetMuted(ICollection<int> pids, bool muted)
+    /// <inheritdoc cref="SetVolume"/>
+    public static bool SetMuted(ICollection<int> pids, bool muted, HashSet<SoundSlider>? done = null)
     {
         var context = Guid.Empty;
-        return ForSessions(pids, s => s.SetMute(muted, ref context)) > 0;
+        return ForNew(pids, done, s => s.SetMute(muted, ref context));
+    }
+
+    private static bool ForNew(ICollection<int> pids, HashSet<SoundSlider>? done, Action<ISimpleAudioVolume> act)
+    {
+        var changed = new List<SoundSlider>();   // Added at the end: a program can have several on one device.
+        int found = ForSessions(pids, (s, slider) =>
+        {
+            if (done?.Contains(slider) == true)
+                return;
+            act(s);
+            changed.Add(slider);
+        });
+        done?.UnionWith(changed);
+        return found > 0;
     }
 
     /// <summary>The first one's volume and whether it is muted; null without a slider.</summary>
     public static (float Volume, bool Muted)? Volume(ICollection<int> pids)
     {
         (float, bool)? result = null;
-        ForSessions(pids, s =>
+        ForSessions(pids, (s, _) =>
         {
             if (result is null && s.GetMasterVolume(out float volume) == 0 && s.GetMute(out bool muted) == 0)
                 result = (volume, muted);
@@ -241,7 +306,7 @@ public static class Audio
     [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, int states, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int flow, int states, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
     }
 
@@ -250,6 +315,14 @@ public static class Audio
     {
         [PreserveSig] int Activate(ref Guid type, int context, IntPtr parameters, [MarshalAs(UnmanagedType.IUnknown)] out object made);
         [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+        [PreserveSig] int GetId(out IntPtr id);
+    }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E")]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int Item(int index, out IMMDevice device);
     }
 
     [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]

@@ -210,8 +210,11 @@ public static class ActivityWatcher
             finally
             {
                 lock (_sync)
+                {
                     foreach (var f in _followers.Values)
                         f.Work?.Cancel();
+                    Playing = null;
+                }
             }
         }
 
@@ -222,7 +225,7 @@ public static class ActivityWatcher
             Optimize(started);
             foreach (string log in RobloxLog.PlayerLogs(launchedAt))
                 lock (_sync)
-                    if (!_followers.ContainsKey(log))
+                    if (!_followers.ContainsKey(log) && !RobloxLog.IsLeftover(log, launchedAt))
                         Start(log, ct);
 
             int players = _running.Count();
@@ -415,8 +418,9 @@ public static class ActivityWatcher
             {
                 follower.Live = true;
                 // Already in a game when we started reading (a late attach): show it, without the notice.
+                // Unless it was joined after this launch: a Roblox that was in the tray took the link, in its old log.
                 if (parser.Current is { } current)
-                    OnJoined(follower, current, ct, lateAttach: true);
+                    OnJoined(follower, current, ct, lateAttach: current.JoinedAt < launchedAt);
             }), ct));
         }
 

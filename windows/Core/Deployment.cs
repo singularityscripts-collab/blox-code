@@ -182,7 +182,8 @@ public static partial class Deployment
                 timeout.CancelAfter(InfoTimeout);
                 using var response = await http.GetAsync(host + path, timeout.Token);
                 lastStatus = response.StatusCode;
-                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+                // The default one always exists: there it is the network that refuses, and the other address may still answer.
+                if (channel != DefaultChannel && response.StatusCode is (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound))
                     throw new InvalidChannelException(channel, response.StatusCode);
                 response.EnsureSuccessStatusCode();
 
@@ -202,7 +203,7 @@ public static partial class Deployment
 
         // A channel that doesn't exist was told above. Anything else is Roblox in trouble or asking to wait, or a
         // network that answers in its place (a Wi-Fi's login page): the channel the person chose isn't the problem.
-        if (lastStatus is not HttpStatusCode.BadRequest)
+        if (channel == DefaultChannel || lastStatus is not HttpStatusCode.BadRequest)
             throw new HttpRequestException($"Couldn't get the latest Roblox version ({lastError?.Message ?? "no response"})", lastError);
         throw new InvalidChannelException(channel, lastStatus);
     }

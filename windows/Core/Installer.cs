@@ -324,10 +324,13 @@ public static class Installer
             {
                 try { File.Delete(lnk); } catch { }
             }
+            try { GameShortcuts.RemoveAll(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
         }
 
         // Junctions first, so nothing can walk through them into the version folders.
         try { MultiInstance.RemoveIdleJunctions(); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
+        // Updates and previews it downloaded, in the temporary folder.
+        try { if (Directory.Exists(Paths.Cache)) SafeFile.DeleteFolder(Paths.Cache); } catch (Exception ex) { Logger.Warn(ident, ex.Message); }
         Logger.Info(ident, "Removing install folder after exit");
         Store.Uninstalled = true;   // Nothing is saved on the way out: that would make the folder again.
 

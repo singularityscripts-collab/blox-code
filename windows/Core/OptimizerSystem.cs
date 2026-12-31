@@ -77,7 +77,7 @@ public sealed class WindowsOptimizerSystem(RegistryKey? currentUser = null) : IO
     private const string GpuPreferencesKey = @"Software\Microsoft\DirectX\UserGpuPreferences";
 
     private readonly RegistryKey _user = currentUser ?? Registry.CurrentUser;
-    private static readonly int Session = OwnSession();
+    internal static readonly int Session = OwnSession();
 
     private static int OwnSession()
     {

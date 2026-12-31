@@ -3,6 +3,37 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.21.1 — Jogos que passavam batido, e muitos ajustes
+
+### Consertado
+
+- **Roblox já aberto na bandeja:** o jogo que você abre nele agora aparece no Discord, no histórico, nas anotações e nos
+  cronômetros. Antes, passava batido.
+- **Roblox que travou:** ao abrir de novo, o jogo antigo não volta a aparecer como se você ainda estivesse nele.
+- **PC dormindo com o jogo aberto** não conta mais como tempo de jogo.
+- **Remover dos recentes** tira o jogo da lista, mas não apaga mais o tempo jogado das Estatísticas.
+- **Limite de FPS:** desfazer volta para o valor que você tinha, qualquer que seja, e desinstalar também desfaz.
+- **Volume do Roblox e mudo em segundo plano** funcionam também no fone que você conecta no meio do jogo.
+- **Quando o Roblox fecha,** a anotação aberta, a lista de servidores e o botão de voltar ao servidor continuam na tela.
+- **Cancelar na hora de abrir** não abre mais o Roblox. Se ele já estava abrindo, o Discord, o histórico e os
+  cronômetros funcionam mesmo com a janela fechada.
+- **Fast Flags:** fechar a janela não perde mais o valor que você estava digitando.
+- **Perfis de Fast Flags:** um perfil excluído sai dos jogos que o usavam, e importar de outro launcher não troca mais um
+  perfil que você mudou.
+- **Discord aberto como administrador:** o Blox Code segue funcionando em vez de insistir na conexão.
+- **Trocar rápido de jogo** não deixa mais a partida nova sem acompanhamento.
+- **Rede que bloqueia o Roblox:** a mensagem diz isso, em vez de culpar o canal.
+- **PC com mais de uma conta:** o Roblox aberto na conta de outra pessoa não conta mais como seu.
+- **Ícone próprio** "somente leitura" pode ser trocado e tirado.
+- **Desinstalar** leva também os atalhos de jogos da área de trabalho e os arquivos temporários.
+
+### Interface
+
+- **Limpar o histórico** avisa que as Estatísticas também são apagadas, e **Reinstalar o Roblox** diz que começa na hora.
+- **Servidores:** "Carregar mais" segue a ordem certa, e "Menor ping" não diz mais que não há servidores enquanto carrega.
+- **Cronômetros:** o próximo horário é atualizado quando você volta para a janela.
+- **Leitor de tela e teclado:** as caixas de texto têm nome, e escolher uma cor não perde o lugar.
+
 ## 1.21.0 — Nada se perde, e as telas se mexem
 
 ### Animações

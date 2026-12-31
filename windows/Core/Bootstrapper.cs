@@ -47,6 +47,10 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     /// <summary>When Roblox was started (UTC); null when nothing was launched.</summary>
     public DateTime? LaunchedAt { get; private set; }
 
+    /// <summary>Roblox is being opened: cancelling from now on changes nothing.</summary>
+    public bool PastStopping => _pastStopping;
+    private volatile bool _pastStopping;
+
     public async Task RunAsync(CancellationToken ct)
     {
         const string ident = "Bootstrapper::Run";
@@ -116,6 +120,14 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         // Before the player starts: it must find the singleton name already taken.
         if (MultiInstance.IsWanted && !Studio && MultiInstance.Acquire() == MultiInstance.Outcome.Failed && MultiInstance.ThisLaunch)
             throw new NoRoomBesideException();
+        // In this order: whoever cancels looks at it after cancelling, so one of the two always sees the other.
+        _pastStopping = true;
+        Interlocked.MemoryBarrier();
+        if (ct.IsCancellationRequested)
+        {
+            _pastStopping = false;
+            ct.ThrowIfCancellationRequested();
+        }
         StartRoblox(versionDir);
         Report(BootstrapPhase.Done, L.F($"{AppName} is running"), 1);
     }

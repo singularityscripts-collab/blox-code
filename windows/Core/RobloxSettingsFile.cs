@@ -46,8 +46,11 @@ public static class RobloxSettingsFile
 
     /// <summary>Only values Roblox's own menu offers. False when there is no such setting in the file, or it can't be written.</summary>
     public static bool WriteFrameCap(int cap, string? path = null) =>
-        OptimizePlan.FrameCaps.Contains(cap) && ReadFrameCap(path) is not null
-        && Change(path, set => set("FramerateCap", cap.ToString(CultureInfo.InvariantCulture)), $"FPS limit {cap}");
+        OptimizePlan.FrameCaps.Contains(cap) && ReadFrameCap(path) is not null && PutFrameCap(cap, path);
+
+    /// <summary>Puts back a limit that was read from the file before, whoever chose it: not only the menu's values.</summary>
+    internal static bool PutFrameCap(int cap, string? path = null) =>
+        Change(path, set => set("FramerateCap", cap.ToString(CultureInfo.InvariantCulture)), $"FPS limit {cap}");
 
     public static RobloxGameSettings? Read(string? path = null)
     {

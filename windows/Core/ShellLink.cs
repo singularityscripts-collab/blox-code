@@ -18,6 +18,23 @@ public static class ShellLink
         Marshal.FinalReleaseComObject(link);
     }
 
+    /// <summary>The program a shortcut opens, and what it hands over.</summary>
+    /// <exception cref="COMException">It isn't a shortcut Windows can read.</exception>
+    public static (string Target, string Arguments) Read(string lnkPath)
+    {
+        var link = (IShellLinkW)new CShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(lnkPath, 0);
+            var target = new System.Text.StringBuilder(1024);
+            var arguments = new System.Text.StringBuilder(4096);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
+            link.GetArguments(arguments, arguments.Capacity);
+            return (target.ToString(), arguments.ToString());
+        }
+        finally { Marshal.FinalReleaseComObject(link); }
+    }
+
     private const int SHCNE_UPDATEITEM = 0x00002000;
     private const int SHCNE_ASSOCCHANGED = 0x08000000;
     private const uint SHCNF_IDLIST = 0x0000;

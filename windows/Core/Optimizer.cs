@@ -215,15 +215,18 @@ public static class Optimizer
         Store.SaveState();
         if (Store.State.FrameCap is not { } undo)
             return;
-        if (!CanChangeRobloxSettings)
+        int? now = CanChangeRobloxSettings ? RobloxSettingsFile.ReadFrameCap(RobloxSettingsPath) : null;
+        // Changed in Roblox's own menu since: that's the user's.
+        bool ours = now?.ToString(System.Globalization.CultureInfo.InvariantCulture) == undo.After;
+        // Roblox or another program has the file: the note stays, for the next time.
+        if (File.Exists(RobloxSettingsPath ?? RobloxSettingsFile.DefaultPath)
+            && (now is null || ours && int.TryParse(undo.Before, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out int before)
+                && !RobloxSettingsFile.PutFrameCap(before, RobloxSettingsPath)))
         {
             Store.State.FrameCapUndoWaits = true;
             Store.SaveState();
             return;
         }
-        // Changed in Roblox's own menu since: that's the user's.
-        if (RobloxSettingsFile.ReadFrameCap(RobloxSettingsPath)?.ToString(System.Globalization.CultureInfo.InvariantCulture) == undo.After && int.TryParse(undo.Before, out int before))
-            RobloxSettingsFile.WriteFrameCap(before, RobloxSettingsPath);
         Store.State.FrameCap = null;
         Store.State.FrameCapUndoWaits = false;
         Store.SaveState();
@@ -467,7 +470,6 @@ public static class Optimizer
             BackgroundApps = Store.Settings.Optimizer.BackgroundApps,
         };
         int kept = OptimizePlan.UndoFlags();
-        RestoreFrameCap();
         RestoreSystem();
         return kept;
     }
@@ -477,6 +479,7 @@ public static class Optimizer
     {
         RestorePlayChanges();
         RestoreGpuPreferences();
+        RestoreFrameCap();
     }
 
     public static bool HasSomethingToUndo =>

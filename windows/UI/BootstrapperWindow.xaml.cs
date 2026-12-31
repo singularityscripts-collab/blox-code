@@ -19,6 +19,7 @@ public partial class BootstrapperWindow : Window
     private readonly Stopwatch _still = Stopwatch.StartNew();   // Since what is shown last changed.
     private bool _finished;
     private bool _closed;
+    private Bootstrapper? _starting;   // While it works.
 
     /// <summary>Real launch.</summary>
     public BootstrapperWindow(LaunchSettings launch) : this()
@@ -111,6 +112,16 @@ public partial class BootstrapperWindow : Window
 
         _ticker.Tick += (_, _) => Tick();
         _ticker.Start();
+        Closing += (_, e) =>
+        {
+            // First, so that Roblox either sees it and doesn't open, or was already past the point of stopping.
+            _cts.Cancel();
+            if (_starting is not { PastStopping: true })
+                return;
+            // Roblox is opening all the same: out of sight, but what follows the game still has to start.
+            e.Cancel = true;
+            Hide();
+        };
         Closed += (_, _) => { _closed = true; _ticker.Stop(); _cts.Cancel(); };
     }
 
@@ -140,13 +151,14 @@ public partial class BootstrapperWindow : Window
             if (!await gate.Entered)
                 throw new OperationCanceledException();
             var progress = new Progress<BootstrapProgress>(OnProgress);
-            var bootstrapper = new Bootstrapper(App.Http, _launch!, progress);
+            var bootstrapper = _starting = new Bootstrapper(App.Http, _launch!, progress);
             try
             {
                 await Task.Run(() => bootstrapper.RunAsync(_cts.Token));
             }
             finally
             {
+                _starting = null;
                 // Let a queued launch start now rather than after our closing animation.
                 gate.Dispose();
             }
@@ -169,6 +181,11 @@ public partial class BootstrapperWindow : Window
         catch (Exception ex)
         {
             Logger.Error("BootstrapperWindow::Run", ex);
+            if (_cts.IsCancellationRequested)
+            {
+                SafeClose();   // Nobody is waiting for it any more.
+                return;
+            }
             var problem = LaunchProblem.From(ex, FreeSpace());
             Fail(problem.What, problem.Fix);
             ShowFailure(L.T("Try again"), OnRetry);
@@ -213,7 +230,7 @@ public partial class BootstrapperWindow : Window
             .ContinueWith(_ => dispatcher.BeginInvoke(() =>
             {
                 companion.Dispose();
-                app.Shutdown();
+                App.ExitOnceUnused(app);
             }));
     }
 

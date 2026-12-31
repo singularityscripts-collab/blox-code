@@ -228,6 +228,31 @@ public partial class App : Application
     /// <summary>Marks the settings window, for another Blox Code to tell it from a launch window, the bar over the game and the notices.</summary>
     public static void MarkMenu(IntPtr window) => SetProp(window, MenuName(), 1);
 
+    /// <summary>
+    /// The game is over and nothing is left to do in the background. A window still open (a note being written, the
+    /// way back to a server that dropped, the list of servers) is in use, though: it goes when the person closes it.
+    /// </summary>
+    public static void ExitOnceUnused(Application app)
+    {
+        bool Exit()
+        {
+            if (app.Windows.OfType<Window>().Any(w => w.IsVisible))
+                return false;
+            app.Shutdown();
+            return true;
+        }
+        if (Exit())
+            return;
+        // Looked at now and then instead of when one closes: a notice may open the next one as it goes.
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            if (Exit())
+                timer.Stop();
+        };
+        timer.Start();
+    }
+
     private static void FocusOtherInstance()
     {
         IntPtr menu = IntPtr.Zero;

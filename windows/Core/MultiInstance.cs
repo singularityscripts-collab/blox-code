@@ -201,42 +201,41 @@ public static class MultiInstance
     public static int CloseAllPlayers()
     {
         int count = 0;
-        foreach (var process in Process.GetProcessesByName(PlayerProcess))
+        foreach (int player in PlayerIds())
         {
-            using (process)
+            try
             {
-                try
-                {
-                    process.Kill();
-                    count++;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("MultiInstance::CloseAll", $"PID {process.Id}: {ex.Message}");
-                }
+                using var process = Process.GetProcessById(player);
+                process.Kill();
+                count++;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("MultiInstance::CloseAll", $"PID {player}: {ex.Message}");
             }
         }
         return count;
     }
 
-    /// <summary>The process ids of the Roblox players that are open.</summary>
-    public static List<int> PlayerIds()
+    /// <summary>The process ids of the Roblox players that are open. Not the ones of another person signed in on this PC.</summary>
+    public static List<int> PlayerIds() => PlayerIds(WindowsOptimizerSystem.Session);
+
+    internal static List<int> PlayerIds(int session)
     {
         var ids = new List<int>();
         foreach (var player in Process.GetProcessesByName(PlayerProcess))
             using (player)
-                ids.Add(player.Id);
+                try
+                {
+                    if (player.SessionId == session)
+                        ids.Add(player.Id);
+                }
+                catch (InvalidOperationException) { }   // Ended meanwhile.
         return ids;
     }
 
     /// <summary>How many Roblox players are open, the hidden tray ones included.</summary>
-    public static int RunningPlayers()
-    {
-        var players = Process.GetProcessesByName(PlayerProcess);
-        foreach (var p in players)
-            p.Dispose();
-        return players.Length;
-    }
+    public static int RunningPlayers() => PlayerIds().Count;
 
     private static bool TryCreate()
     {
