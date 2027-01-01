@@ -100,7 +100,14 @@ public static class Optimizer
         if (Store.State.PowerMode is not { } undo)
             return;
         if (Pc.PowerMode() == undo.Applied)
-            Logger.Info("Optimizer::PowerPlan", Pc.SetPowerMode(undo.Previous) ? $"Back to power mode {undo.Previous}" : "Couldn't restore the power mode");
+        {
+            if (!Pc.SetPowerMode(undo.Previous))
+            {
+                Logger.Warn("Optimizer::PowerPlan", "Couldn't restore the power mode; trying again next time");
+                return;
+            }
+            Logger.Info("Optimizer::PowerPlan", $"Back to power mode {undo.Previous}");
+        }
         Store.State.PowerMode = null;
         Store.SaveState();
     }
