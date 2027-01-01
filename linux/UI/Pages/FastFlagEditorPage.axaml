@@ -25,11 +25,11 @@
             </ui:Callout>
 
             <DockPanel Grid.Row="1" Margin="0,12,0,6">
-                <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Theme="{DynamicResource Input}" Width="220" Watermark="Search flags..." AutomationProperties.Name="Search flags" TextChanged="OnSearchChanged" />
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Theme="{DynamicResource Input}" Width="220" Watermark="Search flags…" AutomationProperties.Name="Search flags" TextChanged="OnSearchChanged" />
                 <ui:Flow VerticalAlignment="Center">
                     <Button Theme="{DynamicResource Button.Primary}" Content="Add new" Click="OnAddNew" />
                     <Button x:Name="DeleteButton" Theme="{DynamicResource Button.Secondary}" Content="Delete" Click="OnDeleteSelected" IsEnabled="False" />
-                    <Button Theme="{DynamicResource Button.Ghost}" Content="Copy JSON" Click="OnExport" ToolTip.Tip="Copy every flag as JSON" />
+                    <Button x:Name="ExportButton" Theme="{DynamicResource Button.Ghost}" Content="Copy JSON" Click="OnExport" ToolTip.Tip="Copy every flag as JSON" />
                 </ui:Flow>
             </DockPanel>
 
@@ -87,7 +87,7 @@
 
                                     <TextBlock Grid.Column="3" Text="{Binding KindText}" Theme="{DynamicResource Text.Muted}" Margin="12,0,0,0" VerticalAlignment="Center" />
 
-                                    <Button Grid.Column="4" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="{ui:Tr Delete}" AutomationProperties.Name="{ui:Tr Delete}">
+                                    <Button Grid.Column="4" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip.Tip="{ui:Tr Delete}" AutomationProperties.Name="{Binding DeleteName}">
                                         <ui:IconView Data="{StaticResource Icon.Trash}" />
                                     </Button>
 
@@ -115,7 +115,7 @@
                     <CheckBox x:Name="ShowPresets" Theme="{StaticResource Toggle}" IsCheckedChanged="OnShowPresetsChanged" AutomationProperties.Name="Show the ones from the Graphics page" />
                 </StackPanel>
                 <TextBlock x:Name="Summary" DockPanel.Dock="Left" Theme="{DynamicResource Text.Muted}" TextWrapping="NoWrap" VerticalAlignment="Center" />
-                <TextBlock x:Name="Toast" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Success}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                <TextBlock x:Name="Toast" AutomationProperties.LiveSetting="Polite" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Success}" VerticalAlignment="Center" Margin="14,0,0,0" />
             </DockPanel>
         </Grid>
     </DockPanel>

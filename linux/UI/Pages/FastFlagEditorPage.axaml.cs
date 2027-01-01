@@ -55,6 +55,8 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     public string KindText => FastFlagValidator.Describe(Kind);
     public bool IsBool => Kind == FlagKind.Bool && Value is "True" or "False";
     public bool IsPreset => FastFlagPresets.PresetFlags.Contains(Name);
+    /// <summary>For a screen reader, which would hear a list of buttons all called "Delete".</summary>
+    public string DeleteName => L.F($"Delete {Name}");
 
     public bool BoolValue
     {
@@ -78,7 +80,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     /// <summary>Refreshes everything derived from the name and value.</summary>
     public void RaiseAll()
     {
-        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError), nameof(HasNameError), nameof(HasValueError), nameof(IsIgnored) })
+        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError), nameof(HasNameError), nameof(HasValueError), nameof(IsIgnored), nameof(DeleteName) })
             Raise(property);
     }
 }
@@ -178,6 +180,7 @@ public partial class FastFlagEditorPage : UserControl
         int hiddenPresets = ShowPresets.IsChecked == true ? 0 : _entries.Count(e => e.IsPreset);
         int problems = _entries.Count(e => e.HasError);
 
+        ExportButton.IsEnabled = Store.Settings.FastFlags.Count > 0;
         DeleteButton.IsEnabled = selected > 0;
         DeleteButton.Content = selected > 0 ? L.F($"Delete {selected}") : L.T("Delete");
         SelectAll.IsChecked = visible.Count > 0 && selected == visible.Count ? true : selected == 0 ? false : null;
@@ -193,8 +196,9 @@ public partial class FastFlagEditorPage : UserControl
         Summary.Text = string.Join(", ", parts);
     }
 
-    private void ShowToast(string text)
+    private void ShowToast(string text, bool failed = false)
     {
+        Res.BindBrush(Toast, TextBlock.ForegroundProperty, failed ? "Brush.Danger" : "Brush.Success");
         Toast.Text = text;
         _toastTimer.Stop();
         _toastTimer.Start();
@@ -265,6 +269,7 @@ public partial class FastFlagEditorPage : UserControl
             Revalidate();
             Save();
             RefreshChrome();
+            ShowToast(L.T("Flag deleted."));
         }
     }
 
@@ -282,7 +287,8 @@ public partial class FastFlagEditorPage : UserControl
     private async void OnExport(object? sender, RoutedEventArgs e)
     {
         string json = JsonSerializer.Serialize(Store.Settings.FastFlags, new JsonSerializerOptions { WriteIndented = true });
-        ShowToast(await Shell.CopyAsync(_window, json) ? L.T("Copied to clipboard.") : L.T("The clipboard isn't available. Try again."));
+        bool copied = await Shell.CopyAsync(_window, json);
+        ShowToast(copied ? L.T("Copied to clipboard.") : L.T("The clipboard isn't available. Try again."), failed: !copied);
     }
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e)
