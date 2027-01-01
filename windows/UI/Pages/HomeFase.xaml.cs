@@ -18,6 +18,7 @@ public partial class HomeFase : HomePage
     {
         InitializeComponent();
         Start();
+        StartNewYear();
     }
 
     protected override TextBox LinkBox => LinkInput;
@@ -130,6 +131,7 @@ public partial class HomeFase : HomePage
         Put(Post2, x + wide - 32, ground - 56);
         Put(Post2Shade, x + wide - 20, ground - 56);
 
+        FitNewYear(ground);
         PlaceIsles(tight ? 464 : 556, width - (tight ? 24 : 40), ground, low);
         MoreGames.Height = low ? 24 : 32;
         MoreGames.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

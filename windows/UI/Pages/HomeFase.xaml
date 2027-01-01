@@ -66,7 +66,10 @@
 
     <Grid ClipToBounds="True">
         <ui:SceneView x:Name="Scene" Kind="Home" />
+        <ui:FireworkSky x:Name="Fireworks" Visibility="Collapsed" />
         <Canvas x:Name="Level">
+            <TextBlock x:Name="Headline" Canvas.Left="40" Canvas.Top="38" FontFamily="{StaticResource Font.Display}" FontSize="44" LineHeight="40" LineStackingStrategy="BlockLineHeight"
+                       Foreground="{DynamicResource Brush.OnFrame}" IsHitTestVisible="False" Visibility="Collapsed" TextOptions.TextRenderingMode="Grayscale" />
             <TextBlock x:Name="Week" Canvas.Left="40" Canvas.Top="16" FontSize="15" LineHeight="20" FontWeight="Medium" Foreground="{DynamicResource Brush.OnFrame}" />
             <!-- The sign's posts -->
             <Rectangle x:Name="Post1" Width="16" Height="56" Fill="{DynamicResource Scene.Trunk}" />
@@ -77,11 +80,24 @@
             <Button x:Name="PlayButton" Style="{StaticResource Sign}" Click="OnPlay" MouseEnter="OnSignEnter" MouseLeave="OnSignLeave" AutomationProperties.Name="Play, opens Roblox">
                 <StackPanel>
                     <TextBlock x:Name="PlayText" Text="Play" HorizontalAlignment="Center" LineStackingStrategy="BlockLineHeight" />
-                    <TextBlock Text="opens Roblox" FontFamily="{StaticResource Font.Sans}" FontSize="15" LineHeight="20" FontWeight="Medium" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="PlayNote" Text="opens Roblox" FontFamily="{StaticResource Font.Sans}" FontSize="15" LineHeight="20" FontWeight="Medium" HorizontalAlignment="Center" />
                 </StackPanel>
             </Button>
         </Canvas>
         <Canvas x:Name="Isles" />
+        <Canvas IsHitTestVisible="False">
+            <!-- What Bit says -->
+            <DockPanel x:Name="Balloon" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Bottom" Margin="44,0,0,0" HorizontalAlignment="Left">
+                    <Rectangle Width="16" Height="4" Fill="{DynamicResource Brush.NavSelected}" HorizontalAlignment="Left" />
+                    <Rectangle Width="8" Height="4" Fill="{DynamicResource Brush.NavSelected}" HorizontalAlignment="Left" />
+                </StackPanel>
+                <ui:StyleBox Background="{DynamicResource Brush.NavSelected}" Padding="14,8">
+                    <TextBlock x:Name="BalloonText" MaxWidth="300" TextWrapping="Wrap" FontSize="15" LineHeight="20" FontWeight="Medium" Foreground="{DynamicResource Brush.OnNav}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </ui:StyleBox>
+            </DockPanel>
+        </Canvas>
         <Canvas>
             <Button x:Name="MoreGames" Style="{StaticResource Button.Chip}" MinHeight="24" Padding="12,0" Click="OnMoreGames" />
         </Canvas>

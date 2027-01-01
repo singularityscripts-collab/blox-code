@@ -71,7 +71,7 @@ public static class Motion
 
     private const int Most = 9;           // Rows of a list that move: the others come with them.
     private const double Near = 12;       // How far from its place something starts.
-    private static bool Level => ThemeManager.Style == AppStyle.Fase;
+    private static bool Level => ThemeManager.IsLevel;
 
     /// <summary>The transform or the clip that is moving an element now.</summary>
     private static readonly DependencyProperty MovingProperty = DependencyProperty.RegisterAttached("Moving", typeof(object), typeof(Motion));

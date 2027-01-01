@@ -63,7 +63,7 @@ public class StyleBox : Decorator
         double w = Bounds.Width, h = Bounds.Height, scale = ThemedElement.Scale(this);
         if (w <= 0 || h <= 0)
             return;
-        bool level = ThemeManager.Style == AppStyle.Fase;
+        bool level = ThemeManager.IsLevel;
         double radius = double.IsNaN(Radius) ? level ? 0 : 4 : Radius;
         double notch = ThemedElement.Snap(double.IsNaN(Notch) ? level ? 4 : 0 : Notch, scale);
         double lip = ThemedElement.Snap(Lip, scale), line = ThemedElement.Snap(BorderBrush is null ? 0 : BorderThickness, scale);

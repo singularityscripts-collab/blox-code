@@ -36,7 +36,7 @@ public sealed class SwitchGlyph : ThemedElement
         InvalidateVisual();
     }
 
-    private static bool Level => ThemeManager.Style == AppStyle.Fase;
+    private static bool Level => ThemeManager.IsLevel;
 
     protected override Size MeasureOverride(Size available) => new(52, Level ? 28 : 32);
 

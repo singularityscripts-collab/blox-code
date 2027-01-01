@@ -17,6 +17,21 @@ public partial class OpeningFase : OpeningView
         InitializeComponent();
         Localizer.Apply(this);
         Bit.IsAnimated = Store.Settings.AnimateMascot;
+        Fireworks.Sky.Ground = 152;
+    }
+
+    private int _quarters;   // Of the way, each with its firework on New Year's Eve.
+
+    private void Toast(bool arrived)
+    {
+        int quarters = arrived ? 5 : (int)(_at / Way * 4);
+        if (!ThemeManager.IsNewYear || quarters <= _quarters)
+            return;
+        Fireworks.Refresh();
+        for (int i = _quarters; i < quarters; i++)
+            Fireworks.Sky.Launch(arrived ? 120 + 70 * i : 70 + 110 * i, 64 + 16 * (i % 2), (Burst)(i % 3), arrived ? 4 * i : 0);
+        _quarters = quarters;
+        Fireworks.Refresh();
     }
 
     public override Button Cancel => CancelButton;
@@ -45,6 +60,8 @@ public partial class OpeningFase : OpeningView
             _at = Way;
         else if (state.Fraction is { } part)
             _at = part * Way;   // When it failed, where he stopped.
+        if (arrived || state.Fraction is not null)
+            Toast(arrived);
         Scene.Free = failed ? double.NaN : 284;
         // Only a download with a known size leaves something still to grow.
         Scene.Grown = !arrived && state.Fraction is not null ? Math.Floor((Start + _at + 48) / 8) * 8 : double.PositiveInfinity;

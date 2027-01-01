@@ -43,8 +43,9 @@
                     <ui:Flow ui:RowsPanel.Wide="True" Gap="12">
                         <RadioButton x:Name="StyleManual" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" Checked="OnStyleChanged" />
                         <RadioButton x:Name="StyleFase" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" Checked="OnStyleChanged" />
+                        <RadioButton x:Name="StyleVirada" Style="{StaticResource StyleChoice}" AutomationProperties.Name="New Year's Eve" Checked="OnStyleChanged" />
                     </ui:Flow>
-                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Theme" Description="System follows Windows' app mode.">
+                    <ui:SettingRow x:Name="ThemeRow" ui:RowsPanel.Wide="True" Title="Theme" Description="System follows Windows' app mode.">
                         <ui:SettingRow.Actions>
                             <Border Style="{StaticResource Segmented}">
                                 <ui:Flow>

@@ -5,6 +5,7 @@
     <!-- Bit walks to the flag as Roblox arrives, and the ground turns green behind him -->
     <Grid Background="{DynamicResource Scene.Soil}">
         <ui:SceneView x:Name="Scene" Kind="Opening" Ground="176" FreeEnd="300" />
+        <ui:FireworkSky x:Name="Fireworks" />
         <DockPanel>
             <Canvas DockPanel.Dock="Top" Height="176">
                 <TextBlock Text="Blox Code" Style="{StaticResource Text.Brand}" Canvas.Left="20" Canvas.Top="8" />

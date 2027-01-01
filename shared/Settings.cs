@@ -8,9 +8,9 @@ public enum AppTheme { System, Light, Dark }
 
 /// <summary>
 /// Windows: the look of the whole interface, light or dark either way. Manual is an assembly manual
-/// (yellow frame, numbered steps), Fase a level of a pixel game.
+/// (yellow frame, numbered steps), Fase a level of a pixel game, Virada that level by the sea on New Year's Eve.
 /// </summary>
-public enum AppStyle { Manual, Fase }
+public enum AppStyle { Manual, Fase, Virada }
 
 public enum AccentColor { Mint, Sky, Violet, Rose, Amber }
 

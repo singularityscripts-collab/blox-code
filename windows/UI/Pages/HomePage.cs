@@ -25,7 +25,7 @@ public abstract class HomePage : UserControl
     }
 
     /// <summary>The page for the style on screen.</summary>
-    public static HomePage For(MainWindow window) => ThemeManager.Style == AppStyle.Fase ? new HomeFase(window) : new HomeManual(window);
+    public static HomePage For(MainWindow window) => ThemeManager.IsLevel ? new HomeFase(window) : new HomeManual(window);
 
     /// <summary>The whole window's, for a page that lays itself out from the bottom of it.</summary>
     protected double WindowHeight => (_window.Content as FrameworkElement)?.ActualHeight ?? 0;

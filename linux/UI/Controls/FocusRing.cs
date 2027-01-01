@@ -12,7 +12,7 @@ public sealed class FocusRing : ThemedElement
 
     public override void Render(DrawingContext dc)
     {
-        double line = ThemeManager.Style == AppStyle.Fase ? 3 : 2, radius = ThemeManager.Style == AppStyle.Fase ? 0 : 6;
+        double line = ThemeManager.IsLevel ? 3 : 2, radius = ThemeManager.IsLevel ? 0 : 6;
         double out_ = 2 + line / 2;
         dc.DrawRectangle(null, Line(Colour, line), new Rect(-out_, -out_, Bounds.Width + 2 * out_, Bounds.Height + 2 * out_), radius, radius);
     }

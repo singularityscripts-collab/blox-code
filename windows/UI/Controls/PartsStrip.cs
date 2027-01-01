@@ -18,7 +18,7 @@ public sealed partial class PartsStrip : Decorator
         string memory = L.F($"{Math.Round(pc.RamBytes / (double)(1L << 30))} GB");
         string? card = pc.Gpu is { } gpu ? Plain(gpu.Describe()) : null;
 
-        if (ThemeManager.Style == AppStyle.Fase)
+        if (ThemeManager.IsLevel)
         {
             var lines = new StackPanel();
             lines.Children.Add(new TextBlock { Text = cpu, FontSize = 28, Margin = new Thickness(), TextWrapping = TextWrapping.Wrap }.Styled("Text.Group"));
