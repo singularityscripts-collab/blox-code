@@ -8,6 +8,9 @@ using BloxCode.Core;
 using BloxCode.UI;
 using BugHunt;
 
+if (args is ["--window", var how, var sign])
+    return WindowProgram.Run(how, sign);
+
 string sandbox = Path.Combine(Path.GetTempPath(), "bloxcode-bughunt-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(sandbox);
 // Must happen before anything touches Paths: every file goes under the sandbox.
@@ -4399,6 +4402,109 @@ Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sai
     Ui.Settle();
     Expect(RobloxSettingsFile.Read()!.Volume == 0.2, "trocar de página perdeu a mudança");
     window.Close();
+}));
+
+Check("C1", "programa que pergunta se quer salvar, ou demora salvando, não é encerrado à força com o Roblox", () =>
+{
+    Store.Load();
+    (System.Diagnostics.Process Process, string Sign) Open(string kind)
+    {
+        string file = Path.Combine(sandbox, "c1-" + kind);
+        var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "--window", kind, file }, UseShellExecute = false, CreateNoWindow = true })!;
+        Store.State.IntegrationProcesses.Add(new StartedIntegration { Pid = process.Id, StartedAt = process.StartTime.ToUniversalTime(), Path = Environment.ProcessPath! });
+        return (process, file);
+    }
+    Store.State.IntegrationProcesses.Clear();
+    var (asks, saves, tray) = (Open("asks"), Open("saves"), Open("tray"));
+    Store.SaveState();
+    try
+    {
+        foreach (var (_, file) in new[] { asks, saves, tray })
+            Expect(SpinWait.SpinUntil(() => File.Exists(file + ".pronto"), TimeSpan.FromSeconds(30)), "a janela de teste não abriu");
+        CloseAllWithRobloxClosed();
+        Expect(!asks.Process.HasExited, "encerrou à força um programa com uma pergunta na tela: o que não foi salvo se perdeu");
+        Expect(saves.Process.WaitForExit(1000) && File.Exists(saves.Sign), "encerrou à força um programa que ainda estava salvando");
+        Expect(tray.Process.WaitForExit(1000), "o que só se escondeu perto do relógio ficou aberto");
+        Expect(Store.State.IntegrationProcesses.Count == 0, "a lista não foi limpa");
+    }
+    finally
+    {
+        foreach (var (process, _) in new[] { asks, saves, tray })
+            using (process)
+                if (!process.HasExited)
+                    process.Kill();
+    }
+});
+
+Check("C3", "mods já aplicados não são lidos de novo a cada abertura, e um trocado por outro do mesmo tamanho entra", () =>
+{
+    string dir = Path.Combine(Paths.Versions, "version-00000000000000c3"), mod = Path.Combine(Paths.Modifications, "content", "c3.dds"), target = Path.Combine(dir, "content", "c3.dds");
+    foreach (string file in new[] { mod, target })
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    var stamp = new DateTime(1980, 1, 1, 12, 0, 0, DateTimeKind.Utc);   // What many zips give every file.
+    void Put(string file, string text)
+    {
+        File.WriteAllText(file, text);
+        File.SetLastWriteTimeUtc(file, stamp);
+    }
+    var apply = typeof(Bootstrapper).GetMethod("ApplyModifications", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    void Apply() => apply.Invoke(null, new object[] { dir });
+    Store.State.ModManifest.Clear();
+    Put(mod, "mod A");
+    Thread.Sleep(50);
+    Put(target, "dele!");   // Roblox's own file, of the same size and date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod A", "não aplicou por cima de um arquivo do mesmo tamanho e data");
+    Put(target, "XXXXX");   // Only who reads it again would notice.
+    Apply();
+    Expect(File.ReadAllText(target) == "XXXXX", "leu de novo um mod que não mudou");
+    Thread.Sleep(50);
+    Put(mod, "mod B");   // Another pack, same size, same date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "o mod trocado não entrou");
+    Put(target, "tamanho diferente");
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "não refez um arquivo mexido");
+    File.Delete(mod);
+    Apply();
+    Expect(File.ReadAllText(target) == "dele!", "o original não voltou");
+    Store.State.ModManifest.Clear();
+    Directory.Delete(dir, recursive: true);
+});
+
+Check("C5", "estatísticas: o tempo de cada dia se ouve e se alcança pelo teclado, na língua do programa", () => Ui.Do(() =>
+{
+    var now = DateTime.UtcNow;
+    File.WriteAllText(GameHistory.FilePath, JsonSerializer.Serialize(new[] { new PlayedGame { PlaceId = 1, Name = "A", JoinedAt = now.AddMinutes(-50), LeftAt = now.AddMinutes(-5) } }));
+    var menu = (BloxCode.UI.MainWindow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BloxCode.UI.MainWindow));
+    var culture = System.Globalization.CultureInfo.CurrentCulture;
+    try
+    {
+        foreach (var (language, pc, day) in new[] { (AppLanguage.English, "pt-BR", "ddd"), (AppLanguage.Portuguese, "en-US", "ddd") })
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new(pc);
+            L.Use(language);
+            var own = new System.Globalization.CultureInfo(language == AppLanguage.English ? "en-US" : "pt-BR");
+            var window = Ui.Hidden(new System.Windows.Window { Content = new BloxCode.UI.Pages.StatsPage(menu), Width = 900, Height = 640 });
+            var page = (System.Windows.FrameworkElement)window.Content;
+            var chart = (System.Windows.Controls.Grid)page.FindName("DayChart");
+            var names = ((System.Windows.Controls.Grid)page.FindName("DayNames")).Children.OfType<System.Windows.Controls.Border>().Select(b => ((System.Windows.Controls.TextBlock)b.Child).Text).ToList();
+            string yesterday = DateTime.Today.AddDays(-1).ToString(day, own).TrimEnd('.');
+            Expect(names.Count == 7 && names[5] == yesterday, $"{language} num PC {pc}: {string.Join(" ", names)}");
+            var days = chart.Children.OfType<System.Windows.UIElement>().Where(e => e.Focusable).ToList();
+            Expect(days.Count == 7, $"{days.Count} dias alcançáveis pelo teclado");
+            var said = days.Select(d => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(d)?.GetName() ?? "").ToList();
+            Expect(said.All(s => s.Length > 0) && said.Distinct().Count() == 7 && said[5].Contains(yesterday), "o leitor de tela diz: " + string.Join(" | ", said));
+            Expect(System.Windows.Input.KeyboardNavigation.GetTabNavigation(chart) == System.Windows.Input.KeyboardNavigationMode.Once, "o Tab para em cada dia");
+            window.Close();
+        }
+    }
+    finally
+    {
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+        L.Use(AppLanguage.English);
+        File.Delete(GameHistory.FilePath);
+    }
 }));
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
