@@ -314,8 +314,9 @@ public static class RobloxGames
             }
 
             var info = new GameInfo(universe, game.Name, game.Creator?.Name ?? "", icon);
-            lock (Cache)
-                Cache[universe] = info;
+            if (icon is not null)   // Kept without it, the game would go without a picture until the watcher ends.
+                lock (Cache)
+                    Cache[universe] = info;
             return info;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
