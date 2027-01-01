@@ -142,6 +142,21 @@ public sealed class BitMascot : FrameworkElement
             };
             dc.DrawRectangle(brush, null, new Rect(x * u, (y + Headroom) * u, w * u, h * u));
         }
+        if (ThemeManager.IsNewYear)
+        {
+            int top = Pose(Mood, IsAnimated ? _frame : 0, IsAnimated)[2].Y;   // Of his block: the hat goes along.
+            foreach (var (x, y, w, h, brush) in Hat)
+                dc.DrawRectangle(brush, null, new Rect(x * u, (top + y + Headroom) * u, w * u, h * u));
+        }
+    }
+
+    /// <summary>A party hat beside the antenna, in cells from the top of his block.</summary>
+    private static readonly (int X, int Y, int W, int H, Brush Brush)[] Hat = PartyHat();
+
+    private static (int, int, int, int, Brush)[] PartyHat()
+    {
+        Brush rose = Frozen(Color.FromRgb(0xE8, 0x4F, 0x86));
+        return new[] { (2, -1, 5, 1, Spark), (3, -2, 3, 1, rose), (3, -3, 3, 1, Spark), (4, -4, 1, 1, rose), (4, -5, 1, 1, Glow) };
     }
 
     /// <summary>

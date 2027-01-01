@@ -20,7 +20,7 @@ public static class Motion
 
     public static bool Enabled => Store.Settings.Animations;
 
-    private static bool Level => ThemeManager.Style == AppStyle.Fase;
+    private static bool Level => ThemeManager.IsLevel;
 
     // ===== One timer for everything that moves; it stops with the last of them =====
 

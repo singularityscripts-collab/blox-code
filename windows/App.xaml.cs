@@ -179,7 +179,9 @@ public partial class App : Application
                 // One menu at a time: two would overwrite each other's settings. Bring the open one forward.
                 // Per settings folder: two menus on the same settings would overwrite each other, a
                 // separate (test or portable) settings folder can't clash.
-                _menuLock = new Mutex(true, MenuName(), out bool first);
+                bool first = false;
+                try { _menuLock = new Mutex(true, MenuName(), out first); }
+                catch (UnauthorizedAccessException) { }   // Open in a Blox Code started as administrator.
                 if (!first)
                 {
                     Logger.Info("App::Start", "Found an already existing menu window");

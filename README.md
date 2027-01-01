@@ -4,7 +4,7 @@
 
 <p align="center">
   An open source Roblox launcher for <b>Windows</b> and <b>Linux</b>.<br>
-  Graphics presets, Fast Flags, mods and one-click tuning, and two looks to choose from.
+  Graphics presets, Fast Flags, mods and one-click tuning, and three looks to choose from.
 </p>
 
 <p align="center">
@@ -31,14 +31,15 @@ No admin rights needed. What changed in each version is in the [changelog](CHANG
 
 ## What it does
 
-### Two looks
+### Three looks
 
-Like the instructions of a building toy, or like a level of a pixel game. Change it in **Look → Style**; both
-come in light and dark.
+Like the instructions of a building toy, like a level of a pixel game, or like New Year's Eve by the sea, with
+fireworks and a few secrets to find. Change it in **Look → Style**; all of them come in light and dark.
 
 <p align="center">
   <img src="docs/images/home.png" width="410" alt="Home in the building manual style: 1, choose the game; 2, play it">
   <img src="docs/images/home-level.png" width="410" alt="Home in the level style: Bit, a sign that says Play and the games on floating islands">
+  <img src="docs/images/home-newyear.png" width="410" alt="Home in the New Year's Eve style: a full moon, fireworks, the Sugarloaf and Bit in a party hat, with a countdown to 2027">
 </p>
 
 ### Optimize for your PC (Windows)

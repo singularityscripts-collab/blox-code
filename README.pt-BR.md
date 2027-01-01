@@ -4,7 +4,7 @@
 
 <p align="center">
   Um launcher de Roblox de código aberto para <b>Windows</b> e <b>Linux</b>.<br>
-  Presets gráficos, Fast Flags, mods e otimização com um clique, e dois estilos para escolher.
+  Presets gráficos, Fast Flags, mods e otimização com um clique, e três estilos para escolher.
 </p>
 
 <p align="center">
@@ -34,14 +34,15 @@ Não precisa de admin. O que mudou em cada versão está no [log de atualizaçõ
 
 O app está em português e em inglês (muda em Aparência → Idioma).
 
-### Dois estilos
+### Três estilos
 
-Como a folha de instruções de um brinquedo de encaixar, ou como uma fase de jogo em pixel. Troque em
-**Aparência → Estilo**; os dois têm versão clara e escura.
+Como a folha de instruções de um brinquedo de encaixar, como uma fase de jogo em pixel, ou como a virada do ano
+na praia, com fogos e alguns segredos para achar. Troque em **Aparência → Estilo**; todos têm versão clara e escura.
 
 <p align="center">
   <img src="docs/images/home.pt.png" width="410" alt="O Início no Manual de montar: 1, escolha o jogo; 2, jogue">
   <img src="docs/images/home-level.pt.png" width="410" alt="O Início na Fase do Bit: o Bit, uma placa de Jogar e os jogos em ilhas no céu">
+  <img src="docs/images/home-newyear.pt.png" width="410" alt="O Início na Virada do Ano: lua cheia, fogos, o Pão de Açúcar e o Bit de chapéu de festa, com a contagem para 2027">
 </p>
 
 ### Otimiza para o seu PC (Windows)

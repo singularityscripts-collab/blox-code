@@ -32,7 +32,7 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         Localizer.Apply(this);
-        Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
+        Shell = ThemeManager.IsLevel ? new FaseShell(this) : new ManualShell(this);
         Root.Child = Shell;
         ThemeManager.ApplyChrome(this);
         // With large scaling a small screen has less room than the window wants.

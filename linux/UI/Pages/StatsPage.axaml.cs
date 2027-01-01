@@ -87,7 +87,7 @@ public partial class StatsPage : UserControl
     {
         Children =
         {
-            new TightText { Text = value, Theme = Res.Theme("Text.Display"), FontSize = ThemeManager.Style == AppStyle.Fase ? 48 : 40, LineHeight = 40 },
+            new TightText { Text = value, Theme = Res.Theme("Text.Display"), FontSize = ThemeManager.IsLevel ? 48 : 40, LineHeight = 40 },
             new TextBlock { Text = label, Theme = Res.Theme("Text.Muted"), Margin = new Thickness(0, 2, 0, 0) },
         },
     };

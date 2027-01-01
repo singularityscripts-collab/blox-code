@@ -13,7 +13,7 @@ public sealed class EmptyDay : ThemedElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (ThemeManager.Style == AppStyle.Fase)
+        if (ThemeManager.IsLevel)
         {
             dc.DrawRectangle(Paint("Brush.SurfaceAlt"), null, new Rect(RenderSize));
             return;

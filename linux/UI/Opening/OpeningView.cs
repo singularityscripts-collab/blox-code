@@ -17,7 +17,7 @@ public abstract class OpeningView : UserControl
 {
     protected OpeningView() => Focusable = false;
 
-    public static OpeningView ForStyle() => ThemeManager.Style == AppStyle.Fase ? new OpeningFase() : new OpeningManual();
+    public static OpeningView ForStyle() => ThemeManager.IsLevel ? new OpeningFase() : new OpeningManual();
 
     /// <summary>The view's own "Cancel". The window shows other buttons, under the view, when something fails.</summary>
     public abstract Button Cancel { get; }

@@ -18,7 +18,15 @@ public partial class AppearancePage : UserControl
 
         StyleManual.Content = new StylePreview(AppStyle.Manual);
         StyleFase.Content = new StylePreview(AppStyle.Fase);
-        (Store.Settings.Style == AppStyle.Fase ? StyleFase : StyleManual).IsChecked = true;
+        StyleVirada.Content = new StylePreview(AppStyle.Virada);
+        (Store.Settings.Style switch
+        {
+            AppStyle.Fase => StyleFase,
+            AppStyle.Virada => StyleVirada,
+            _ => StyleManual,
+        }).IsChecked = true;
+        if (ThemeManager.IsNewYear)
+            ThemeRow.Description = L.T("Dark is midnight, light is the first sunrise of the year. System follows Windows' app mode.");
         (Store.Settings.Theme switch
         {
             AppTheme.Light => ThemeLight,
@@ -77,6 +85,8 @@ public partial class AppearancePage : UserControl
         foreach (var accent in Enum.GetValues<AccentColor>())
         {
             string name = accent == AccentColor.Mint ? L.T("The style's own colour") : L.T(accent.ToString());
+            if (ThemeManager.IsNewYear)
+                name = NewYear.Brings(accent, NewYear.Year(NewYear.Now()));
             var ring = new StyleBox
             {
                 Width = 32, Height = 32, Background = Brushes.Transparent, BorderThickness = 2, Padding = new Thickness(5),
@@ -157,7 +167,7 @@ public partial class AppearancePage : UserControl
     private void OnStyleChanged(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        Store.Settings.Style = StyleFase.IsChecked == true ? AppStyle.Fase : AppStyle.Manual;
+        Store.Settings.Style = StyleVirada.IsChecked == true ? AppStyle.Virada : StyleFase.IsChecked == true ? AppStyle.Fase : AppStyle.Manual;
         Store.SaveSettings();
         // After this click is done with: the window it belongs to is replaced.
         Dispatcher.BeginInvoke(() =>
@@ -203,8 +213,8 @@ public partial class AppearancePage : UserControl
     }
 
     private void RefreshBackdropText() =>
-        BackdropRow.Description = ThemeManager.Style == AppStyle.Fase
-            ? L.T("Only in the assembly manual style: the Bit's level is always solid.")
+        BackdropRow.Description = ThemeManager.IsLevel
+            ? L.T("Only in the assembly manual style: the others are always solid.")
             : !ThemeManager.BackdropSupported
             ? Environment.OSVersion.Version.Build >= 22621
                 ? L.T("It is off. To use it, turn on Transparency effects in Windows' colour settings.")

@@ -25,7 +25,7 @@ public partial class FaseShell : ShellFrame
     /// <summary>What the menu and the title's strip can afford at this size.</summary>
     private void FitMenu()
     {
-        bool folded = ActualWidth < 1240, narrow = ActualWidth < 980, close = ActualWidth < 1120, low = ActualHeight < 600;
+        bool folded = ActualWidth < 1300, narrow = ActualWidth < 980, close = ActualWidth < 1120, low = ActualHeight < 600;
         Brand.Margin = new Thickness(narrow ? 24 : 40, 0, narrow ? 16 : 28, 0);
         foreach (var tab in Tabs)
         {
@@ -99,6 +99,8 @@ public partial class FaseShell : ShellFrame
     public override void ShowBand(PageBand? band)
     {
         Band.Visibility = Sky.Visibility = band is null ? Visibility.Collapsed : Visibility.Visible;
+        if (band is not null && ThemeManager.IsNewYear)
+            Greet();
         BandMascot.Mood = Tabs.FirstOrDefault(t => t.IsChecked == true)?.Tag switch
         {
             "Optimize" or "Tools" => MascotMood.Work,
@@ -108,6 +110,17 @@ public partial class FaseShell : ShellFrame
         BandTitle.Text = band?.Title ?? "";
         BandIntro.Text = band?.Description ?? "";
     }
+
+    /// <summary>On New Year's Eve each page opens with one small firework, away from its title.</summary>
+    private void Greet() => Dispatcher.BeginInvoke(() =>
+    {
+        if (Band.Visibility != Visibility.Visible || ActualWidth < 980)
+            return;
+        Fireworks.Sky.Ground = Sky.ActualHeight - 20;
+        Fireworks.Refresh();
+        Fireworks.Sky.Launch(Math.Floor(ActualWidth * .72), 64, Burst.Ring);
+        Fireworks.Refresh();
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
 
     public override void SetMaximized(bool maximized) => MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
 }

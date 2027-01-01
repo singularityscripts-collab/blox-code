@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         Localizer.Apply(this);
-        Shell = ThemeManager.Style == AppStyle.Fase ? new FaseShell(this) : new ManualShell(this);
+        Shell = ThemeManager.IsLevel ? new FaseShell(this) : new ManualShell(this);
         Root.Children.Insert(0, Shell);
         Chrome.AddResizeGrips(this, Root);
 

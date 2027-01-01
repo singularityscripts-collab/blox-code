@@ -32,7 +32,7 @@ public sealed class PartsToCome : ThemedElement
 
     public override void Render(DrawingContext dc)
     {
-        bool level = ThemeManager.Style == AppStyle.Fase;
+        bool level = ThemeManager.IsLevel;
         var fill = Paint(level ? "Brush.SurfaceAlt" : "Draw.Ghost");
         var line = level ? null : new Pen(Paint("Brush.BorderStrong"), 1.5, new DashStyle(new double[] { 4, 3 }, 0));
         for (int i = 0; i < _rows; i++)

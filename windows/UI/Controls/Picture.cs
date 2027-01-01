@@ -40,7 +40,7 @@ public sealed class Picture : ThemedElement
         ["folder"] = (72, Folder, "yyyy..../yyyyyyyy/oooooooo/yyyyyyyy/yyyyyyyy/yyyyyyyy/yyyyyyyy/oooooooo"),
     };
 
-    private static bool Level => ThemeManager.Style == AppStyle.Fase;
+    private static bool Level => ThemeManager.IsLevel;
 
     protected override Size MeasureOverride(Size available)
     {

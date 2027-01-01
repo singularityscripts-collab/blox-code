@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- "Virada do Ano", dark: midnight by the sea. Everything sinks into deep blue, so the gold and the fireworks are what shines.
+         The look (fonts, shapes) is the level's, Fase.xaml. All the palettes hold the same keys. -->
+    <SolidColorBrush x:Key="Brush.Bg" Color="#151C48" />
+    <SolidColorBrush x:Key="Brush.Depth1" Color="#151C48" />
+    <SolidColorBrush x:Key="Brush.Depth2" Color="#0F1539" />
+    <SolidColorBrush x:Key="Brush.Depth3" Color="#0A0F2B" />
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="#070B20" />
+    <SolidColorBrush x:Key="Brush.Well" Color="#151C48" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="#080C24" />
+    <SolidColorBrush x:Key="Brush.SurfaceAlt" Color="#283270" />
+    <SolidColorBrush x:Key="Brush.Hover" Color="#1F285C" />
+    <SolidColorBrush x:Key="Brush.Selected" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.NavSelected" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#343F80" />
+    <SolidColorBrush x:Key="Brush.BorderStrong" Color="#8490D2" />
+    <SolidColorBrush x:Key="Brush.InputLine" Color="#8490D2" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.TextSecondary" Color="#DAD9F4" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#B8BCE6" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="#FFDA6B" />
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="#FFDF7E" />
+    <SolidColorBrush x:Key="Brush.AccentFill" Color="#FFD24A" />
+    <SolidColorBrush x:Key="Brush.AccentShade" Color="#B27C12" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#2B2560" />
+    <SolidColorBrush x:Key="Brush.AccentLine" Color="#FFD24A" />
+    <SolidColorBrush x:Key="Brush.OnAccent" Color="#1A1030" />
+    <SolidColorBrush x:Key="Brush.ToggleOff" Color="#3B468A" />
+    <SolidColorBrush x:Key="Brush.Knob" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.Danger" Color="#FFACB4" />
+    <SolidColorBrush x:Key="Brush.Success" Color="#9BE8B0" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="#FFD24A" />
+    <SolidColorBrush x:Key="Brush.Mascot" Color="#E8764A" />
+    <SolidColorBrush x:Key="Brush.MascotEye" Color="#1A1918" />
+    <SolidColorBrush x:Key="Brush.CardFill" Color="#151C48" />
+    <SolidColorBrush x:Key="Brush.CardBorder" Color="#343F80" />
+    <SolidColorBrush x:Key="Brush.Frame" Color="#0B1033" />
+    <SolidColorBrush x:Key="Brush.OnFrame" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.Tab" Color="#0B1033" />
+    <SolidColorBrush x:Key="Brush.OnNav" Color="#1A1030" />
+    <SolidColorBrush x:Key="Brush.OnSurface" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.OnSurfaceMuted" Color="#9DA3D6" />
+    <SolidColorBrush x:Key="Brush.OnSelected" Color="#1A1030" />
+    <SolidColorBrush x:Key="Brush.Button2" Color="#39458C" />
+    <SolidColorBrush x:Key="Brush.Button2Hover" Color="#4552A0" />
+    <SolidColorBrush x:Key="Brush.Button2Shade" Color="#222B60" />
+    <SolidColorBrush x:Key="Brush.OnButton2" Color="#F7F3FF" />
+    <SolidColorBrush x:Key="Brush.Focus" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.Ink" Color="#04061A" />
+    <SolidColorBrush x:Key="Scene.Sky1" Color="#0B1033" />
+    <SolidColorBrush x:Key="Scene.Sky2" Color="#3A2570" />
+    <SolidColorBrush x:Key="Scene.Hill1" Color="#241F5E" />
+    <SolidColorBrush x:Key="Scene.Hill2" Color="#1B1A54" />
+    <SolidColorBrush x:Key="Scene.Sun" Color="#FFF3CF" />
+    <SolidColorBrush x:Key="Scene.Cloud" Color="#29285F" />
+    <SolidColorBrush x:Key="Scene.Grass1" Color="#DCDCF2" />
+    <SolidColorBrush x:Key="Scene.Grass2" Color="#23264F" />
+    <SolidColorBrush x:Key="Scene.Trunk" Color="#3A2A3E" />
+    <SolidColorBrush x:Key="Scene.TrunkShade" Color="#291D30" />
+    <SolidColorBrush x:Key="Scene.PetalLight" Color="#FFE894" />
+    <SolidColorBrush x:Key="Scene.Petal" Color="#FFD24A" />
+    <SolidColorBrush x:Key="Scene.PetalShade" Color="#C08F28" />
+    <SolidColorBrush x:Key="Scene.Flower1" Color="#C9648C" />
+    <SolidColorBrush x:Key="Scene.Flower2" Color="#E9E6FA" />
+    <SolidColorBrush x:Key="Scene.Soil" Color="#151C48" />
+    <SolidColorBrush x:Key="Scene.SoilShade" Color="#0D1236" />
+    <!-- The sea's surface, and the bubbles in it -->
+    <SolidColorBrush x:Key="Scene.SoilTop" Color="#1E2A68" />
+    <SolidColorBrush x:Key="Scene.Speck" Color="#27326F" />
+    <!-- The other style's drawing colours: every palette holds every key -->
+    <SolidColorBrush x:Key="Draw.PlateTop" Color="#4283B8" />
+    <SolidColorBrush x:Key="Draw.PlateFront" Color="#2F6698" />
+    <SolidColorBrush x:Key="Draw.PlateSide" Color="#17406A" />
+    <SolidColorBrush x:Key="Draw.Stud" Color="#62A0D2" />
+    <SolidColorBrush x:Key="Draw.Ghost" Color="#215586" />
+    <SolidColorBrush x:Key="Draw.Chip" Color="#7FA38C" />
+    <SolidColorBrush x:Key="Draw.ChipTop" Color="#A9C9B4" />
+    <SolidColorBrush x:Key="Draw.ChipSide" Color="#5F836C" />
+    <SolidColorBrush x:Key="Draw.Metal" Color="#B9C9D6" />
+    <SolidColorBrush x:Key="Draw.MetalTop" Color="#DCE9F1" />
+    <SolidColorBrush x:Key="Draw.MetalSide" Color="#8BA0B2" />
+</ResourceDictionary>

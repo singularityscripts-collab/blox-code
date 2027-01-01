@@ -33,7 +33,7 @@ public sealed class Meter : ThemedElement
 
     public override void Render(DrawingContext dc)
     {
-        double corner = ThemeManager.Style == AppStyle.Fase ? 0 : 2;
+        double corner = ThemeManager.IsLevel ? 0 : 2;
         dc.DrawRectangle(Paint("Brush.ToggleOff"), null, new Rect(Bounds.Size), corner, corner);
         double wide = Bounds.Width * Shown;
         if (Shown != _part)

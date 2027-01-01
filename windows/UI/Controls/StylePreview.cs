@@ -4,7 +4,7 @@ using BloxCode.Core;
 
 namespace BloxCode.UI;
 
-/// <summary>A style seen from afar, for choosing it: its page, menu and Bit in flat shapes, in its own light colours whatever is on screen now.</summary>
+/// <summary>A style seen from afar, for choosing it: its page, menu and Bit in flat shapes, in its own light colours whatever is on screen now; New Year's Eve, at night.</summary>
 public sealed class StylePreview : FrameworkElement
 {
     private const double W = 152, H = 86;
@@ -15,7 +15,7 @@ public sealed class StylePreview : FrameworkElement
     public StylePreview(AppStyle style)
     {
         _style = style;
-        _palette = ThemeManager.Palette(style, dark: false);
+        _palette = ThemeManager.Palette(style, dark: style == AppStyle.Virada);
         SnapsToDevicePixels = true;
     }
 
@@ -61,6 +61,8 @@ public sealed class StylePreview : FrameworkElement
         Fill(dc, "Scene.Cloud", 58, 22, 24, 4);
         Fill(dc, "Scene.Cloud", 62, 18, 12, 4);
         Fill(dc, "Scene.Sun", 132, 6, 12, 12);
+        if (_style == AppStyle.Virada)
+            Fireworks(dc);
         Fill(dc, "Brush.OnFrame", 8, 24, 36, 7);
         for (int i = 0; i < 5; i++)
             Fill(dc, "Scene.Hill2", 96 + i * 4, 38 - 4 * Math.Min(i, 4 - i), 40 - i * 4, 8 + 4 * Math.Min(i, 4 - i));
@@ -77,7 +79,27 @@ public sealed class StylePreview : FrameworkElement
         Fill(dc, "Brush.TextMuted", 64, 54, 48, 2);
         Fill(dc, "Brush.TextMuted", 64, 59, 36, 2);
         Fill(dc, "Brush.TextMuted", 8, 76, 56, 2);
+        if (_style == AppStyle.Virada)
+        {
+            // The wave of the promenade, and his hat
+            for (int i = 0; i < 19; i++)
+                Fill(dc, "Scene.Grass2", i * 8, 44 + i % 2 * 2, 8, 2);
+            Fill(dc, "Scene.Petal", 108, 12, 10, 2);
+            Fill(dc, "Scene.Flower1", 110, 10, 6, 2);
+            Fill(dc, "Scene.Petal", 112, 6, 2, 4);
+        }
         Bit(dc, 104, 8, 2);
+    }
+
+    private void Fireworks(DrawingContext dc)
+    {
+        foreach (var (x, y, key) in new[] { (60, 18, "Scene.Petal"), (88, 26, "Scene.Flower1") })
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.Tau / 8;
+                Fill(dc, key, x + Math.Round(Math.Cos(a) * 5) * 2, y + Math.Round(Math.Sin(a) * 5) * 2 - 4, 2, 2);
+                Fill(dc, "Brush.OnFrame", x + Math.Round(Math.Cos(a) * 2) * 2, y + Math.Round(Math.Sin(a) * 2) * 2 - 4, 2, 2);
+            }
     }
 
     private void Bit(DrawingContext dc, double x, double y, double unit)

@@ -8,11 +8,11 @@ using Microsoft.Win32;
 namespace BloxCode.UI;
 
 /// <summary>
-/// The interface's two styles, each light or dark. The application merges three dictionaries:
-/// [0] the palette (Themes\Manual|Fase.Light|Dark.xaml), [1] how controls are built, the same in both
+/// The interface's styles, each light or dark. The application merges three dictionaries:
+/// [0] the palette (Themes\Manual|Fase|Virada.Light|Dark.xaml), [1] how controls are built, the same in both
 /// (Themes\Styles.xaml), [2] the style's look: fonts, sizes, fills (Themes\Manual|Fase.xaml). Colours
 /// are dynamic resources, so light and dark change on the spot; the look is static, so another style
-/// needs its windows made again (<see cref="MainWindow.Reopen"/>).
+/// needs its windows made again (<see cref="MainWindow.Reopen"/>). Virada is the level with another palette and scenery.
 /// </summary>
 public static class ThemeManager
 {
@@ -20,6 +20,12 @@ public static class ThemeManager
 
     /// <summary>The style on screen: the saved one, once <see cref="Apply"/> has run.</summary>
     public static AppStyle Style { get; private set; } = AppStyle.Manual;   // What App.xaml starts with.
+
+    /// <summary>The pixel level or a dress of it: notched corners, the sky over the pages.</summary>
+    public static bool IsLevel => Style != AppStyle.Manual;
+
+    /// <summary>The level on New Year's Eve.</summary>
+    public static bool IsNewYear => Style == AppStyle.Virada;
 
     /// <summary>Puts the saved style on screen, light or dark.</summary>
     /// <returns>True when the style changed: windows already open have to be made again.</returns>
@@ -37,7 +43,8 @@ public static class ThemeManager
         var dictionaries = Application.Current.Resources.MergedDictionaries;
         dictionaries[0] = Palette(Style, IsDark);
         if (restyled)
-            dictionaries[2] = Load(Style.ToString());
+            dictionaries[2] = Load(IsLevel ? "Fase" : "Manual");
+        ApplyGold();
         ApplyAccent(Store.Settings.Accent);
 
         foreach (Window window in Application.Current.Windows)
@@ -50,6 +57,23 @@ public static class ThemeManager
 
     private static ResourceDictionary Load(string name) =>
         new() { Source = new Uri($"pack://application:,,,/BloxCode;component/UI/Themes/{name}.xaml") };
+
+    private static bool _gold;
+
+    /// <summary>Bit in gold, until Blox Code closes: what the old cheat code does in the New Year's Eve style.</summary>
+    public static void Gild()
+    {
+        _gold = true;
+        ApplyGold();
+    }
+
+    private static void ApplyGold()
+    {
+        if (_gold && IsNewYear)
+            Application.Current.Resources["Brush.Mascot"] = Brush("#F2B92E");
+        else
+            Application.Current.Resources.Remove("Brush.Mascot");
+    }
 
     // ===== Accent colours =====
 
@@ -78,6 +102,14 @@ public static class ThemeManager
         [(AccentColor.Amber, AppStyle.Manual, true)] = "#FFD0A1 #FFA756 #FFC48A #D97F2B #17212B",
         [(AccentColor.Amber, AppStyle.Fase, false)] = "#FFE3C2 #FFA64D #FFBE7D #C97420 #2B1512",
         [(AccentColor.Amber, AppStyle.Fase, true)] = "#FFB066 #FFA64D #FFBE7D #C97420 #2B1512",
+        [(AccentColor.Sky, AppStyle.Virada, false)] = "#CDF5F0 #8FDCD4 #B4E8DC #4FB0A5 #2A1633",
+        [(AccentColor.Sky, AppStyle.Virada, true)] = "#8FDCD4 #8FDCD4 #B4E8DC #4FB0A5 #1A1030",
+        [(AccentColor.Violet, AppStyle.Virada, false)] = "#EEE5FF #CBB6FF #DCCDFF #9A82D6 #2A1633",
+        [(AccentColor.Violet, AppStyle.Virada, true)] = "#CBB6FF #CBB6FF #DCCDFF #9A82D6 #1A1030",
+        [(AccentColor.Rose, AppStyle.Virada, false)] = "#FFE1E7 #FFA9BA #FFC2CE #D9748A #2A1633",
+        [(AccentColor.Rose, AppStyle.Virada, true)] = "#FFA9BA #FFA9BA #FFC2CE #D9748A #1A1030",
+        [(AccentColor.Amber, AppStyle.Virada, false)] = "#FFE3C2 #FFA64D #FFBE7D #C97420 #2A1633",
+        [(AccentColor.Amber, AppStyle.Virada, true)] = "#FFB066 #FFA64D #FFBE7D #C97420 #1A1030",
     };
 
     /// <summary>

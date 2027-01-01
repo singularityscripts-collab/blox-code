@@ -28,7 +28,7 @@ public partial class OptimizePage : UserControl
     {
         _window = window;
         InitializeComponent();
-        if (ThemeManager.Style == AppStyle.Fase)
+        if (ThemeManager.IsLevel)
         {
             // No steps in the level: the button goes up beside the name of the PC and speaks for itself.
             GoalTitle.Visibility = ApplyTitle.Visibility = Visibility.Collapsed;
