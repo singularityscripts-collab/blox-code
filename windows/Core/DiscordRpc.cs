@@ -82,6 +82,11 @@ public sealed class DiscordRpc : IDisposable
             {
                 pipe.Dispose();
             }
+            catch (OperationCanceledException)
+            {
+                pipe.Dispose();   // The player left before Discord answered: left open, Discord would count one more program.
+                throw;
+            }
             catch (UnauthorizedAccessException)
             {
                 pipe.Dispose();
