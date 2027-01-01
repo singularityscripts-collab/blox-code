@@ -35,9 +35,9 @@ public static class NewYear
         return now is { Month: 1, Day: 1 } ? L.F($"Happy {now.Year}!") : null;
     }
 
-    /// <summary>In January, until the first game of the year is played.</summary>
+    /// <summary>In January, until the first game of the year is played. Where games aren't remembered nobody knows, and it isn't said.</summary>
     public static bool AwaitsFirstGame(DateTime now, IEnumerable<PlayedGame> history) =>
-        now.Month == 1 && history.All(g => g.JoinedAt.ToLocalTime().Year != now.Year);
+        now.Month == 1 && Store.Settings.RememberGames && history.All(g => g.JoinedAt.ToLocalTime().Year != now.Year);
 
     /// <summary>What each colour brings when worn on New Year's Eve, as they say in Brazil.</summary>
     public static string Brings(AccentColor colour, int year) => colour switch

@@ -78,9 +78,9 @@
                                     <!-- Value: a switch for booleans, a text box for everything else -->
                                     <Panel Grid.Column="2" Margin="12,0,0,0">
                                         <TextBox Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" MinHeight="36" Padding="10,0" IsVisible="{Binding !IsBool}"
-                                                 Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="{ui:Tr value}" ui:Look.Error="{Binding HasValueError}" AutomationProperties.Name="{ui:Tr Value}" />
+                                                 Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Watermark="{ui:Tr value}" ui:Look.Error="{Binding HasValueError}" AutomationProperties.Name="{Binding ValueName}" />
                                         <StackPanel Orientation="Horizontal" IsVisible="{Binding IsBool}" Margin="-4,0,0,0">
-                                            <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="{ui:Tr Value}" />
+                                            <CheckBox Theme="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="{Binding ValueName}" />
                                             <TextBlock Text="{Binding Value}" Theme="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Panel>

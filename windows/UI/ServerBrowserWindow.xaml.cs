@@ -79,7 +79,9 @@ public partial class ServerBrowserWindow : Window
             string problem = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests }
                 ? L.T("Roblox asked us to slow down. Try again in a minute.")
                 : ex is OperationCanceledException ? L.T("Roblox took too long to answer. Try again.")
-                : L.F($"Couldn't get the servers: {ex.Message}");
+                : ex is HttpRequestException { StatusCode: { } status } ? L.F($"Roblox answered with an error ({(int)status}). Try again in a while.")
+                : ex is HttpRequestException or IOException ? L.T("No connection. Check your internet and try again.")
+                : L.T("Roblox's answer didn't make sense. Try again in a while.");
             // With servers already listed the message goes below them, and "Load more" is the way to try again.
             var says = _servers.Count == 0 ? StatusText : NoteText;
             says.Text = problem;

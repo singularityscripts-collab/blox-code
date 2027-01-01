@@ -171,7 +171,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::PresetChange", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that"), SafeFile.Explain(ex));
         }
         ApplyToSober();
     }
@@ -189,7 +189,7 @@ public partial class ModsPage : UserControl
         {
             Logger.Warn("ModsPage::PickEmoji", ex.Message);
             await MessageDialog.ShowAsync(_window, L.T("Couldn't change the emoji font"),
-                ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex.Message);
+                ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex is HttpRequestException ? L.T("No connection. Check your internet and try again.") : SafeFile.Explain(ex));
         }
         finally
         {
@@ -313,7 +313,7 @@ public partial class ModsPage : UserControl
             try { await Task.Run(() => ApkAssets.Extract(apk, slot.Targets[0], file)); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                await MessageDialog.ShowAsync(_window, L.T("Couldn't read Roblox's sound"), ex.Message);
+                await MessageDialog.ShowAsync(_window, L.T("Couldn't read Roblox's sound"), SafeFile.Explain(ex));
                 return;
             }
         }
@@ -367,7 +367,7 @@ public partial class ModsPage : UserControl
         {
             // The system's own picker, over D-Bus, not answering.
             Logger.Warn("ModsPage::Pick", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), SafeFile.Explain(ex));
             return;
         }
         if (files.Count == 0)
@@ -389,7 +389,7 @@ public partial class ModsPage : UserControl
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Logger.Warn("ModsPage::Pick", ex.Message);
-                await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
+                await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), SafeFile.Explain(ex));
                 return;
             }
             local = temp;
@@ -410,7 +410,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::Change", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't change that mod"), SafeFile.Explain(ex));
         }
         ApplyToSober();
     }
@@ -436,7 +436,7 @@ public partial class ModsPage : UserControl
         {
             Logger.Error("ModsPage::LoadAssets", ex);
             _assets = new();
-            AssetsCard.Description = L.F($"Couldn't read Roblox's package: {ex.Message}");
+            AssetsCard.Description = L.F($"Couldn't read Roblox's package: {SafeFile.Explain(ex)}");
         }
         AssetsBody.IsVisible = _assets.Count > 0;
         ShowAssets();
@@ -521,7 +521,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("ModsPage::Replace", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't add that mod"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't add that mod"), SafeFile.Explain(ex));
             return;
         }
 
@@ -559,7 +559,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("ModsPage::ApplyToSober", ex);
-            SyncText.Text = L.F($"Couldn't apply to Sober yet: {ex.Message}");
+            SyncText.Text = L.F($"Couldn't apply to Sober yet: {SafeFile.Explain(ex)}");
         }
         SyncText.IsVisible = true;
         RefreshMods();
@@ -569,6 +569,10 @@ public partial class ModsPage : UserControl
 
     private async Task RemoveModAsync(string rel)
     {
+        string name = rel[(rel.LastIndexOf('/') + 1)..];
+        if (!await MessageDialog.AskAsync(_window, L.F($"Remove {name}?"), L.T("Your file is deleted from the Modifications folder. If Roblox has one of its own there, it comes back."),
+                L.T("Remove"), L.T("Cancel"), danger: true))
+            return;
         try
         {
             string file = Path.Combine(Paths.Modifications, rel.Replace('/', Path.DirectorySeparatorChar));
@@ -577,7 +581,7 @@ public partial class ModsPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't remove that mod"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't remove that mod"), SafeFile.Explain(ex));
             return;
         }
         ApplyToSober();
@@ -592,16 +596,23 @@ public partial class ModsPage : UserControl
     private async void OnRemoveAll(object? sender, RoutedEventArgs e)
     {
         var mods = ModSync.ListMods();
-        if (mods.Count == 0 || !await MessageDialog.AskAsync(_window, L.F($"Remove all {mods.Count} mods?"),
+        if (mods.Count == 0 || !await MessageDialog.AskAsync(_window, mods.Count == 1 ? L.T("Remove the mod you have?") : L.F($"Remove all {mods.Count} mods?"),
                 L.T("Your files are deleted from the Modifications folder and Roblox's originals come back."), L.T("Remove all"), L.T("Cancel"), danger: true))
             return;
 
+        Exception? problem = null;
         foreach (string rel in mods)
         {
             try { File.Delete(Path.Combine(Paths.Modifications, rel.Replace('/', Path.DirectorySeparatorChar))); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Logger.Warn("ModsPage::RemoveAll", $"{rel}: {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Warn("ModsPage::RemoveAll", $"{rel}: {ex.Message}");
+                problem ??= ex;
+            }
         }
         ApplyToSober();
+        if (problem is not null)
+            await MessageDialog.ShowAsync(_window, L.T("Some files couldn't be removed"), SafeFile.Explain(problem));
     }
 
     private void OnOpenFolder(object? sender, RoutedEventArgs e) => Shell.Open(Paths.Modifications, _window);

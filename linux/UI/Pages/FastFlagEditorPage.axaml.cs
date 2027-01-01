@@ -57,6 +57,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     public bool IsPreset => FastFlagPresets.PresetFlags.Contains(Name);
     /// <summary>For a screen reader, which would hear a list of buttons all called "Delete".</summary>
     public string DeleteName => L.F($"Delete {Name}");
+    public string ValueName => L.F($"Value of {Name}");
 
     public bool BoolValue
     {
@@ -80,7 +81,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     /// <summary>Refreshes everything derived from the name and value.</summary>
     public void RaiseAll()
     {
-        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError), nameof(HasNameError), nameof(HasValueError), nameof(IsIgnored), nameof(DeleteName) })
+        foreach (string property in new[] { nameof(Name), nameof(Value), nameof(Kind), nameof(KindText), nameof(IsBool), nameof(BoolValue), nameof(Error), nameof(HasError), nameof(HasNameError), nameof(HasValueError), nameof(IsIgnored), nameof(DeleteName), nameof(ValueName) })
             Raise(property);
     }
 }

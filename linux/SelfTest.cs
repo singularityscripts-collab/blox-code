@@ -673,6 +673,190 @@ public static class SelfTest
                     $"names without emoji ({GameHistory.PlainName("Brookhaven 🏡RP")})");
             });
 
+            Check("a game of several places is one game: recents, most played, pins, and where Play goes", () =>
+            {
+                var now = DateTime.UtcNow;
+                PlayedGame Visit(long place, long? universe, string name, double hoursAgo, double minutes) =>
+                    new() { PlaceId = place, UniverseId = universe, Name = name, JobId = $"{place}-{hoursAgo}", JoinedAt = now.AddHours(-hoursAgo), LeftAt = now.AddHours(-hoursAgo).AddMinutes(minutes) };
+                // Joined by its first place, taken on to the second and the third; the oldest visit is from before universes were noted.
+                var history = new List<PlayedGame>
+                {
+                    Visit(12, 500, "Seas", 3, 40), Visit(11, 500, "Seas", 3.5, 29), Visit(10, 500, "Seas", 4, 29),
+                    Visit(20, 600, "Obby", 20, 80), Visit(10, null, "Seas", 40, 30), Visit(30, null, "Old one", 60, 5),
+                };
+                var recent = GameHistory.Recent(9, history);
+                Expect(recent.Select(g => g.PlaceId).SequenceEqual(new long[] { 12, 20, 30 }), "recent: " + string.Join(",", recent.Select(g => g.PlaceId)));
+                var week = GameHistory.Stats(TimeSpan.FromDays(7), history);
+                Expect(week.TopGame == "Seas" && Math.Abs(week.TopGameTime.TotalMinutes - 128) < 1, $"most played: {week.TopGame} {week.TopGameTime}");
+                var report = PlayStatsReport.Build(history, null, now);
+                Expect(report.Games == 3 && report.TopGames[0] is { Name: "Seas", Sessions: 4, PlaceId: 10 }, $"stats: {report.Games} games, first {report.TopGames[0]}");
+                history[0].Hidden = true;
+                Expect(GameHistory.Recent(9, history).All(g => g.Name != "Seas"), "taken off the recent ones, all its places go");
+                history[0].Hidden = false;
+                var shown = UI.Pages.HomePage.GamesToShow(new[] { new PinnedGame { PlaceId = 10, Name = "Seas" } }, history);
+                Expect(shown.Select(g => (g.Name, g.Pinned)).SequenceEqual(new[] { ("Seas", true), ("Obby", false), ("Old one", false) }), "pinned: " + string.Join(",", shown.Select(g => g.Name)));
+            });
+
+            Check("a visit nobody watched any more isn't still going on", () =>
+            {
+                var lost = new PlayedGame { PlaceId = 1, Name = "x", JoinedAt = DateTime.UtcNow.AddHours(-30) };   // The PC went off in its first minute.
+                Expect(lost.Played < TimeSpan.FromMinutes(5), $"{lost.Played}");
+                var going = new PlayedGame { PlaceId = 1, Name = "x", JoinedAt = DateTime.UtcNow.AddMinutes(-2) };
+                Expect(going.Played > TimeSpan.FromMinutes(1.9), $"{going.Played}");
+            });
+
+            Check("\"yesterday\" is the day before today, not up to two days ago", () =>
+            {
+                var evening = DateTime.Now.Date.AddDays(-2).AddHours(23).ToUniversalTime();
+                if (DateTime.UtcNow - evening > TimeSpan.FromDays(1))
+                    Expect(GameHistory.Ago(evening) == "2 days ago", GameHistory.Ago(evening));
+                Expect(GameHistory.Ago(DateTime.Now.Date.AddDays(-5).AddHours(12).ToUniversalTime()) == "5 days ago", "five days ago");
+            });
+
+            Check("one visit that can't be read doesn't cost the others", () =>
+            {
+                GameHistory.Clear();
+                File.WriteAllText(GameHistory.FilePath, "[ { \"PlaceId\": 1, \"Name\": \"One\", \"Kind\": \"Public\", \"JoinedAt\": \"2026-12-01T10:00:00Z\", \"LeftAt\": \"2026-12-01T11:00:00Z\" }, "
+                    + "{ \"PlaceId\": 2, \"Name\": \"Newer\", \"Kind\": \"FromTheFuture\", \"JoinedAt\": \"2026-12-02T10:00:00Z\" }, { \"PlaceId\": \"oops\", \"Name\": [] } ]");
+                Expect(GameHistory.Load().Select(g => g.PlaceId).SequenceEqual(new long[] { 1, 2 }), $"{GameHistory.Load().Count} read");
+                GameHistory.CloseDangling(DateTime.UtcNow);
+                Expect(GameHistory.Load().Count == 2, "still there after a change");
+                GameHistory.Clear();
+            });
+
+            Check("after uninstalling, the process still watching the game leaves no file behind", () =>
+            {
+                File.Delete(GameHistory.FilePath);
+                GameHistory.Seen(new[] { new GameSession(1, "a", "", ServerKind.Public, null, DateTime.UtcNow) }, DateTime.UtcNow);
+                GameHistory.CloseDangling(DateTime.UtcNow);
+                Expect(!File.Exists(GameHistory.FilePath), "no History.json");
+            });
+
+            Check("saving the settings keeps what another Blox Code saved meanwhile", () =>
+            {
+                Store.Load();
+                Store.Settings.ConfirmLaunches = false;
+                Store.Settings.FastFlags = new();
+                Store.SaveSettings();
+                // Another process brings Sober's flags in; this one only changes a switch after that.
+                var other = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Paths.SettingsFile))!.AsObject();
+                other["FastFlags"] = new JsonObject { ["FFlagFromSober"] = "True" };
+                other["FromTheFuture"] = 7;
+                File.WriteAllText(Paths.SettingsFile, other.ToJsonString());
+                File.SetLastWriteTimeUtc(Paths.SettingsFile, DateTime.UtcNow.AddSeconds(3));
+                Store.Settings.ConfirmLaunches = true;
+                Store.SaveSettings();
+                Expect(Store.Settings.FastFlags.ContainsKey("FFlagFromSober"), "here too");
+                Store.Load();
+                Expect(Store.Settings.ConfirmLaunches && Store.Settings.FastFlags.ContainsKey("FFlagFromSober") && File.ReadAllText(Paths.SettingsFile).Contains("FromTheFuture"), "both are in the file");
+                Store.Settings.ConfirmLaunches = false;
+                Store.Settings.FastFlags.Clear();
+                Store.SaveSettings();
+            });
+
+            Check("settings held by another program at the start aren't replaced by the defaults", () =>
+            {
+                Store.Settings.BreakReminderMinutes = 45;
+                Store.Settings.Accent = AccentColor.Rose;
+                Store.SaveSettings();
+                using (new FileStream(Paths.SettingsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+                    Store.Load();
+                Store.SaveSettings();   // As opening any page does.
+                Store.Load();
+                Expect(Store.Settings.BreakReminderMinutes == 45 && Store.Settings.Accent == AccentColor.Rose, $"{Store.Settings.BreakReminderMinutes} {Store.Settings.Accent}");
+                Store.Settings.BreakReminderMinutes = 0;
+                Store.Settings.Accent = AccentColor.Mint;
+                Store.SaveSettings();
+            });
+
+            Check("January: \"your first game of the year\" isn't said where games aren't remembered", () =>
+            {
+                var january = new DateTime(2027, 1, 20, 12, 0, 0);
+                Expect(NewYear.AwaitsFirstGame(january, Array.Empty<PlayedGame>()), "nothing played yet");
+                Store.Settings.RememberGames = false;
+                try { Expect(!NewYear.AwaitsFirstGame(january, Array.Empty<PlayedGame>()), "not known, so not said"); }
+                finally { Store.Settings.RememberGames = true; }
+            });
+
+            Check("language: changed on one page, the dates and numbers of the next pages change too", () =>
+            {
+                SystemLanguage.Use(AppLanguage.Portuguese);
+                // A click runs in a context of its own, and the page opened later in another.
+                ExecutionContext.Run(ExecutionContext.Capture()!, _ => SystemLanguage.Use(AppLanguage.English), null);
+                string later = $"{new DateTime(2027, 1, 1):ddd d MMM} {1.5}";
+                SystemLanguage.Use(AppLanguage.English);
+                Expect(later == "Fri 1 Jan 1.5", later);
+            });
+
+            Check("settings that can't be saved: said in plain words, and no more once they can", () =>
+            {
+                int told = 0;
+                void Told() => told++;
+                Store.SaveProblemChanged += Told;
+                try
+                {
+                    Expect(Store.SaveProblem is null, "fine before");
+                    File.SetAttributes(Paths.SettingsFile, FileAttributes.ReadOnly);
+                    Store.Settings.BreakReminderMinutes = 30;
+                    Store.SaveSettings();
+                    if (!OperatingSystem.IsWindows())
+                        return;   // A read-only file doesn't stop a rename there.
+                    Expect(Store.SaveProblem == L.T("The file or its folder is protected against changes.") && told == 1, $"{Store.SaveProblem} ({told})");
+                    Store.SaveSettings();
+                    Expect(told == 1, "the same problem is said once");
+                    File.SetAttributes(Paths.SettingsFile, FileAttributes.Normal);
+                    Store.SaveSettings();
+                    Expect(Store.SaveProblem is null && told == 2 && File.ReadAllText(Paths.SettingsFile).Contains("\"BreakReminderMinutes\": 30"), "saved at last");
+                }
+                finally
+                {
+                    Store.SaveProblemChanged -= Told;
+                    File.SetAttributes(Paths.SettingsFile, FileAttributes.Normal);
+                    Store.Settings.BreakReminderMinutes = 0;
+                    Store.SaveSettings();
+                }
+                var full = new IOException("There is not enough space on the disk. : 'X'", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+                Expect(SafeFile.Explain(full) == "There is no room left on the disk." && Updater.Explain(full) == SafeFile.Explain(full), SafeFile.Explain(full));
+            });
+
+            Check("a timer made from a pinned game rings in all the game's places", () =>
+            {
+                GameHistory.Clear();
+                GameHistory.Joined(new GameSession(7002, "job", "", ServerKind.Public, 700, DateTime.UtcNow), null);
+                GameHistory.Joined(new GameSession(7001, "job0", "", ServerKind.Public, 700, DateTime.UtcNow.AddHours(-1)), null);
+                Tools.Update(d =>
+                {
+                    d.Timers.Add(new GameTimer { PlaceId = 7001, Game = "Seas", Name = "Boss", Minutes = 5 });
+                    d.Notes.Add(new GameNote { PlaceId = 8001, Game = "Pinned" });
+                });
+                Store.Settings.PinnedGames.Add(new PinnedGame { PlaceId = 8001, UniverseId = 800, Name = "Pinned" });
+                try
+                {
+                    Expect(!Tools.Current.Timers.Single(t => t.PlaceId == 7001).IsFor(7002, 700), "not known yet");
+                    using var offline = new HttpClient(new FailingHandler());
+                    Tools.LearnGamesAsync(offline, CancellationToken.None).GetAwaiter().GetResult();
+                    Expect(Tools.Current.Timers.Single(t => t.PlaceId == 7001).IsFor(7002, 700), "from the games played");
+                    Expect(Tools.Current.Notes.Single(n => n.PlaceId == 8001).IsFor(8002, 800), "from the pinned games");
+                }
+                finally
+                {
+                    Store.Settings.PinnedGames.Clear();
+                    Tools.Update(d => { d.Timers.RemoveAll(t => t.PlaceId == 7001); d.Notes.RemoveAll(n => n.PlaceId == 8001); });
+                    GameHistory.Clear();
+                }
+            });
+
+            Check("a mistake in pasted flags is explained by its line", () =>
+            {
+                try { FastFlagValidator.ParseJson("\n{\n  \"DFIntA\": 1,\n  \"FFlagB\" True\n}"); }
+                catch (System.Text.Json.JsonException ex)
+                {
+                    Expect(ex.Message == "the mistake is on line 4, or just before it", ex.Message);
+                    return;
+                }
+                throw new InvalidOperationException("it was accepted");
+            });
+
             Check("the Roblox log is followed as it grows", () =>
             {
                 string logs = Path.Combine(sandbox, "roblox-logs");

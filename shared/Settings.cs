@@ -120,6 +120,8 @@ public sealed class StartedIntegration
 public sealed class PinnedGame
 {
     public long PlaceId { get; set; }
+    /// <summary>The game the place is of: its other places are this same game. Pins from before it was noted may lack it.</summary>
+    public long? UniverseId { get; set; }
     public string Name { get; set; } = "";
     public string? IconUrl { get; set; }
 }
@@ -205,39 +207,23 @@ public static class Store
     /// <summary>Raised after the settings reach the disk; the Linux app pushes Fast Flags to Sober from here.</summary>
     public static event Action? SettingsSaved;
 
-    /// <summary>Raised when they couldn't be written: what was changed is lost once the program closes, unless a later save works.</summary>
-    public static event Action? SettingsNotSaved;
-
     public static void Load()
     {
         var savedSettings = Read<Settings>(Paths.SettingsFile, out bool damaged);
-        var copy = damaged ? ReadCopy() : null;
+        // Also when another program only holds it for now: with the defaults in use, everything would look lost.
+        var copy = savedSettings is null && File.Exists(Paths.SettingsFile) ? ReadCopy() : null;
         Settings = savedSettings ?? copy ?? new Settings();
         bool newState = !File.Exists(Paths.StateFile);
         var savedState = Read<State>(Paths.StateFile);
         State = savedState ?? new State();
 
-        // Hand-edited or older files can carry explicit nulls; never let them reach the rest of the app.
-        Settings.FastFlags = WithoutNulls(Settings.FastFlags);
-        Settings.FastFlagProfiles ??= new();
-        Settings.GameProfiles ??= new();
-        Settings.Integrations = (Settings.Integrations ?? new()).Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Path)).ToList();
-        State.IntegrationProcesses = (State.IntegrationProcesses ?? new()).Where(p => p is not null).ToList();
-        Settings.PinnedGames = (Settings.PinnedGames ?? new()).Where(g => g is not null && g.PlaceId > 0).GroupBy(g => g.PlaceId).Select(g => g.First()).ToList();
-        foreach (var pinned in Settings.PinnedGames)
-            pinned.Name ??= "";
-        Settings.Optimizer ??= new();
-        Clean(Settings.Optimizer);
-        foreach (string profile in Settings.FastFlagProfiles.Keys.ToList())
-            Settings.FastFlagProfiles[profile] = WithoutNulls(Settings.FastFlagProfiles[profile]);
-        Settings.PinnedVersion = string.IsNullOrWhiteSpace(Settings.PinnedVersion) ? null : Settings.PinnedVersion.Trim();
-        Settings.Channel = string.IsNullOrWhiteSpace(Settings.Channel) ? Settings.DefaultChannel : Settings.Channel.Trim();
-        State.PackageHashes ??= new();
-        State.ModManifest ??= new();
+        Clean(Settings);
         Clean(State);
         lock (Sync)
         {
             _stateBase = Snapshot(State);
+            // Damaged, there is nothing in it to keep, and what is in use goes over it whole.
+            _settingsBase = damaged ? null : ToJson(Settings);
             _settingsOnDisk = savedSettings is null ? null : JsonSerializer.Serialize(Settings, Options);
             _settingsWritten = File.GetLastWriteTimeUtc(Paths.SettingsFile);
         }
@@ -315,18 +301,49 @@ public static class Store
         if (Read<Settings>(Paths.SettingsFile) is not { } fresh)
             return false;
         _followed = written;
-        Clean(fresh.Optimizer ??= new());
+        Clean(fresh);
         lock (Sync)
         {
-            Settings.Optimizer = fresh.Optimizer;
-            Settings.RememberGames = fresh.RememberGames;
-            Settings.ShowServerLocation = fresh.ShowServerLocation;
-            Settings.DiscordRichPresence = fresh.DiscordRichPresence;
-            Settings.DiscordJoinButton = fresh.DiscordJoinButton;
-            Settings.BreakReminderMinutes = fresh.BreakReminderMinutes;
-            Settings.PrefetchUpdates = fresh.PrefetchUpdates;
+            var theirs = ToJson(fresh);
+            foreach (string name in Followed)
+            {
+                Take(name, fresh);
+                if (_settingsBase is { } known)   // Theirs, not a change of this process to be saved over theirs later.
+                    known[name] = theirs[name]?.DeepClone();
+            }
         }
         return true;
+    }
+
+    /// <summary>What counts in a game that is already open.</summary>
+    private static readonly string[] Followed =
+    {
+        nameof(Settings.Optimizer), nameof(Settings.RememberGames), nameof(Settings.ShowServerLocation), nameof(Settings.DiscordRichPresence),
+        nameof(Settings.DiscordJoinButton), nameof(Settings.BreakReminderMinutes), nameof(Settings.PrefetchUpdates),
+    };
+
+    private static void Take(string name, Settings from)
+    {
+        if (typeof(Settings).GetProperty(name) is { CanWrite: true } property)
+            property.SetValue(Settings, property.GetValue(from));
+    }
+
+    /// <summary>Hand-edited or older files can carry explicit nulls; never let them reach the rest of the app.</summary>
+    private static void Clean(Settings settings)
+    {
+        settings.FastFlags = WithoutNulls(settings.FastFlags);
+        settings.FastFlagProfiles ??= new();
+        settings.GameProfiles ??= new();
+        settings.Integrations = (settings.Integrations ?? new()).Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Path)).ToList();
+        settings.PinnedGames = (settings.PinnedGames ?? new()).Where(g => g is not null && g.PlaceId > 0).GroupBy(g => g.PlaceId).Select(g => g.First()).ToList();
+        foreach (var pinned in settings.PinnedGames)
+            pinned.Name ??= "";
+        settings.Optimizer ??= new();
+        Clean(settings.Optimizer);
+        foreach (string profile in settings.FastFlagProfiles.Keys.ToList())
+            settings.FastFlagProfiles[profile] = WithoutNulls(settings.FastFlagProfiles[profile]);
+        settings.PinnedVersion = string.IsNullOrWhiteSpace(settings.PinnedVersion) ? null : settings.PinnedVersion.Trim();
+        settings.Channel = string.IsNullOrWhiteSpace(settings.Channel) ? Settings.DefaultChannel : settings.Channel.Trim();
     }
 
     private static void Clean(OptimizerSettings optimizer) =>
@@ -336,6 +353,9 @@ public static class Store
     {
         static Dictionary<string, ValueUndo> Known(Dictionary<string, ValueUndo>? values) =>
             (values ?? new()).Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value);
+        state.PackageHashes ??= new();
+        state.ModManifest ??= new();
+        state.IntegrationProcesses = (state.IntegrationProcesses ?? new()).Where(p => p is not null).ToList();
         state.TunedProcesses = (state.TunedProcesses ?? new()).Where(p => p is not null && !string.IsNullOrEmpty(p.Name)).ToList();
         state.GpuPreferences = Known(state.GpuPreferences);
         state.OptimizedFlags = Known(state.OptimizedFlags);
@@ -367,25 +387,92 @@ public static class Store
     public static void SaveSettings()
     {
         bool saved = true;
+        string? before = SaveProblem;
         lock (Sync)
         {
-            string json = JsonSerializer.Serialize(Settings, Options);
             // Asked for on every change of page: with nothing new there is nothing to write.
-            if (json != _settingsOnDisk || File.GetLastWriteTimeUtc(Paths.SettingsFile) != _settingsWritten)
-            {
-                if (saved = Write(Paths.SettingsFile, json))
-                    (_settingsOnDisk, _settingsWritten) = (json, File.GetLastWriteTimeUtc(Paths.SettingsFile));
-            }
+            if (JsonSerializer.Serialize(Settings, Options) != _settingsOnDisk || File.GetLastWriteTimeUtc(Paths.SettingsFile) != _settingsWritten)
+                saved = WriteSettings();
+            else
+                SaveProblem = null;
         }
+        if (SaveProblem != before)
+            SaveProblemChanged?.Invoke();
         if (saved)
             SettingsSaved?.Invoke();
-        else if (!Uninstalled)
-            SettingsNotSaved?.Invoke();
+    }
+
+    /// <summary>
+    /// Why the settings aren't reaching the disk, in words for the person; null while they are. What
+    /// was changed still counts until Blox Code closes, and every later save tries again.
+    /// </summary>
+    public static string? SaveProblem { get; private set; }
+
+    /// <summary>Raised when <see cref="SaveProblem"/> appears, changes or goes away, on the thread that was saving.</summary>
+    public static event Action? SaveProblemChanged;
+
+    /// <summary>
+    /// Like <see cref="SaveState"/>: only what this process changed goes over the file, and what another one saved
+    /// meanwhile (Sober's flags brought in by a launch, a file edited by hand) comes in here.
+    /// </summary>
+    private static bool WriteSettings()
+    {
+        if (Uninstalled)
+            return false;
+        using var _ = CrossProcessLock("BloxCode-Settings");
+        try
+        {
+            var mine = ToJson(Settings);
+            var merged = mine;
+            var disk = ReadObject(Paths.SettingsFile);
+            Settings? fresh = null;
+            if (_settingsBase is { } baseline && disk is not null)
+            {
+                merged = (JsonObject)disk.DeepClone();
+                foreach (var (name, value) in mine)
+                    if (!disk.ContainsKey(name) || !JsonNode.DeepEquals(value, baseline[name]))
+                        merged[name] = value?.DeepClone();
+                try
+                {
+                    fresh = merged.Deserialize<Settings>(Options);
+                }
+                catch (JsonException ex)
+                {
+                    Logger.Warn("Store::SaveSettings", $"Settings.json can't be used, written anew: {ex.Message}");
+                    merged = mine;
+                }
+            }
+            if ((disk is null || !JsonNode.DeepEquals(merged, disk)) && !Write(Paths.SettingsFile, merged.ToJsonString(Options), out string? problem))
+            {
+                SaveProblem = problem;
+                return false;
+            }
+            if (fresh is not null)
+            {
+                Clean(fresh);
+                foreach (var (name, value) in ToJson(fresh))
+                    if (!JsonNode.DeepEquals(value, mine[name]))
+                        Take(name, fresh);
+            }
+            _settingsBase = ToJson(Settings);
+            (_settingsOnDisk, _settingsWritten) = (JsonSerializer.Serialize(Settings, Options), File.GetLastWriteTimeUtc(Paths.SettingsFile));
+            SaveProblem = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Written without seeing it, what the others saved would be gone.
+            Logger.Error("Store::SaveSettings", ex);
+            SaveProblem = SafeFile.Explain(ex);
+            return false;
+        }
     }
 
     /// <summary>What Settings.json says, as this process last read or wrote it, and when that was.</summary>
     private static string? _settingsOnDisk;
     private static DateTime _settingsWritten;
+    /// <summary>The same by name: what is different from it here is what this process changed.</summary>
+    private static JsonObject? _settingsBase;
 
     /// <summary>
     /// Saves the state without undoing other Blox Code processes. The one watching Roblox lives for
@@ -513,7 +600,8 @@ public static class Store
             lock (Sync)
             {
                 Unread.Add(path);
-                KeepUnread(path);
+                try { KeepUnread(path); }
+                catch (Exception held) when (held is IOException or UnauthorizedAccessException) { Logger.Warn("Store::KeepUnread", held.Message); }
             }
             return null;
         }
@@ -522,21 +610,12 @@ public static class Store
     /// <summary>Files that are there and couldn't be read: a copy is kept before anything is written over them.</summary>
     private static readonly HashSet<string> Unread = new();
 
-    private static bool KeepUnread(string path)
+    private static void KeepUnread(string path)
     {
         if (!Unread.Contains(path) || !File.Exists(path))
-            return true;
-        try
-        {
-            File.Copy(path, path + ".corrupt", overwrite: true);
-            Unread.Remove(path);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            Logger.Warn("Store::KeepUnread", ex.Message);
-            return false;
-        }
+            return;
+        File.Copy(path, path + ".corrupt", overwrite: true);
+        Unread.Remove(path);
     }
 
     private static bool Write<T>(string path, T value) => Write(path, JsonSerializer.Serialize(value, Options));
@@ -547,22 +626,25 @@ public static class Store
     /// </summary>
     public static bool Uninstalled { get; set; }
 
-    private static bool Write(string path, string json)
+    private static bool Write(string path, string json) => Write(path, json, out _);
+
+    private static bool Write(string path, string json, out string? problem)
     {
+        problem = null;
         lock (Sync)
         {
             if (Uninstalled)
                 return false;
             try
             {
-                if (!KeepUnread(path))
-                    return false;
+                KeepUnread(path);
                 SafeFile.WriteText(path, json);
                 return true;
             }
             catch (Exception ex)
             {
                 Logger.Error("Store::Write", ex);
+                problem = SafeFile.Explain(ex);
                 return false;
             }
         }

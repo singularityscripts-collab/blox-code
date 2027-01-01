@@ -45,7 +45,7 @@ public partial class HomeFase : HomePage
         Isles.Children.Clear();
         foreach (var game in games.Skip(_part * InSight).Take(InSight))
         {
-            var isle = new GameIsle(game) { ContextMenu = MenuFor(game), Tag = game.Info.PlaceId };
+            var isle = new GameIsle(game) { ContextMenu = MenuFor(game), Tag = game.Place };
             isle.Click += (_, _) => Play(game);
             Isles.Children.Add(isle);
         }

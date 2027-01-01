@@ -155,7 +155,7 @@ public partial class AddFlagDialog : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {ex.Message}"), "");
+            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {SafeFile.Explain(ex)}"), "");
         }
     }
 

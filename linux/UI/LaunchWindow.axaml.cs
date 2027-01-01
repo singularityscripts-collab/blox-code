@@ -297,10 +297,11 @@ public partial class LaunchWindow : Window
     private static string Describe(Exception ex) => ex switch
     {
         SoberMissingException or SoberLaunchException or SoberConfigException => ex.Message,
-        HttpRequestException http => L.F($"Network error: {http.Message}"),
+        HttpRequestException { StatusCode: { } status } => L.F($"The server answered with an error ({(int)status}). Try again in a while."),
+        HttpRequestException => L.T("No connection. Check your internet and try again."),
         TimeoutException timeout => timeout.Message,
         OperationCanceledException => L.T("The connection took too long. Check it and try again."),
-        IOException io => L.F($"A file couldn't be written or read: {io.Message}"),
+        IOException io => L.F($"A file couldn't be written or read: {SafeFile.Explain(io)}"),
         _ => ex.Message,
     };
 

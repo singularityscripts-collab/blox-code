@@ -56,13 +56,20 @@ public partial class MainWindow : Window
             FocusManager?.ClearFocus();   // A box hands over its text when it loses the focus.
             Store.SaveSettings();
         };
+        Store.SaveProblemChanged += OnSaveProblem;
         Closed += (_, _) =>
         {
+            Store.SaveProblemChanged -= OnSaveProblem;
             _said?.Stop();
             if (!_reopening)
                 App.MenuClosed();
         };
-        Opened += async (_, _) => await TellOfChangedGamesAsync();
+        Opened += async (_, _) =>
+        {
+            if (Store.SaveProblem is not null)
+                OnSaveProblem();
+            await TellOfChangedGamesAsync();
+        };
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
@@ -130,6 +137,11 @@ public partial class MainWindow : Window
 
     public void RefreshFooter()
     {
+        if (Store.SaveProblem is { } problem)
+        {
+            Shell.SetStatus(L.F($"Your settings aren't being saved. {problem}"), L.F($"Version {Updater.Current}"));
+            return;
+        }
         bool installed = DesktopIntegration.IsInstalled;
         int flags = Store.Settings.FastFlags.Count, mods = ModSync.ListMods().Count;
         string sober = _sober?.State switch
@@ -143,6 +155,21 @@ public partial class MainWindow : Window
         Shell.SetStatus((installed ? L.T("Blox Code opens Roblox links.") : L.T("Blox Code isn't installed yet.")) + sober,
             L.F($"Version {Updater.Current}") + (installed ? "" : L.T(", portable")));
     }
+
+    private static bool _toldOfSaving;
+
+    /// <summary>A switch that turns but isn't saved looks as if it had been: it is said once in the middle of the window, and in the footer until it is solved.</summary>
+    private void OnSaveProblem() => Dispatcher.UIThread.Post(async () =>
+    {
+        if (!IsVisible)
+            return;
+        RefreshFooter();
+        if (Store.SaveProblem is not { } problem || _toldOfSaving)
+            return;
+        _toldOfSaving = true;
+        await MessageDialog.ShowAsync(this, L.T("Your settings aren't being saved"),
+            L.F($"{problem} What you change counts until Blox Code closes, and every change tries again to save it all."));
+    });
 
     /// <summary>Says something in the line at the bottom for a while: that a change was saved.</summary>
     public void Say(string text)

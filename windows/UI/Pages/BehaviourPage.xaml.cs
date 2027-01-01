@@ -161,7 +161,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Logger.Error("BehaviourPage::RunImport", ex);
-            MessageDialog.Show(owner, L.T("Couldn't finish the import"), ex.Message);
+            MessageDialog.Show(owner, L.T("Couldn't finish the import"), SafeFile.Explain(ex));
             return false;
         }
     }
@@ -182,7 +182,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Logger.Error("BehaviourPage::Backup", ex);
-            MessageDialog.Show(_window, L.T("Couldn't save the backup"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't save the backup"), SafeFile.Explain(ex));
         }
         BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
     }
@@ -216,7 +216,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Logger.Error("BehaviourPage::Restore", ex);
-            MessageDialog.Show(_window, L.T("Couldn't restore the backup"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't restore the backup"), SafeFile.Explain(ex));
             BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
         }
     }
@@ -299,9 +299,11 @@ public partial class BehaviourPage : UserControl
     {
         if (MessageDialog.Ask(_window, L.T("Clear your game history?"), L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone."), L.T("Clear"), L.T("Cancel"), danger: true))
         {
-            GameHistory.Clear();
+            bool cleared = GameHistory.Clear();
             JumpLists.Refresh();
-            RefreshHistory(cleared: true);
+            RefreshHistory(cleared);
+            if (!cleared)
+                MessageDialog.Show(_window, L.T("Couldn't clear the history"), L.T("Another program is using the file, or it can't be changed. Try again in a moment."));
         }
     }
 

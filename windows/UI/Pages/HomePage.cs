@@ -135,7 +135,7 @@ public abstract class HomePage : UserControl
             Note(L.T("Couldn't find that game. Check the link and your connection."), wrong: true);
             return;
         }
-        TogglePin(new PlayedGame { PlaceId = placeId, Name = game.Name, IconUrl = game.IconUrl }, pinned: false);
+        TogglePin(new HomeGame(new PlayedGame { PlaceId = placeId, UniverseId = game.UniverseId, Name = game.Name, IconUrl = game.IconUrl }, Pinned: false));
         LinkBox.Clear();
         Note(L.F($"{Trim(HomeGame.ShortName(game.Name), 40)} is pinned to Home"));
     }
@@ -144,7 +144,7 @@ public abstract class HomePage : UserControl
 
     protected void OpenRoblox() => _window.LaunchRoblox();
 
-    protected void Play(HomeGame game) => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.Info.PlaceId}");
+    protected void Play(HomeGame game) => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.Place}");
 
     /// <summary>Opens the game of the link in the field, if it is one.</summary>
     protected void PlayLink()
@@ -191,33 +191,41 @@ public abstract class HomePage : UserControl
     /// <summary>Every pinned game, or none could be unpinned; the last ones played take the places left, and a few come after a full page of pins.</summary>
     public static List<HomeGame> GamesToShow(IEnumerable<PinnedGame> pins, List<PlayedGame> history)
     {
-        var pinned = pins
-            .Select(p => new HomeGame(history.FirstOrDefault(g => g.PlaceId == p.PlaceId) ?? new PlayedGame { PlaceId = p.PlaceId, Name = p.Name, IconUrl = p.IconUrl }, true)).ToList();
-        var recent = GameHistory.Recent(MostGames + pinned.Count, history).Where(g => pinned.All(p => p.Info.PlaceId != g.PlaceId)).Select(g => new HomeGame(g, false));
+        var universes = GameHistory.Universes(history);
+        long GameOf(PlayedGame visit) => GameHistory.GameOf(visit.PlaceId, visit.UniverseId, universes);
+        var pinned = new List<HomeGame>();
+        var games = new HashSet<long>();
+        foreach (var pin in pins)
+        {
+            long game = GameHistory.GameOf(pin.PlaceId, pin.UniverseId, universes);
+            games.Add(game);
+            pinned.Add(new HomeGame(history.FirstOrDefault(g => GameOf(g) == game) ?? new PlayedGame { PlaceId = pin.PlaceId, UniverseId = pin.UniverseId, Name = pin.Name, IconUrl = pin.IconUrl }, true) { Place = pin.PlaceId });
+        }
+        var recent = GameHistory.Recent(MostGames + pinned.Count, history).Where(g => !games.Contains(GameOf(g))).Select(g => new HomeGame(g, false) { Place = GameHistory.EntryPlace(g, history) });
         return pinned.Concat(recent.Take(pinned.Count < MostGames ? MostGames - pinned.Count : RecentAfterPins)).ToList();
     }
 
-    private void TogglePin(PlayedGame game, bool pinned)
+    private void TogglePin(HomeGame game)
     {
-        Store.Settings.PinnedGames.RemoveAll(p => p.PlaceId == game.PlaceId);
-        if (!pinned)
-            Store.Settings.PinnedGames.Insert(0, new PinnedGame { PlaceId = game.PlaceId, Name = game.Name, IconUrl = game.IconUrl });
+        Store.Settings.PinnedGames.RemoveAll(p => p.PlaceId == game.Place || (p.UniverseId is { } universe && universe == game.Info.UniverseId));
+        if (!game.Pinned)
+            Store.Settings.PinnedGames.Insert(0, new PinnedGame { PlaceId = game.Place, UniverseId = game.Info.UniverseId, Name = game.Info.Name, IconUrl = game.Info.IconUrl });
         Store.SaveSettings();
         RefreshGames();
         JumpLists.Refresh();
     }
 
-    private async Task CreateShortcutAsync(PlayedGame game)
+    private async Task CreateShortcutAsync(HomeGame game)
     {
         try
         {
-            string path = await GameShortcuts.CreateAsync(App.Http, game.PlaceId, game.Name, game.IconUrl);
+            string path = await GameShortcuts.CreateAsync(App.Http, game.Place, game.Info.Name, game.Info.IconUrl);
             MessageDialog.Show(_window, L.T("Shortcut created"), L.F($"\"{Path.GetFileNameWithoutExtension(path)}\" is on your desktop. It opens the game through Blox Code, with your mods and its graphics."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             Logger.Error("HomePage::CreateShortcut", ex);
-            MessageDialog.Show(_window, L.T("Couldn't create the shortcut"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't create the shortcut"), SafeFile.Explain(ex));
         }
     }
 
@@ -237,11 +245,11 @@ public abstract class HomePage : UserControl
         // The same server is only worth trying while it may still be up, and only public ones take a server id.
         if (game.Kind == ServerKind.Public && game.JobId is { } job && DateTime.UtcNow - (game.LeftAt ?? game.JoinedAt) < TimeSpan.FromHours(6))
             Add(L.T("Rejoin the same server"), () => _window.LaunchRoblox($"roblox://experiences/start?placeId={game.PlaceId}&gameInstanceId={job}"));
-        Add(L.T("Choose a server…"), () => ChooseServer(game.PlaceId, game.Name));
-        menu.Items.Add(GraphicsMenu(game.PlaceId));
-        Add(home.Pinned ? L.T("Unpin from Home") : L.T("Pin to Home"), () => TogglePin(game, home.Pinned));
-        Add(L.T("Create a desktop shortcut"), async () => await CreateShortcutAsync(game));
-        Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(game.PlaceId)));
+        Add(L.T("Choose a server…"), () => ChooseServer(home.Place, game.Name));
+        menu.Items.Add(GraphicsMenu(home.Place));
+        Add(home.Pinned ? L.T("Unpin from Home") : L.T("Pin to Home"), () => TogglePin(home));
+        Add(L.T("Create a desktop shortcut"), async () => await CreateShortcutAsync(home));
+        Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(home.Place)));
         // A pinned game that was never played isn't among them.
         if (game.JoinedAt != default)
             Add(L.T("Remove from recent"), () =>
@@ -388,7 +396,7 @@ public abstract class HomePage : UserControl
         catch (Exception ex)
         {
             Logger.Error("HomePage::AcceptBanner", ex);
-            MessageDialog.Show(_window, L.T("Couldn't finish"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't finish"), SafeFile.Explain(ex));
         }
         RefreshBanner();
         _window.RefreshFooter();

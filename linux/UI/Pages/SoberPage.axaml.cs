@@ -92,7 +92,7 @@ public partial class SoberPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("SoberPage::Save", ex);
-            ErrorCard.Description = ex.Message;
+            ErrorCard.Description = SafeFile.Explain(ex);
             ErrorSection.IsVisible = true;
         }
     }
@@ -134,7 +134,7 @@ public partial class SoberPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("SoberPage", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), SafeFile.Explain(ex));
         }
     }
 

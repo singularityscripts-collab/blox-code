@@ -60,6 +60,7 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     public bool IsPreset => FastFlagPresets.PresetFlags.Contains(Name);
     /// <summary>For a screen reader, which would hear a list of buttons all called "Delete".</summary>
     public string DeleteName => L.F($"Delete {Name}");
+    public string ValueName => L.F($"Value of {Name}");
 
     public bool BoolValue
     {

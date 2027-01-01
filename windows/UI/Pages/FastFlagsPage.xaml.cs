@@ -236,7 +236,7 @@ public partial class FastFlagsPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(_window, L.T("Couldn't export"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't export"), SafeFile.Explain(ex));
         }
     }
 

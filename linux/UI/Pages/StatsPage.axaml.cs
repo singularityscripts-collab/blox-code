@@ -133,8 +133,7 @@ public partial class StatsPage : UserControl
                 CornerRadius = new CornerRadius(played && ThemeManager.Style == AppStyle.Manual ? 2 : 0) };
             Res.BindBrush(bar, Border.BackgroundProperty, played ? "Brush.AccentFill" : "Brush.Border");
             // The whole column answers the pointer: a day of ten minutes is a very low bar.
-            var column = new Border { Child = bar, Background = Brushes.Transparent, Padding = Beside(i, days.Count, gap) };
-            ToolTip.SetTip(column, $"{day:ddd d MMM}: {(played ? GameHistory.Duration(time) : L.T("no play"))}");
+            var column = new DayColumn($"{day:ddd d MMM}: {(played ? GameHistory.Duration(time) : L.T("no play"))}") { Child = bar, Padding = Beside(i, days.Count, gap) };
             Grid.SetColumn(column, i);
             DayChart.Children.Add(column);
             if (named)

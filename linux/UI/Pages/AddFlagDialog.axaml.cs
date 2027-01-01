@@ -204,7 +204,7 @@ public partial class AddFlagDialog : Window
         catch (Exception ex)
         {
             Logger.Warn("AddFlagDialog::LoadFile", ex.Message);
-            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {ex.Message}"), "");
+            SetHint(JsonHint, JsonBox, L.F($"Couldn't read that file: {SafeFile.Explain(ex)}"), "");
         }
     }
 

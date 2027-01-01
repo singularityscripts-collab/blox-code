@@ -410,7 +410,7 @@ public partial class ModsPage : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Logger.Warn("ModsPage::Run", ex.Message);
-            MessageDialog.Show(_window, L.T("Couldn't change that mod"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't change that mod"), SafeFile.Explain(ex));
         }
         Refresh();
     }

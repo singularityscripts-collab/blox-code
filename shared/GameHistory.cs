@@ -12,6 +12,7 @@ public sealed class PlayedGame
     public string Name { get; set; } = "";
     public string? Creator { get; set; }
     public string? IconUrl { get; set; }
+    [JsonConverter(typeof(KnownOrDefault<ServerKind>))]
     public ServerKind Kind { get; set; }
     public DateTime JoinedAt { get; set; }
     public DateTime? LeftAt { get; set; }
@@ -29,7 +30,7 @@ public sealed class PlayedGame
 
     /// <summary>When the visit ended; while it goes on, <paramref name="now"/>.</summary>
     public DateTime EndAt(DateTime now) =>
-        LeftAt ?? (LastSeenAt is { } seen && now.ToUniversalTime() - seen > GameHistory.SeenGrace ? seen : now);
+        LeftAt ?? ((LastSeenAt ?? JoinedAt).ToUniversalTime() is var seen && now.ToUniversalTime() - seen > GameHistory.SeenGrace ? seen : now);
 }
 
 public sealed record PlayStats(TimeSpan Total, int Sessions, string? TopGame, TimeSpan TopGameTime);
@@ -94,12 +95,27 @@ public static class GameHistory
     /// The visits in a History.json. A damaged or hand-edited file can hold null entries or a
     /// missing name; those are dropped or filled in, never handed to the menu.
     /// </summary>
-    internal static List<PlayedGame> Parse(string json)
+    internal static List<PlayedGame> Parse(string json) => Parse(json, out _);
+
+    /// <param name="unread">How many couldn't be read. One of them isn't worth all the others.</param>
+    private static List<PlayedGame> Parse(string json, out int unread)
     {
-        var list = JsonSerializer.Deserialize<List<PlayedGame?>>(json, Options) ?? new();
-        var games = new List<PlayedGame>(list.Count);
-        foreach (var game in list)
+        using var document = JsonDocument.Parse(json);
+        unread = 0;
+        var games = new List<PlayedGame>();
+        if (document.RootElement.ValueKind == JsonValueKind.Null)
+            return games;
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new JsonException("not a list of visits");
+        foreach (var entry in document.RootElement.EnumerateArray())
         {
+            PlayedGame? game;
+            try { game = entry.Deserialize<PlayedGame>(Options); }
+            catch (JsonException)
+            {
+                unread++;
+                continue;
+            }
             if (game is null)
                 continue;
             if (string.IsNullOrWhiteSpace(game.Name))
@@ -117,7 +133,7 @@ public static class GameHistory
     {
         if (list.Any(g => g.PlaceId == session.PlaceId && g.JobId == session.JobId && g.JoinedAt.ToUniversalTime() == session.JoinedAt.ToUniversalTime()))
             return;   // Its log was read again from the start.
-        var known = game is null ? list.FirstOrDefault(g => g.PlaceId == session.PlaceId && g.Name != Unnamed(g.PlaceId)) : null;
+        var known = game is null ? list.FirstOrDefault(g => (g.PlaceId == session.PlaceId || (session.UniverseId is { } universe && g.UniverseId == universe)) && g.Name != Unnamed(g.PlaceId)) : null;
         list.Insert(0, new PlayedGame
         {
             PlaceId = session.PlaceId,
@@ -143,8 +159,11 @@ public static class GameHistory
             return;
         Update(list =>
         {
-            foreach (var entry in list.Where(g => g.PlaceId == session.PlaceId && (g.JobId == session.JobId || g.Name == Unnamed(g.PlaceId))))
-                (entry.UniverseId, entry.Name, entry.Creator, entry.IconUrl) = (game.UniverseId, game.Name, game.Creator, game.IconUrl ?? entry.IconUrl);
+            foreach (var entry in list.Where(g => g.PlaceId == session.PlaceId))
+                if (entry.JobId == session.JobId || entry.Name == Unnamed(entry.PlaceId))
+                    (entry.UniverseId, entry.Name, entry.Creator, entry.IconUrl) = (game.UniverseId, game.Name, game.Creator, game.IconUrl ?? entry.IconUrl);
+                else
+                    entry.UniverseId ??= game.UniverseId;   // From a version that didn't note it.
         });
     }
 
@@ -248,28 +267,83 @@ public static class GameHistory
     /// <summary>Takes a game off the recent ones until it is played again; the statistics keep its visits.</summary>
     public static void HideFromRecent(long placeId) => Update(list =>
     {
-        foreach (var game in list.Where(g => g.PlaceId == placeId))
-            game.Hidden = true;
+        var universes = Universes(list);
+        long game = GameOf(placeId, null, universes);
+        foreach (var visit in list.Where(g => GameOf(g.PlaceId, g.UniverseId, universes) == game))
+            visit.Hidden = true;
     });
 
-    public static void Clear() => Update(list =>
+    /// <returns>False when they are still there: the files couldn't be changed.</returns>
+    public static bool Clear() => Update(list =>
     {
         list.Clear();
         File.Delete(OlderPath);
     });
 
-    /// <summary>The latest visit of each game, newest first, without the ones taken off by hand.</summary>
-    public static List<PlayedGame> Recent(int count, List<PlayedGame>? history = null) =>
-        (history ?? Load()).GroupBy(g => g.PlaceId).Select(g => g.First()).Where(g => !g.Hidden).Take(count).ToList();
+    // ===== Games of several places =====
+
+    /// <summary>The game (Roblox's "universe") of each place, as far as these visits say. Older versions didn't always note it.</summary>
+    public static Dictionary<long, long> Universes(IEnumerable<PlayedGame> history)
+    {
+        var known = new Dictionary<long, long>();
+        foreach (var visit in history)
+            if (visit.UniverseId is { } universe)
+                known.TryAdd(visit.PlaceId, universe);
+        return known;
+    }
+
+    /// <summary>One number for all the places of a game. A place whose game isn't known is a game by itself, under zero so as not to be taken for a universe.</summary>
+    public static long GameOf(long placeId, long? universeId, IReadOnlyDictionary<long, long> universes) =>
+        universeId ?? (universes.TryGetValue(placeId, out long known) ? known : -placeId);
+
+    /// <summary>The place that opens the game of this visit again; see <see cref="EntryOf"/>.</summary>
+    public static long EntryPlace(PlayedGame game, IEnumerable<PlayedGame> history)
+    {
+        var all = history as IReadOnlyCollection<PlayedGame> ?? history.ToList();
+        var universes = Universes(all);
+        long wanted = GameOf(game.PlaceId, game.UniverseId, universes);
+        return EntryOf(all.Where(g => GameOf(g.PlaceId, g.UniverseId, universes) == wanted)) ?? game.PlaceId;
+    }
+
+    /// <summary>
+    /// The place by which the person last came into a game, given its visits: a game takes people on to its other
+    /// places by itself, and some of those let nobody in from outside.
+    /// </summary>
+    internal static long? EntryOf(IEnumerable<PlayedGame> visits)
+    {
+        PlayedGame? entry = null;
+        foreach (var visit in visits.OrderByDescending(g => g.JoinedAt.ToUniversalTime()))
+        {
+            bool tookOver = entry is not null && entry.JoinedAt.ToUniversalTime() - visit.EndAt(DateTime.UtcNow).ToUniversalTime() < TakesOver;
+            if (entry is null || tookOver || (entry.Kind == ServerKind.Reserved && visit.Kind != ServerKind.Reserved))
+                entry = visit;
+            else if (entry.Kind != ServerKind.Reserved)
+                break;
+        }
+        return entry?.PlaceId;
+    }
+
+    /// <summary>How long going from one place of a game to the next may take.</summary>
+    private static readonly TimeSpan TakesOver = TimeSpan.FromMinutes(2);
+
+    /// <summary>The latest visit of each game, newest first, without the ones taken off by hand. To play it again, see <see cref="EntryPlace"/>.</summary>
+    public static List<PlayedGame> Recent(int count, List<PlayedGame>? history = null)
+    {
+        history ??= Load();
+        var universes = Universes(history);
+        return history.GroupBy(g => GameOf(g.PlaceId, g.UniverseId, universes)).Select(g => g.First()).Where(g => !g.Hidden).Take(count).ToList();
+    }
 
     public static PlayStats Stats(TimeSpan window, List<PlayedGame>? history = null)
     {
         var now = DateTime.UtcNow;
         var since = now - window;
-        var visits = (history ?? Load()).Where(g => g.EndAt(now) > since).ToList();
+        history ??= Load();
+        var universes = Universes(history);
+        var visits = history.Where(g => g.EndAt(now) > since).ToList();
         TimeSpan Within(PlayedGame g) => g.EndAt(now) - (g.JoinedAt > since ? g.JoinedAt : since) is { Ticks: > 0 } t ? t : TimeSpan.Zero;
 
-        var top = visits.GroupBy(g => g.PlaceId)
+        var top = visits.GroupBy(g => GameOf(g.PlaceId, g.UniverseId, universes))
             .Select(g => (Name: g.First().Name, Time: g.Aggregate(TimeSpan.Zero, (sum, v) => sum + Within(v))))
             .OrderByDescending(g => g.Time)
             .FirstOrDefault();
@@ -306,11 +380,12 @@ public static class GameHistory
     public static string Ago(DateTime utc)
     {
         var age = DateTime.UtcNow - utc;
+        int days = (DateTime.Now.Date - utc.ToLocalTime().Date).Days;   // By the calendar: 40 hours ago may be the day before yesterday.
         return age.TotalMinutes < 2 ? L.T("just now")
             : age.TotalHours < 1 ? L.F($"{(int)age.TotalMinutes}m ago")
             : age.TotalDays < 1 ? L.F($"{(int)age.TotalHours}h ago")
-            : age.TotalDays < 2 ? L.T("yesterday")
-            : L.F($"{(int)age.TotalDays} days ago");
+            : days <= 1 ? L.T("yesterday")
+            : L.F($"{days} days ago");
     }
 
     /// <summary>
@@ -327,7 +402,13 @@ public static class GameHistory
         string text = SafeFile.ReadText(path);
         try
         {
-            return Parse(text);
+            var visits = Parse(text, out int unread);
+            if (unread > 0)
+            {
+                Logger.Warn("GameHistory::Update", $"{unread} visits in {Path.GetFileName(path)} can't be read; kept in {Path.GetFileName(path)}.corrupt");
+                File.Copy(path, path + ".corrupt", overwrite: true);
+            }
+            return visits;
         }
         catch (JsonException ex)
         {
@@ -337,18 +418,25 @@ public static class GameHistory
         }
     }
 
-    private static void Update(Action<List<PlayedGame>> change)
+    /// <returns>False when the change couldn't be made.</returns>
+    private static bool Update(Action<List<PlayedGame>> change)
     {
         using var gate = Store.CrossProcessLock(LockName, seconds: 5);
         try
         {
             var list = LoadForChange(FilePath);
+            string before = JsonSerializer.Serialize(list, Options);
             change(list);
-            SafeFile.WriteText(FilePath, JsonSerializer.Serialize(list, Options));
+            // With nothing new it isn't written: uninstalled in the middle of a game, the file would be back.
+            string after = JsonSerializer.Serialize(list, Options);
+            if (after != before)
+                SafeFile.WriteText(FilePath, after);
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Warn("GameHistory::Update", ex.Message);
+            return false;
         }
     }
 }

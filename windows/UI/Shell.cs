@@ -48,7 +48,7 @@ public static class Shell
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             Logger.Error("Shell::SaveReport", ex);
-            MessageDialog.Show(owner, L.T("Couldn't save the report"), ex.Message);
+            MessageDialog.Show(owner, L.T("Couldn't save the report"), SafeFile.Explain(ex));
         }
     }
 

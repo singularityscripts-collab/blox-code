@@ -175,7 +175,9 @@ public static partial class Updater
         HttpRequestException { StatusCode: { } status } => L.F($"GitHub answered with an error ({(int)status})."),
         HttpRequestException or TimeoutException or OperationCanceledException => L.T("GitHub didn't answer. Check your internet connection."),
         InvalidDataException or JsonException => L.T("What arrived doesn't match the release on GitHub, so it was thrown away."),
-        _ => ex.Message,
+        // The connection fell in the middle of the file.
+        HttpIOException or IOException { InnerException: System.Net.Sockets.SocketException } => L.T("The connection dropped halfway. Check your internet connection."),
+        _ => SafeFile.Explain(ex),
     };
 
     [GeneratedRegex(@"^v?\d{1,5}(\.\d{1,5}){1,2}$")]

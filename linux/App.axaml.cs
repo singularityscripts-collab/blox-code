@@ -199,6 +199,7 @@ public partial class App : Application
         window.Show();
         await Task.Delay(TimeSpan.FromSeconds(1));
         await MotionTest.RunAsync();
+        await PagesTest.RunAsync(window);
         int pages = 0;
         foreach (var language in new[] { AppLanguage.English, AppLanguage.Portuguese })
         foreach (var (nextStyle, nextTheme) in new[] { (AppStyle.Manual, AppTheme.Light), (AppStyle.Manual, AppTheme.Dark), (AppStyle.Fase, AppTheme.Dark), (AppStyle.Fase, AppTheme.Light),

@@ -59,13 +59,8 @@ public partial class MainWindow : Window
             if (!_reopening)
                 App.MenuClosed();
         };
-        Store.SettingsNotSaved += TellNotSaved;
-        Store.SettingsSaved += SavedAgain;
-        Closed += (_, _) =>
-        {
-            Store.SettingsNotSaved -= TellNotSaved;
-            Store.SettingsSaved -= SavedAgain;
-        };
+        Store.SaveProblemChanged += OnSaveProblem;
+        Closed += (_, _) => Store.SaveProblemChanged -= OnSaveProblem;
         JumpLists.Refresh();
         Loaded += async (_, _) => await TellOfChangedGamesAsync();
     }
@@ -75,16 +70,19 @@ public partial class MainWindow : Window
 
     private static bool _toldNotSaved;
 
-    private static void SavedAgain() => _toldNotSaved = false;
-
-    /// <summary>Once, not at every change: with a full disk none of them would be saved.</summary>
-    private void TellNotSaved() => Dispatcher.BeginInvoke(() =>
+    /// <summary>Once, not at every change: with a full disk none of them would be saved. It is told again if it comes back after being solved.</summary>
+    private void OnSaveProblem() => Dispatcher.BeginInvoke(() =>
     {
+        if (Store.SaveProblem is not { } problem)
+        {
+            _toldNotSaved = false;
+            return;
+        }
         if (_toldNotSaved)
             return;
         _toldNotSaved = true;
-        Tell(new Notice(L.T("Your changes weren't saved"),
-            L.T("The disk may be full, or another program is using the settings file. Blox Code tries again at your next change.")));
+        Tell(new Notice(L.T("Your settings aren't being saved"),
+            L.F($"{problem} What you change counts until Blox Code closes, and every change tries again to save it all.")));
     });
 
     /// <summary>A box hands over its text when it loses the focus, which closing with Alt+F4 doesn't do.</summary>

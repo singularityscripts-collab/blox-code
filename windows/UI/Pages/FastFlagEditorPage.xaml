@@ -95,9 +95,9 @@
                                 <!-- Value: a switch for booleans, a text box for everything else -->
                                 <Grid Grid.Column="2" Margin="12,0,0,0">
                                     <TextBox x:Name="ValueBox" Style="{StaticResource Input}" FontFamily="{StaticResource Font.Mono}" FontSize="13" MinHeight="36" Padding="10,0"
-                                             Text="{Binding Value}" Tag="{ui:Tr Text=value}" AutomationProperties.Name="{ui:Tr Text=Value}" />
+                                             Text="{Binding Value}" Tag="{ui:Tr Text=value}" AutomationProperties.Name="{Binding ValueName}" />
                                     <StackPanel x:Name="BoolPanel" Orientation="Horizontal" Margin="-4,0,0,0" Visibility="Collapsed">
-                                        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="{ui:Tr Text=Value}" />
+                                        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding BoolValue}" AutomationProperties.Name="{Binding ValueName}" />
                                         <TextBlock Text="{Binding Value}" Style="{DynamicResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Grid>

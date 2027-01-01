@@ -34,7 +34,7 @@ public partial class HomeManual : HomePage
         Games.Items.Clear();
         foreach (var game in games)
         {
-            var tile = new GameTile(game) { ContextMenu = MenuFor(game), Tag = game.Info.PlaceId };
+            var tile = new GameTile(game) { ContextMenu = MenuFor(game), Tag = game.Place };
             tile.Play += (_, _) => Play(game);
             Games.Items.Add(tile);
         }
@@ -44,7 +44,7 @@ public partial class HomeManual : HomePage
         LinkLabel.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
         ChooseTitle.Text = none ? L.T("Paste the game's link") : L.T("Choose the game");
         // The one that was chosen stays so; at first, the first one.
-        _chosen = games.FirstOrDefault(g => g.Info.PlaceId == _chosen?.Info.PlaceId) ?? games.FirstOrDefault();
+        _chosen = games.FirstOrDefault(g => g.Place == _chosen?.Place) ?? games.FirstOrDefault();
         ShowLink();
         Fit();
     }

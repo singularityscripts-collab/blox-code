@@ -143,7 +143,7 @@ public partial class NoteWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Logger.Warn("NoteWindow::Save", ex.Message);
-            StatusText.Text = L.F($"Couldn't save: {ex.Message}");
+            StatusText.Text = L.F($"Couldn't save: {SafeFile.Explain(ex)}");
             _save.Start();
         }
     }

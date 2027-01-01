@@ -146,7 +146,7 @@ public partial class AppearancePage : UserControl
         }
         catch (Exception ex)
         {
-            MessageDialog.Show(_window, L.T("Couldn't use that icon"), ex.Message);
+            MessageDialog.Show(_window, L.T("Couldn't use that icon"), SafeFile.Explain(ex));
         }
         RefreshIcon();
     }

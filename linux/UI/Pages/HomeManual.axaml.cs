@@ -37,7 +37,7 @@ public partial class HomeManual : HomePage
     protected override void ShowGames(IReadOnlyList<HomeGame> games, string week)
     {
         _week = week;
-        using var tiles = Motion.Rebuilding(Games.ItemsPanelRoot, t => (t as GameTile)?.Game.Info.PlaceId, new Vector(0, -8), travels: true);
+        using var tiles = Motion.Rebuilding(Games.ItemsPanelRoot, t => (t as GameTile)?.Game.Place, new Vector(0, -8), travels: true);
         Games.Items.Clear();
         foreach (var game in games)
         {
@@ -50,7 +50,7 @@ public partial class HomeManual : HomePage
         NoGames.IsVisible = none;
         ChooseTitle.Text = none ? L.T("Paste the game's link") : L.T("Choose the game");
         // The one that was chosen stays so; at first, the first one.
-        _chosen = games.FirstOrDefault(g => g.Info.PlaceId == _chosen?.Info.PlaceId) ?? games.FirstOrDefault();
+        _chosen = games.FirstOrDefault(g => g.Place == _chosen?.Place) ?? games.FirstOrDefault();
         ShowLink();
         Fit();
     }

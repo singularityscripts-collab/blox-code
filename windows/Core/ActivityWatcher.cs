@@ -80,6 +80,7 @@ public static class ActivityWatcher
         if (first && Store.Settings.RememberGames)
             GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
         using var cts = new CancellationTokenSource();
+        _ = Tools.LearnGamesAsync(http, cts.Token);
         void Stop()
         {
             try { cts.Cancel(); }

@@ -30,14 +30,15 @@ public static class JumpLists
     /// <summary>Pinned games first, then the latest played, then what the Start menu shortcuts do.</summary>
     public static List<JumpItem> Build(Settings settings, List<PlayedGame> history, string exe)
     {
-        var games = settings.PinnedGames.Select(p => (p.PlaceId, p.Name))
-            .Concat(GameHistory.Recent(MaxGames, history).Select(g => (g.PlaceId, g.Name)))
+        var universes = GameHistory.Universes(history);
+        var games = settings.PinnedGames.Select(p => (p.PlaceId, p.Name, Game: GameHistory.GameOf(p.PlaceId, p.UniverseId, universes)))
+            .Concat(GameHistory.Recent(MaxGames, history).Select(g => (PlaceId: GameHistory.EntryPlace(g, history), g.Name, Game: GameHistory.GameOf(g.PlaceId, g.UniverseId, universes))))
             .Where(g => g.PlaceId > 0 && g.Name.Length > 0)
-            .DistinctBy(g => g.PlaceId)
+            .DistinctBy(g => g.Game)
             .Take(MaxGames);
 
         var items = new List<JumpItem>();
-        foreach (var (placeId, name) in games)
+        foreach (var (placeId, name, _) in games)
             items.Add(Entry(GameHistory.PlainName(name), $"-player \"{GameShortcuts.LaunchLink(placeId)}\"", L.T("Games"), exe));
         items.Add(Entry(L.T("Play Roblox"), "-player", null, exe));
         items.Add(Entry(L.T("Open Studio"), "-studio", null, exe));

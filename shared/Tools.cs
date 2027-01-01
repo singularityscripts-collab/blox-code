@@ -184,6 +184,39 @@ public static class Tools
         data.Watched = saved.Watched.Concat(data.Watched).DistinctBy(w => w.PlaceId).ToList();
     });
 
+    /// <summary>
+    /// Timers and notes made from a pinned game, or by an older version, know only one place of their game. This finds
+    /// out which game it is, from the games played or from Roblox, so that they count in all its places. For
+    /// the process that watches the game, once, when it starts.
+    /// </summary>
+    public static async Task LearnGamesAsync(HttpClient http, CancellationToken ct)
+    {
+        static IEnumerable<GameItem> Unknown(ToolsData data) => data.Timers.Cast<GameItem>().Concat(data.Notes).Concat(data.Watched).Where(i => i.UniverseId is null);
+        try
+        {
+            var places = Unknown(Current).Select(i => i.PlaceId).Distinct().ToList();
+            if (places.Count == 0)
+                return;
+            var played = GameHistory.Universes(GameHistory.LoadAll());
+            var found = new Dictionary<long, long>();
+            foreach (long place in places)
+            {
+                long? universe = played.TryGetValue(place, out long known) ? known
+                    : Store.Settings.PinnedGames.FirstOrDefault(p => p.PlaceId == place)?.UniverseId ?? (await RobloxGames.GetAsync(http, place, null, ct))?.UniverseId;
+                if (universe is { } game)
+                    found[place] = game;
+            }
+            if (found.Count > 0)
+                Update(data =>
+                {
+                    foreach (var item in Unknown(data).ToList())
+                        if (found.TryGetValue(item.PlaceId, out long universe))
+                            item.UniverseId = universe;
+                });
+        }
+        catch (OperationCanceledException) { }
+    }
+
     /// <summary>Changes the file as it is now, whoever wrote it last. False when it couldn't be read or written.</summary>
     public static bool Update(Action<ToolsData> change)
     {

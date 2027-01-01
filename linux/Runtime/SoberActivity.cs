@@ -59,6 +59,7 @@ public static class SoberActivity
         // Visits of a run that ended with the PC: they stopped when they were last seen, not now.
         if (Store.Settings.RememberGames)
             GameHistory.CloseDangling(DateTime.UtcNow, onlyLost: true);
+        _ = Tools.LearnGamesAsync(http, ct);
         var parser = new ActivityParser();
         CancellationTokenSource? work = null;   // What is still being asked about the game open now.
         CancellationToken ForThisGame()

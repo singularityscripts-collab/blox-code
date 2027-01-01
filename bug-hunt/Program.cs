@@ -4539,6 +4539,28 @@ Check("C3", "mods já aplicados não são lidos de novo a cada abertura, e um tr
     Directory.Delete(dir, recursive: true);
 });
 
+Check("C7", "jogo de vários lugares: aparece uma vez no Início e na barra de tarefas, e abre por onde se entrou", () => Ui.Do(() =>
+{
+    FreshPc();
+    var now = DateTime.UtcNow;
+    PlayedGame Visit(long place, long? universe, int from, int to) =>
+        new() { PlaceId = place, UniverseId = universe, Name = $"Jogo {place}", JoinedAt = now.AddMinutes(-from), LeftAt = now.AddMinutes(-to) };
+    // The lobby took the person on to the map; another day the map was noted without its game.
+    var history = new List<PlayedGame> { Visit(12, 1, 20, 5), Visit(11, 1, 21, 20), Visit(50, 5, 60, 50), Visit(12, null, 300, 200) };
+
+    var shown = BloxCode.UI.Pages.HomePage.GamesToShow(Array.Empty<PinnedGame>(), history);
+    Expect(shown.Select(g => g.Place).SequenceEqual(new long[] { 11, 50 }), "sem fixar: " + string.Join(", ", shown.Select(g => g.Place)));
+    var pin = new PinnedGame { PlaceId = 11, Name = "Jogo 11" };
+    shown = BloxCode.UI.Pages.HomePage.GamesToShow(new[] { pin }, history);
+    Expect(shown.Select(g => (g.Place, g.Pinned)).SequenceEqual(new[] { (11L, true), (50L, false) }), "fixado: " + string.Join(", ", shown.Select(g => g.Place)));
+
+    var settings = new Settings { PinnedGames = { pin } };
+    var bar = JumpLists.Build(settings, history, @"C:\x\BloxCode.exe").Cast<System.Windows.Shell.JumpTask>().Select(t => t.Arguments).ToList();
+    Expect(bar.Count(a => a.Contains("placeId=11")) == 1 && bar.All(a => !a.Contains("placeId=12")), "barra: " + string.Join(" | ", bar));
+    var top = PlayStatsReport.Build(history, 7, now).TopGames;
+    Expect(top.Count == 2 && top[0].PlaceId == 11, "estatísticas: " + string.Join(", ", top.Select(g => g.PlaceId)));
+}));
+
 Check("C4", "configurações que não puderam ser gravadas: a pessoa fica sabendo, uma vez, até voltar a dar certo", () => Ui.Do(() =>
 {
     FreshPc();
