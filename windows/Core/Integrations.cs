@@ -10,9 +10,17 @@ namespace BloxCode.Core;
 /// </summary>
 public static class Integrations
 {
+    private const string LockName = "BloxCode-Integrations";
+
     /// <summary>Starts every configured program that isn't running yet. Never throws: one bad entry must not stop a launch.</summary>
     public static void StartAll()
     {
+        if (Store.Settings.Integrations.Count == 0)
+            return;
+        // Roblox reopened right away: the watcher of the last game may be closing them now. Its turn first;
+        // otherwise they would be taken for open here, and closed a moment later.
+        using var turn = Store.CrossProcessLock(LockName, seconds: 30);
+        Store.SaveState();   // Also brings what that watcher wrote.
         foreach (var app in Store.Settings.Integrations.ToList())
         {
             try
@@ -49,17 +57,23 @@ public static class Integrations
         }
     }
 
-    /// <summary>Closes the programs Blox Code started (politely first), once Roblox is closed.</summary>
+    /// <summary>Closes the programs Blox Code started (politely first), once Roblox is closed. Opened again meanwhile, it keeps the ones still open.</summary>
     public static void CloseAll()
     {
-        var started = Store.State.IntegrationProcesses.ToList();
-        if (started.Count == 0)
+        if (Store.State.IntegrationProcesses.Count == 0)
             return;
-        Store.State.IntegrationProcesses.Clear();
-        Store.SaveState();
-
+        using var turn = Store.CrossProcessLock(LockName, seconds: 30);
+        Store.SaveState();   // Another Blox Code may have opened or closed some.
+        var started = Store.State.IntegrationProcesses.ToList();
+        int done = 0;
         foreach (var entry in started)
         {
+            if (Optimizer.Pc.Processes(Optimizer.PlayerProcess).Count > 0)
+            {
+                Logger.Info("Integrations::Close", "Roblox is open again; leaving the rest for when it closes");
+                break;
+            }
+            done++;
             try
             {
                 using var process = Process.GetProcessById(entry.Pid);
@@ -67,7 +81,10 @@ public static class Integrations
                     continue;   // gone, or the ID now belongs to another program
                 Logger.Info("Integrations::Close", $"Closing {Path.GetFileName(entry.Path)} (PID {entry.Pid})");
                 if (!process.CloseMainWindow() || !process.WaitForExit(5000))
+                {
                     process.Kill();
+                    process.WaitForExit(2000);   // Still ending, it would pass for open to a launch waiting its turn.
+                }
             }
             catch (ArgumentException)
             {
@@ -78,6 +95,8 @@ public static class Integrations
                 Logger.Warn("Integrations::Close", $"PID {entry.Pid}: {ex.Message}");
             }
         }
+        Store.State.IntegrationProcesses = started.Skip(done).ToList();
+        Store.SaveState();
     }
 
     public static bool WantsWatcher => Store.Settings.Integrations.Any(i => i.CloseWithRoblox);
