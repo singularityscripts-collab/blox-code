@@ -38,13 +38,16 @@ internal static class Shore
         Promenade(s, 0, g, w);
     }
 
-    public static void Band(Scenery s, double w, double h)
+    public static void Band(Scenery s, double w, double h, double words)
     {
         double sea = h - 20;
         Sky(s, w, sea, .35);
-        s.Stars(w, 44, sea - 24, w * .5);   // Not behind the title and its words.
+        s.Stars(w, 44, sea - 24, Math.Max(w * .5, words + 8));   // Not behind the title and its words.
         s.Hills(w, sea, 36, 2, 110, "Scene.Hill1");
-        Sugarloaf(s, w - 380, sea, .42);
+        // Smaller in a low window, or it would stand behind the tabs; and none when the words need its place.
+        double scale = h < 140 ? .26 : .42;
+        if (words < w - 388 - 316 * scale)
+            Sugarloaf(s, w - 380, sea, scale);
         Sea(s, 0, w, sea, 20, double.NaN);
         if (h >= 140)   // Lower than that its leaves would be behind the window's buttons.
             Palm(s, w - 60, h, .5, 0);
