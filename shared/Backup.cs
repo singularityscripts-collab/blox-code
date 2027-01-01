@@ -106,12 +106,16 @@ public static class Backup
             if (Text(zip.GetEntry(ToolsEntry), MaxSettings) is { } saved)
                 tools = Tools.Parse(saved);
         }
-        catch (JsonException ex) { Logger.Warn("Backup::ReadPersonal", ex.Message); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException) { Logger.Warn("Backup::ReadPersonal", ex.Message); }
 
         var notes = new Dictionary<long, string>();
         foreach (var entry in zip.Entries.Where(e => e.FullName.StartsWith(NotesFolder, StringComparison.Ordinal) && e.FullName.EndsWith(".txt", StringComparison.Ordinal)).Take(MaxFiles))
-            if (long.TryParse(entry.FullName[NotesFolder.Length..^4], System.Globalization.NumberStyles.None, null, out long place) && place > 0 && Text(entry, MaxNote) is { Length: > 0 } text)
-                notes[place] = text.Length > GameNotes.MaxLength ? text[..GameNotes.MaxLength] : text;
+            try
+            {
+                if (long.TryParse(entry.FullName[NotesFolder.Length..^4], System.Globalization.NumberStyles.None, null, out long place) && place > 0 && Text(entry, MaxNote) is { Length: > 0 } text)
+                    notes[place] = text.Length > GameNotes.MaxLength ? text[..GameNotes.MaxLength] : text;
+            }
+            catch (InvalidDataException ex) { Logger.Warn("Backup::ReadPersonal", ex.Message); }
         return (visits, tools, notes);
     }
 
@@ -167,6 +171,12 @@ public static class Backup
             foreach (var entry in mods)
             {
                 string relative = entry.FullName.Replace('\\', '/')[ModsFolder.Length..];
+                // A name Linux takes and Windows doesn't ("b?.txt"): only that file is left out.
+                if (relative.Split('/').Any(part => part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+                {
+                    left++;
+                    continue;
+                }
                 string target = Path.GetFullPath(Path.Combine(root, relative));
                 if (!target.StartsWith(root, Paths.PathComparison) || relative.Contains(':')
                     || Runnable.Contains(Path.GetExtension(relative.TrimEnd('.', ' '))))
