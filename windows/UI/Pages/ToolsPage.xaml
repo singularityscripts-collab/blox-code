@@ -68,11 +68,11 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="What for" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
-                            <TextBox x:Name="TimerName" Style="{StaticResource Input}" Width="200" MaxLength="60" Tag="Shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" />
+                            <TextBox x:Name="TimerName" Style="{StaticResource Input}" Width="200" MaxLength="60" Tag="Shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" TextChanged="OnTimerTyped" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Minutes" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />
-                            <TextBox x:Name="TimerMinutes" Style="{StaticResource Input}" Width="104" MaxLength="4" Tag="e.g. 15" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" />
+                            <TextBox x:Name="TimerMinutes" Style="{StaticResource Input}" Width="104" MaxLength="4" Tag="e.g. 15" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" TextChanged="OnTimerTyped" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Count" Style="{StaticResource Text.Muted}" Margin="0,0,0,4" />

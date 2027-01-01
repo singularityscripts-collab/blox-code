@@ -77,6 +77,7 @@ public partial class ToolsPage : UserControl
             Add(report.Edge, report.Region is { } region ? L.F($"Roblox in {L.T(region.City)}") : "Roblox");
             CheckNumbers.IsVisible = CheckNumbers.Children.Count > 0;
             CheckResult.IsVisible = true;
+            Motion.Slide(CheckResult, new Vector(0, 8));
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -155,6 +156,7 @@ public partial class ToolsPage : UserControl
     private void RefreshTimers()
     {
         _timersShown = NextTimers();
+        using var rows = Motion.Rebuilding(TimerList, row => row.Tag, new Vector(12, 0));
         TimerList.Children.Clear();
         foreach (var timer in Tools.Current.Timers)
         {
@@ -191,35 +193,54 @@ public partial class ToolsPage : UserControl
 
     private void OnAddTimer(object? sender, RoutedEventArgs e)
     {
-        // An empty box may say null here, not "".
-        string name = (TimerName.Text ?? "").Trim(), every = (TimerMinutes.Text ?? "").Trim();
-        string? problem = _timerGame is null ? L.T("Choose the game first.")
-            : name.Length == 0 ? L.T("Say what the timer is for.")
-            : !int.TryParse(every, out int minutes) || minutes is < 1 or > Tools.MaxMinutes ? L.T("Write the minutes, from 1 to 1440.")
-            : null;
-        TimerProblem.Text = problem ?? "";
-        TimerProblem.IsVisible = problem is not null;
-        if (problem is not null || _timerGame is not { } game)
-            return;
-
-        var timer = new GameTimer
+        string name = (TimerName.Text ?? "").Trim();   // An empty box may say null here, not "".
+        if (_timerGame is not { } game)
+            Wrong(TimerGame, L.T("Choose the game first."));
+        else if (name.Length == 0)
+            Wrong(TimerName, L.T("Say what the timer is for."));
+        else if (!int.TryParse((TimerMinutes.Text ?? "").Trim(), out int minutes) || minutes is < 1 or > Tools.MaxMinutes)
+            Wrong(TimerMinutes, L.T("Write the minutes, from 1 to 1440."));
+        else
         {
-            PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game, Name = name,
-            Minutes = int.Parse(every), OnTheClock = CountsOnClock.IsChecked == true,
-        };
-        Change(d =>
-        {
-            if (Find(d, timer).Count == 0)
-                d.Timers.Add(timer);
-        });
-        TimerName.Text = TimerMinutes.Text = "";
-        RefreshTimers();
+            var timer = new GameTimer
+            {
+                PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game, Name = name,
+                Minutes = minutes, OnTheClock = CountsOnClock.IsChecked == true,
+            };
+            if (Find(Tools.Current, timer).Count > 0)
+            {
+                Wrong(TimerName, L.T("This timer is on the list already."));
+                return;
+            }
+            Change(d =>
+            {
+                if (Find(d, timer).Count == 0)
+                    d.Timers.Add(timer);
+            });
+            Wrong(null, "");
+            TimerName.Text = TimerMinutes.Text = "";
+            TimerName.Focus();   // For the next one.
+            RefreshTimers();
+        }
     }
+
+    /// <summary>What keeps the timer from being added, with the keyboard on what has to change.</summary>
+    private void Wrong(Control? at, string problem)
+    {
+        TimerProblem.Text = problem;
+        TimerProblem.IsVisible = at is not null;
+        Look.SetError(TimerName, at == TimerName);
+        Look.SetError(TimerMinutes, at == TimerMinutes);
+        at?.Focus();
+    }
+
+    private void OnTimerTyped(object? sender, TextChangedEventArgs e) => Look.SetError((TextBox)sender!, false);
 
     // ===== Notes =====
 
     private void RefreshNotes()
     {
+        using var rows = Motion.Rebuilding(NoteList, row => row.Tag, new Vector(12, 0));
         NoteList.Children.Clear();
         foreach (var note in Tools.Current.Notes)
         {
@@ -264,6 +285,7 @@ public partial class ToolsPage : UserControl
 
     private void RefreshWatched()
     {
+        using var rows = Motion.Rebuilding(WatchList, row => row.Tag, new Vector(12, 0));
         WatchList.Children.Clear();
         foreach (var game in Tools.Current.Watched)
             WatchList.Children.Add(Line(GameHistory.PlainName(game.Game),
@@ -318,12 +340,12 @@ public partial class ToolsPage : UserControl
         {
             toggle = new CheckBox { IsChecked = on, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             toggle.Theme = Res.Theme("Toggle");
-            AutomationProperties.SetName(toggle, switchName);
+            AutomationProperties.SetName(toggle, switchName.Contains(title) ? switchName : $"{title}: {switchName}");   // The notes' switches all do the same.
             ToolTip.SetTip(toggle, switchName);
             toggle.IsCheckedChanged += (_, _) => turn(toggle.IsChecked == true);
         }
 
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12), Tag = title };
         var says = label is null ? null : new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, -4, 0) }.Styled("Text.Muted");
         foreach (var piece in new Control?[] { remove, toggle, says, extra })
             if (piece is not null)
