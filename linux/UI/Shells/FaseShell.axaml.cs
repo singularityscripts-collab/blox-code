@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using BloxCode.Core;
 
 namespace BloxCode.Linux.UI;
@@ -26,7 +27,7 @@ public partial class FaseShell : ShellFrame
     private void FitMenu()
     {
         double width = Bounds.Width, height = Bounds.Height;
-        bool folded = width < 1240, narrow = width < 980, close = width < 1120, low = height is > 0 and < 600;
+        bool folded = width < 1300, narrow = width < 980, close = width < 1120, low = height is > 0 and < 600;
         Brand.Margin = new Thickness(narrow ? 24 : 40, 0, narrow ? 16 : 28, 0);
         foreach (var tab in Tabs)
         {
@@ -87,11 +88,24 @@ public partial class FaseShell : ShellFrame
     public override void ShowBand(PageBand? band)
     {
         Band.IsVisible = Sky.IsVisible = band is not null;
+        if (band is not null && ThemeManager.IsNewYear)
+            Greet();
         BandMascot.Mood = PageHost.Content is Pages.FastFlagsPage or Pages.FastFlagEditorPage or Pages.ToolsPage ? MascotMood.Work
             : PageHost.Content is Pages.StatsPage && GameHistory.Load().Count > 0 ? MascotMood.Happy : MascotMood.Idle;
         BandTitle.Text = band?.Title ?? "";
         BandIntro.Text = band?.Description ?? "";
     }
+
+    /// <summary>On New Year's Eve each page opens with one small firework, away from its title.</summary>
+    private void Greet() => Dispatcher.UIThread.Post(() =>
+    {
+        if (!Band.IsVisible || Bounds.Width < 980)
+            return;
+        Fireworks.Sky.Ground = Sky.Bounds.Height - 20;
+        Fireworks.Refresh();
+        Fireworks.Sky.Launch(Math.Floor(Bounds.Width * .72), 64, Burst.Ring);
+        Fireworks.Refresh();
+    }, DispatcherPriority.Loaded);
 
     public override void SetMaximized(bool maximized) => SetMaximized(MaximizeButton, MaximizeIcon, maximized);
 }

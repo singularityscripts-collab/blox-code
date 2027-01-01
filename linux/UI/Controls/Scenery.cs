@@ -21,15 +21,26 @@ internal sealed class Scenery
             _dc.DrawRectangle(_paint(brush), null, new Rect(x, y, w, h));
     }
 
+    public void Fill(double x, double y, double w, double h, IBrush brush)
+    {
+        if (w > 0 && h > 0)
+            _dc.DrawRectangle(brush, null, new Rect(x, y, w, h));
+    }
+
+    /// <summary>One of the palette's colours, to mix others from.</summary>
+    public Color Colour(string brush) => (_paint(brush) as ISolidColorBrush)?.Color ?? Colors.Magenta;
+
     /// <summary>The next of a repeatable row of numbers, from 0 to <paramref name="below"/> - 1.</summary>
-    private static int Next(ref uint seed, int below)
+    internal static int Next(ref uint seed, int below)
     {
         seed = seed * 1664525 + 1013904223;
         return (int)((seed >> 16) % (uint)below);
     }
 
     /// <summary>A round thing made of squares <paramref name="u"/> wide.</summary>
-    public void Blob(double cx, double cy, double rx, double ry, double u, string brush)
+    public void Blob(double cx, double cy, double rx, double ry, double u, string brush) => Blob(cx, cy, rx, ry, u, _paint(brush));
+
+    public void Blob(double cx, double cy, double rx, double ry, double u, IBrush brush)
     {
         for (double y = -ry; y < ry; y += u)
         {
@@ -126,6 +137,11 @@ internal sealed class Scenery
     /// <summary>A piece of ground in the air, <paramref name="tall"/> high without the two steps under it.</summary>
     public void Isle(double x, double y, double width, double tall, uint seed)
     {
+        if (ThemeManager.IsNewYear)
+        {
+            Shore.Isle(this, x, y, width, tall);
+            return;
+        }
         double inset = width >= 150 ? 12 : 8;
         Fill(x, y, width, tall, "Scene.Soil");
         Fill(x, y + tall - 4, width, 4, "Scene.SoilShade");
@@ -171,6 +187,8 @@ public enum SceneKind
     Opening,
     /// <summary>Only the tufts that hang from the grass, over a page that scrolls.</summary>
     Tufts,
+    /// <summary>The strip of grass itself, over those tufts.</summary>
+    Turf,
 }
 
 /// <summary>The level's scenery behind something. Drawn once for each size and theme, never by a timer.</summary>
@@ -224,6 +242,11 @@ public sealed class SceneView : ThemedElement
             return;
         var s = new Scenery(dc, Paint);
         using var clip = dc.PushClip(new Rect(0, 0, w, h));
+        if (ThemeManager.IsNewYear)
+        {
+            NewYear(s, w, h, g);
+            return;
+        }
         switch (Kind)
         {
             case SceneKind.Home:
@@ -283,7 +306,41 @@ public sealed class SceneView : ThemedElement
             case SceneKind.Tufts:
                 s.Tufts(0, 0, w);
                 break;
+
+            case SceneKind.Turf:
+                s.Fill(0, 0, w, h, "Scene.Grass1");
+                break;
         }
+    }
+
+    /// <summary>The same places by the sea (see <see cref="Shore"/>).</summary>
+    private void NewYear(Scenery s, double w, double h, double g)
+    {
+        switch (Kind)
+        {
+            case SceneKind.Home:
+                Shore.Home(s, w, h, g, Sun);
+                break;
+            case SceneKind.Band:
+                Shore.Band(s, w, h);
+                break;
+            case SceneKind.Opening:
+                Shore.Opening(s, w, h, g, Grown);
+                break;
+            case SceneKind.Turf:
+                Shore.Promenade(s, 0, 0, w);
+                break;
+            case SceneKind.Tufts:   // The lower half of the same strip.
+                Shore.Promenade(s, 0, -8, w);
+                break;
+        }
+        if (double.IsNaN(Free) || Kind is not (SceneKind.Home or SceneKind.Opening))
+            return;
+        var bubble = Paint("Scene.Speck");
+        double edge = Kind == SceneKind.Home ? 32 : 16;
+        Shore.Bubbles(s, 4, g + 32, edge - 4, h - g - 40, 2, 5, bubble);
+        Shore.Bubbles(s, w - edge, g + 32, edge - 4, h - g - 40, 2, 8, bubble);
+        Shore.Bubbles(s, edge, Free, w - 2 * edge, FreeEnd - Free, (int)(w / 120), 9, bubble);
     }
 }
 
@@ -316,6 +373,16 @@ public sealed class SoilLayer : ThemedElement
         dc.DrawRectangle(fill, null, new Rect(0, 0, w, h));
         var s = new Scenery(dc, Paint);
         uint seed = (uint)(31 + Index * 17);
+        if (ThemeManager.IsNewYear)
+        {
+            var light = BitMascot.Frozen(BitMascot.Mix(fill.Color, Colors.White, .12));
+            if (Index > 0)
+                Shore.Swell(s, w, Index, fill, BitMascot.Frozen(BitMascot.Mix(fill.Color, Colors.White, .3)));
+            int some = (int)Math.Clamp(h / 110, 1, 3);
+            Shore.Bubbles(s, 4, 24, 28, h - 32, some, seed, light);
+            Shore.Bubbles(s, w - 40, 24, 28, h - 32, some, seed + 3, light);
+            return;
+        }
         if (Index > 0)
             s.Jagged(0, w, seed, fill);
         var stone = BitMascot.Frozen(BitMascot.Mix(fill.Color, Colors.Black, .16));

@@ -52,6 +52,7 @@
     <Grid x:Name="Rows" Background="{DynamicResource Brush.Bg}" RowDefinitions="Auto,8,*,40">
         <Grid Background="{DynamicResource Scene.Sky1}" RowDefinitions="52,Auto">
             <ui:SceneView x:Name="Sky" Grid.RowSpan="2" Kind="Band" IsVisible="False" />
+            <ui:FireworkSky x:Name="Fireworks" Grid.RowSpan="2" IsVisible="{Binding #Sky.IsVisible}" />
             <!-- The window is dragged by its top -->
             <Border x:Name="TitleBar" Background="Transparent" />
             <DockPanel LastChildFill="False" KeyboardNavigation.TabNavigation="Local">
@@ -95,7 +96,7 @@
                            FontWeight="Medium" Foreground="{DynamicResource Brush.OnFrame}" />
             </DockPanel>
         </Grid>
-        <Rectangle Grid.Row="1" Fill="{DynamicResource Scene.Grass1}" />
+        <ui:SceneView Grid.Row="1" Kind="Turf" />
         <ContentControl x:Name="Host" Grid.Row="2" Focusable="False" />
         <!-- Hangs over whatever scrolls under it -->
         <ui:SceneView x:Name="Tufts" Grid.Row="2" Kind="Tufts" Height="8" VerticalAlignment="Top" />

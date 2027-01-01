@@ -92,6 +92,10 @@ public static class SelfTest
                 Store.Load();
                 Expect(Store.Settings.Style == AppStyle.Fase, "Fase do Bit survived");
                 Expect(Store.Settings.Accent == AccentColor.Sky, "button colour survived");
+                Store.Settings.Style = AppStyle.Virada;
+                Store.SaveSettings();
+                Store.Load();
+                Expect(Store.Settings.Style == AppStyle.Virada, "Virada do Ano survived");
                 Store.Settings.Style = AppStyle.Manual;
                 Store.Settings.Accent = AccentColor.Mint;
                 Store.SaveSettings();

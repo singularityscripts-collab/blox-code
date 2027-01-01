@@ -21,7 +21,15 @@ public partial class AppearancePage : UserControl
         Localizer.Apply(this);
         StyleManual.Content = new StylePreview(AppStyle.Manual);
         StyleFase.Content = new StylePreview(AppStyle.Fase);
-        (Store.Settings.Style == AppStyle.Fase ? StyleFase : StyleManual).IsChecked = true;
+        StyleVirada.Content = new StylePreview(AppStyle.Virada);
+        (Store.Settings.Style switch
+        {
+            AppStyle.Fase => StyleFase,
+            AppStyle.Virada => StyleVirada,
+            _ => StyleManual,
+        }).IsChecked = true;
+        if (ThemeManager.IsNewYear)
+            ThemeRow.Description = L.T("Dark is midnight, light is the first sunrise of the year. System follows your desktop's light or dark setting.");
         ThemeSystem.IsChecked = Store.Settings.Theme == AppTheme.System;
         ThemeLight.IsChecked = Store.Settings.Theme == AppTheme.Light;
         ThemeDark.IsChecked = Store.Settings.Theme == AppTheme.Dark;
@@ -42,7 +50,7 @@ public partial class AppearancePage : UserControl
     {
         if (_syncing || sender is not RadioButton { IsChecked: true } picked)
             return;
-        Store.Settings.Style = picked == StyleFase ? AppStyle.Fase : AppStyle.Manual;
+        Store.Settings.Style = picked == StyleVirada ? AppStyle.Virada : picked == StyleFase ? AppStyle.Fase : AppStyle.Manual;
         Store.SaveSettings();
         // After this click is over: the page it was on goes away.
         Dispatcher.UIThread.Post(() =>
@@ -58,6 +66,8 @@ public partial class AppearancePage : UserControl
         foreach (var accent in Enum.GetValues<AccentColor>())
         {
             string name = accent == AccentColor.Mint ? L.T("The style's own colour") : L.T(accent.ToString());
+            if (ThemeManager.IsNewYear)
+                name = NewYear.Brings(accent, NewYear.Year(NewYear.Now()));
             var ring = new StyleBox
             {
                 Width = 32, Height = 32, Background = Brushes.Transparent, BorderThickness = 2, Padding = new Thickness(5),

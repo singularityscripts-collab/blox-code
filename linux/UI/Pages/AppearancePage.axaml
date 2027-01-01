@@ -44,8 +44,9 @@
                     <ui:Flow ui:RowsPanel.Wide="True" Gap="12">
                         <RadioButton x:Name="StyleManual" Theme="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" IsCheckedChanged="OnStyleChanged" />
                         <RadioButton x:Name="StyleFase" Theme="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" IsCheckedChanged="OnStyleChanged" />
+                        <RadioButton x:Name="StyleVirada" Theme="{StaticResource StyleChoice}" AutomationProperties.Name="New Year's Eve" IsCheckedChanged="OnStyleChanged" />
                     </ui:Flow>
-                    <ui:SettingRow ui:RowsPanel.Wide="True" Title="Theme" Description="System follows your desktop's light or dark setting.">
+                    <ui:SettingRow x:Name="ThemeRow" ui:RowsPanel.Wide="True" Title="Theme" Description="System follows your desktop's light or dark setting.">
                         <ui:SettingRow.Actions>
                             <ui:Flow>
                                 <RadioButton x:Name="ThemeSystem" Theme="{DynamicResource Segment}" GroupName="Theme" Content="System" IsCheckedChanged="OnThemeChanged" />

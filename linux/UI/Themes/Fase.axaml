@@ -224,6 +224,8 @@
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type ui:Section}" TargetType="ui:Section">
+        <!-- The top of a layer goes over the one above it -->
+        <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="Background" Value="{DynamicResource Brush.Depth3}" />
         <Setter Property="Template">
             <ControlTemplate>
