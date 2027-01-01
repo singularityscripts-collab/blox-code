@@ -15,6 +15,8 @@ recebe cada versão automaticamente na próxima vez que abrir.
 
 ### Consertado
 
+Alguns assuntos já apareceram em versões antigas. Aqui são casos que ainda escapavam.
+
 - **Programas que abrem com o Roblox** ganham tempo para fechar sozinhos, e os que mostram uma janela (perguntando se você
   quer salvar, por exemplo) não são mais fechados à força. Uma gravação não se perde mais assim.
 - **Atualização do Roblox durante o jogo** baixa devagar, para não atrapalhar a internet, e termina quando você para.
