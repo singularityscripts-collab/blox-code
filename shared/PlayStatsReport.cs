@@ -1,6 +1,6 @@
 namespace BloxCode.Core;
 
-/// <summary>Time in one game over a period.</summary>
+/// <summary>Time in one game over a period, in all its places; <paramref name="PlaceId"/> is the one to open it by.</summary>
 public sealed record GameTime(long PlaceId, string Name, string? IconUrl, TimeSpan Time, int Sessions);
 
 /// <summary>Everything the Stats page shows for a period.</summary>
@@ -50,12 +50,13 @@ public static class PlayStatsReport
             }
         }
 
+        var universes = GameHistory.Universes(all);
         var top = visits
-            .GroupBy(v => v.Game.PlaceId)
+            .GroupBy(v => GameHistory.GameOf(v.Game.PlaceId, v.Game.UniverseId, universes))
             .Select(g =>
             {
                 var latest = g.OrderByDescending(v => v.Game.JoinedAt).First().Game;
-                return new GameTime(g.Key, latest.Name, latest.IconUrl, g.Aggregate(TimeSpan.Zero, (sum, v) => sum + (v.End - v.Start)), g.Count());
+                return new GameTime(GameHistory.EntryOf(g.Select(v => v.Game)) ?? latest.PlaceId, latest.Name, latest.IconUrl, g.Aggregate(TimeSpan.Zero, (sum, v) => sum + (v.End - v.Start)), g.Count());
             })
             .OrderByDescending(g => g.Time)
             .ToList();

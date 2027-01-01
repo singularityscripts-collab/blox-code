@@ -87,7 +87,9 @@ public partial class ServerBrowserWindow : Window
             string problem = ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests }
                 ? L.T("Roblox asked us to slow down. Try again in a minute.")
                 : ex is OperationCanceledException ? L.T("Roblox took too long to answer. Try again.")
-                : L.F($"Couldn't get the servers: {ex.Message}");
+                : ex is HttpRequestException { StatusCode: { } status } ? L.F($"Roblox answered with an error ({(int)status}). Try again in a while.")
+                : ex is HttpRequestException or IOException ? L.T("No connection. Check your internet and try again.")
+                : L.T("Roblox's answer didn't make sense. Try again in a while.");
             // With servers already listed the message goes below them, and "Load more" is the way to try again.
             (_servers.Count == 0 ? StatusText : NoteText).Text = problem;
             RetryButton.IsVisible = _servers.Count == 0;
@@ -127,7 +129,7 @@ public partial class ServerBrowserWindow : Window
         };
         DockPanel.SetDock(join, Dock.Right);
         string count = L.F($"{server.Playing} / {server.MaxPlayers} players");
-        AutomationProperties.SetName(join, $"{L.T("Join")}, {count}");   // Which of them, for who hears a list of "Join".
+        AutomationProperties.SetName(join, $"{L.T("Join")}, {count}" + (server.Ping is { } ms ? $", {ms} ms" : ""));   // Which of them, for who hears a list of "Join".
 
         // Players, as a number and a thin bar of how full it is.
         var players = new StackPanel

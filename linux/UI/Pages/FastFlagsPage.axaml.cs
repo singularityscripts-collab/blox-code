@@ -184,7 +184,7 @@ public partial class FastFlagsPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("FastFlagsPage::Export", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't export"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't export"), SafeFile.Explain(ex));
         }
     }
 
@@ -213,7 +213,7 @@ public partial class FastFlagsPage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("FastFlagsPage::Import", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't import"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't import"), SafeFile.Explain(ex));
         }
     }
 

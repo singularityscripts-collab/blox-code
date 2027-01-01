@@ -126,11 +126,12 @@ public static partial class FastFlagValidator
     /// </summary>
     public static Dictionary<string, string> ParseJson(string text)
     {
+        int above = text[..^text.TrimStart().Length].Count(c => c == '\n');
         text = text.Trim().TrimEnd(',');
         if (!text.StartsWith('{'))
             text = "{" + text + "}";
 
-        using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        using var doc = Parse(text, above);
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
             throw new JsonException(L.T("Expected an object of flag names and values."));
 
@@ -147,5 +148,18 @@ public static partial class FastFlagValidator
             flags[prop.Name.Trim()] = Normalize(prop.Name.Trim(), value);
         }
         return flags;
+    }
+
+    /// <summary>The system explains a mistake in English and in bytes; the line is what helps to find it.</summary>
+    private static JsonDocument Parse(string text, int linesAbove)
+    {
+        try
+        {
+            return JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        }
+        catch (JsonException ex) when (ex.LineNumber is { } line)
+        {
+            throw new JsonException(L.F($"the mistake is on line {line + 1 + linesAbove}, or just before it"), ex);
+        }
     }
 }

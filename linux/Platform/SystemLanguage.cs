@@ -15,8 +15,16 @@ public static class SystemLanguage
         L.Use(language != AppLanguage.System ? language
             : IsPortuguese(Environment.GetEnvironmentVariable) ? AppLanguage.Portuguese : AppLanguage.English);
         var culture = L.IsPortuguese ? Portuguese() : CultureInfo.InvariantCulture;
-        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
+        Current.NumberFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
+        Current.DateTimeFormat = (DateTimeFormatInfo)culture.DateTimeFormat.Clone();
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = Current;
     }
+
+    /// <summary>
+    /// One culture for good, whose formats change with the language: a culture set while a click is handled
+    /// is gone when the click ends, and the pages opened later would still have the days of the old language.
+    /// </summary>
+    private static readonly CultureInfo Current = (CultureInfo)CultureInfo.InvariantCulture.Clone();
 
     /// <summary>LANGUAGE is a list by preference, and only counts when the locale isn't plain C.</summary>
     internal static bool IsPortuguese(Func<string, string?> variable)

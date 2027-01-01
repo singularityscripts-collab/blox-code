@@ -44,7 +44,7 @@ public partial class HomeFase : HomePage
     {
         _week = week;
         // Pinned or unpinned just now, not only on another part.
-        var flags = _games.Where(g => g.Pinned).Select(g => g.Info.PlaceId).ToList();
+        var flags = _games.Where(g => g.Pinned).Select(g => g.Place).ToList();
         _games = games;
         int parts = Math.Max(1, (games.Count + InSight - 1) / InSight);
         _part = Math.Min(_part, parts - 1);
@@ -54,7 +54,7 @@ public partial class HomeFase : HomePage
         Isles.Children.Clear();
         foreach (var game in games.Skip(_part * InSight).Take(InSight))
         {
-            var isle = new GameIsle(game, IsLoaded && flags.Contains(game.Info.PlaceId) != game.Pinned) { ContextFlyout = MenuFor(game) };
+            var isle = new GameIsle(game, IsLoaded && flags.Contains(game.Place) != game.Pinned) { ContextFlyout = MenuFor(game) };
             isle.Click += (_, _) => Play(game);
             Isles.Children.Add(isle);
         }
@@ -250,7 +250,7 @@ public sealed class GameIsle : Button
         AutomationProperties.SetName(this, L.F($"Play {game.Name}"));
     }
 
-    public long? Place => _game?.Info.PlaceId;
+    public long? Place => _game?.Place;
     public bool Pinned => _game?.Pinned == true;
 
     /// <summary>The picture's side, the island's width and height, and how large its name is.</summary>

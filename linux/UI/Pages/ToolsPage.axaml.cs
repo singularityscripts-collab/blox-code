@@ -83,7 +83,7 @@ public partial class ToolsPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("ToolsPage::Check", ex);
-            (CheckTitle.Text, CheckAdvice.Text) = (L.T("The test didn't finish"), ex.Message);
+            (CheckTitle.Text, CheckAdvice.Text) = (L.T("The test didn't finish"), SafeFile.Explain(ex));
             CheckNumbers.Children.Clear();
             CheckResult.IsVisible = true;
         }
@@ -104,9 +104,12 @@ public partial class ToolsPage : UserControl
     /// <summary>The games played lately, under the button, and a way to bring any other one.</summary>
     private void ChooseGame(Button button, Action<GameNote> chosen)
     {
-        var games = Store.Settings.PinnedGames.Select(p => new GameNote { PlaceId = p.PlaceId, Game = p.Name })
-            .Concat(GameHistory.Recent(12).Select(g => new GameNote { PlaceId = g.PlaceId, UniverseId = g.UniverseId, Game = g.Name }))
-            .GroupBy(g => g.PlaceId).Select(g => g.FirstOrDefault(x => x.UniverseId is not null) ?? g.First()).Take(14).ToList();
+        var history = GameHistory.Load();
+        var universes = GameHistory.Universes(history);
+        long? Known(long place, long? universe) => universe ?? (universes.TryGetValue(place, out long known) ? known : null);
+        var games = Store.Settings.PinnedGames.Select(p => new GameNote { PlaceId = p.PlaceId, UniverseId = Known(p.PlaceId, p.UniverseId), Game = p.Name })
+            .Concat(GameHistory.Recent(12, history).Select(g => new GameNote { PlaceId = g.PlaceId, UniverseId = Known(g.PlaceId, g.UniverseId), Game = g.Name }))
+            .GroupBy(g => GameHistory.GameOf(g.PlaceId, g.UniverseId, universes)).Select(g => g.First()).Take(14).ToList();
 
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, VerticalOffset = 6 };
         foreach (var game in games)
@@ -246,6 +249,7 @@ public partial class ToolsPage : UserControl
         {
             string first = GameNotes.FirstLine(note.PlaceId);
             var open = new Button { Content = L.T("Open"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }.Styled("Button.Secondary");
+            AutomationProperties.SetName(open, L.F($"Open the notes of {GameHistory.PlainName(note.Game)}"));
             open.Click += (_, _) => NoteWindow.Show(note);
             NoteList.Children.Add(Line(GameHistory.PlainName(note.Game), first.Length > 0 ? first : L.T("Nothing written yet"), note.OpenOnJoin,
                 L.T("Open by itself, over the game, when you join"),
@@ -256,13 +260,16 @@ public partial class ToolsPage : UserControl
 
     private void OnNewNote(object? sender, RoutedEventArgs e) => ChooseGame((Button)sender!, game =>
     {
-        Change(d =>
-        {
-            if (d.Notes.All(n => n.PlaceId != game.PlaceId))
-                d.Notes.Insert(0, game);
-        });
+        // Another place of a game that has notes opens the ones it has.
+        var note = Tools.Current.Notes.FirstOrDefault(n => n.PlaceId == game.PlaceId) ?? Tools.Current.Notes.FirstOrDefault(n => n.IsFor(game.PlaceId, game.UniverseId));
+        if (note is null)
+            Change(d =>
+            {
+                if (d.Notes.All(n => n.PlaceId != game.PlaceId))
+                    d.Notes.Insert(0, game);
+            });
         RefreshNotes();
-        NoteWindow.Show(game);
+        NoteWindow.Show(note ?? game);
     });
 
     private async void DeleteNote(GameNote note)
@@ -274,7 +281,7 @@ public partial class ToolsPage : UserControl
         try { GameNotes.Delete(note.PlaceId); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't delete the notes"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't delete the notes"), SafeFile.Explain(ex));
             return;
         }
         Change(d => d.Notes.RemoveAll(n => n.PlaceId == note.PlaceId));
@@ -306,7 +313,7 @@ public partial class ToolsPage : UserControl
         }
         Change(d =>
         {
-            if (d.Watched.All(w => w.PlaceId != game.PlaceId))
+            if (!d.Watched.Any(w => w.IsFor(game.PlaceId, game.UniverseId)))
                 d.Watched.Insert(0, new WatchedGame { PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game });
         });
         RefreshWatched();

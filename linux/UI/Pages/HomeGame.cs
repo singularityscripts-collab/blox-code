@@ -10,6 +10,9 @@ namespace BloxCode.Linux.UI.Pages;
 /// <summary>A game on Home, with what is said about it.</summary>
 public sealed record HomeGame(PlayedGame Info, bool Pinned)
 {
+    /// <summary>The place that opens it: the one that was pinned, or by which it was last entered. The last visit may have ended in another.</summary>
+    public long Place { get; init; } = Info.PlaceId;
+
     public string Name { get; } = ShortName(Info.Name);
 
     /// <summary>Without emoji and without the news some games put before their name: "[UPDATE] Blox Fruits" is "Blox Fruits".</summary>

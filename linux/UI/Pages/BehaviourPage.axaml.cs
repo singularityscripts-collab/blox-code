@@ -79,8 +79,10 @@ public partial class BehaviourPage : UserControl
     {
         if (await MessageDialog.AskAsync(_window, L.T("Clear your game history?"), L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone."), L.T("Clear"), L.T("Cancel"), danger: true))
         {
-            GameHistory.Clear();
-            RefreshHistory(cleared: true);
+            bool cleared = GameHistory.Clear();
+            RefreshHistory(cleared);
+            if (!cleared)
+                await MessageDialog.ShowAsync(_window, L.T("Couldn't clear the history"), L.T("Another program is using the file, or it can't be changed. Try again in a moment."));
         }
     }
 
@@ -129,7 +131,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Register", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), SafeFile.Explain(ex));
         }
         await RefreshInstallAsync();
     }
@@ -144,7 +146,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Reinstall", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), SafeFile.Explain(ex));
         }
         await RefreshInstallAsync();
         _window.RefreshFooter();
@@ -185,7 +187,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Backup", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't save the backup"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't save the backup"), SafeFile.Explain(ex));
         }
         BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
     }
@@ -222,7 +224,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::Restore", ex);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't restore the backup"), ex.Message);
+            await MessageDialog.ShowAsync(_window, L.T("Couldn't restore the backup"), SafeFile.Explain(ex));
         }
         BackupButton.IsEnabled = RestoreButton.IsEnabled = true;
     }
@@ -240,7 +242,7 @@ public partial class BehaviourPage : UserControl
         catch (Exception ex)
         {
             Logger.Error("BehaviourPage::ExportDiagnostics", ex);
-            ReportRow.Description = L.F($"Couldn't export: {ex.Message}");
+            ReportRow.Description = L.F($"Couldn't export: {SafeFile.Explain(ex)}");
         }
         Motion.Say(ReportRow);
         ReportButton.IsEnabled = true;

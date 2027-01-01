@@ -50,7 +50,7 @@ public static class SafeFile
                     File.Move(temp, path, overwrite: true);
                     return;
                 }
-                catch (Exception ex) when (IsHeld(ex) && attempt < attempts)
+                catch (Exception ex) when (IsHeld(ex) && attempt < attempts && !new FileInfo(path).IsReadOnly)   // Waiting won't change that.
                 {
                     Thread.Sleep(Between);
                 }
@@ -98,6 +98,19 @@ public static class SafeFile
         if (file.Exists && file.IsReadOnly)
             file.IsReadOnly = false;
     }
+
+    /// <summary>What went wrong with a file, in words for the person at the screen: the system's own are in English and about paths.</summary>
+    public static string Explain(Exception ex) => ex switch
+    {
+        // ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL; on Linux the number is errno: ENOSPC and EDQUOT.
+        IOException when (OperatingSystem.IsWindows() ? ex.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) : ex.HResult is 28 or 122)
+            => L.T("There is no room left on the disk."),
+        // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
+        IOException when OperatingSystem.IsWindows() && ex.HResult is unchecked((int)0x80070020) or unchecked((int)0x80070021)
+            => L.T("Another program is holding the file."),
+        UnauthorizedAccessException => L.T("The file, or the folder it is in, can't be changed. It may be read-only."),
+        _ => ex.Message,
+    };
 
     /// <summary>Windows says "access denied" too when the file to replace is open somewhere.</summary>
     private static bool IsHeld(Exception ex) => ex is IOException and not (FileNotFoundException or DirectoryNotFoundException) or UnauthorizedAccessException;
