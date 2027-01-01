@@ -7,12 +7,14 @@ Detalhes de cada sistema, da atualização automática e de como publicar uma ve
 - **Tela inicial** como a do Bloxstrap: ao abrir o Blox Code, escolha **Launch Roblox** (com o
   preset gráfico, os mods e as flags atuais) ou **Configure Blox Code**. `-menu` abre direto as
   configurações.
-- Dois estilos à escolha em Aparência, cada um claro e escuro: **Manual de montar** (um
+- Três estilos à escolha em Aparência, cada um claro e escuro: **Manual de montar** (um
   manual de instruções impresso, em Archivo) e **Fase do Bit** (uma fase de jogo em pixels, em Jersey
   e Rubik). As cores ficam em `UI/Themes/<Estilo>.Light|Dark.xaml`, fontes e formas em
   `UI/Themes/<Estilo>.xaml`, a montagem dos controles em `UI/Themes/Styles.xaml` e a moldura com o menu
   em `UI/Shells`.
-  No Linux são os mesmos dois, em `linux/UI/Themes`. As animações dá para desligar.
+  A **Virada do Ano** é a Fase do Bit com outra paleta e outro cenário (`Shore`); o que se mexe e o que se
+  clica no céu dela fica em `shared/NewYearSky.cs`, e as datas e palavras em `shared/NewYear.cs`.
+  No Linux são os mesmos três, em `linux/UI/Themes`. As animações dá para desligar.
 - Os links `roblox://` voltam para o Blox Code sozinhos quando o Roblox oficial (ou o Sober, no
   Linux) os toma de volta numa atualização.
   Cole um link de jogo ou um place ID na Home e aperte Enter.

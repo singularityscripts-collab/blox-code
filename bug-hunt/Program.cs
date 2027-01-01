@@ -3953,7 +3953,7 @@ Check("N6", "a janela na Virada: a lua, o Bit e as palavras respondem, e o campo
             window.Close();
         }
         catch (Exception ex) { error = ex; }
-        finally { Store.Settings.Style = AppStyle.Manual; }
+        finally { Store.Settings.Style = AppStyle.Manual; System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
     }) { IsBackground = true };
     ui.SetApartmentState(ApartmentState.STA);
     ui.Start();
