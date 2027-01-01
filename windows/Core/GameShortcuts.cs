@@ -22,14 +22,33 @@ public static class GameShortcuts
             fileName = $"Place {placeId}";
         if (fileName.Length > 80)
             fileName = fileName[..80].Trim();
-        string lnk = Path.Combine(folder ?? Paths.Desktop, fileName + ".lnk");
+        string lnk = FreePath(folder ?? Paths.Desktop, fileName, placeId);
 
         string? icon = iconUrl is null ? null : await SaveIconAsync(http, placeId, iconUrl);
         // The installed copy when there is one, so the shortcut keeps working after this exe moves.
         string target = File.Exists(Paths.Application) ? Paths.Application : Paths.Process;
-        ShellLink.Create(lnk, target, $"-player \"{LaunchLink(placeId)}\"", L.F($"Play {name} with Blox Code"), icon);
+        ShellLink.Create(lnk, target, Arguments(placeId), L.F($"Play {name} with Blox Code"), icon);
         Logger.Info("GameShortcuts::Create", $"{lnk} -> place {placeId}");
         return lnk;
+    }
+
+    private static string Arguments(long placeId) => $"-player \"{LaunchLink(placeId)}\"";
+
+    /// <summary>"Obby.lnk", or "Obby (2).lnk" when that is a shortcut to something else: many games share a name.</summary>
+    private static string FreePath(string folder, string fileName, long placeId)
+    {
+        for (int n = 1; ; n++)
+        {
+            string path = Path.Combine(folder, (n == 1 ? fileName : $"{fileName} ({n})") + ".lnk");
+            if (!File.Exists(path))
+                return path;
+            try
+            {
+                if (ShellLink.Read(path).Arguments == Arguments(placeId))
+                    return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }   // Not one of ours.
+        }
     }
 
     /// <summary>Deletes the shortcuts made here from the desktop: without Blox Code they open nothing. Says how many.</summary>
