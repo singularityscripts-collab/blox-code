@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using BloxCode.Core;
@@ -62,6 +63,7 @@ public partial class BehaviourPage : UserControl
     {
         ClearHistoryButton.IsEnabled = !cleared && GameHistory.Load().Count > 0;
         ClearHistoryButton.Content = cleared ? L.T("Cleared") : L.T("Clear");
+        AutomationProperties.SetName(ClearHistoryButton, cleared ? L.T("Cleared") : L.T("Clear the game history"));
     }
 
     private void OnToggle(object? sender, RoutedEventArgs e)

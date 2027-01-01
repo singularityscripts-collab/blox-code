@@ -108,7 +108,7 @@ public static class SafeFile
         // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
         IOException when OperatingSystem.IsWindows() && ex.HResult is unchecked((int)0x80070020) or unchecked((int)0x80070021)
             => L.T("Another program is holding the file."),
-        UnauthorizedAccessException => L.T("The file, or the folder it is in, can't be changed. It may be read-only."),
+        UnauthorizedAccessException => L.T("The file or its folder is protected against changes."),
         _ => ex.Message,
     };
 

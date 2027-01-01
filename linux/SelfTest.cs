@@ -801,7 +801,7 @@ public static class SelfTest
                     Store.SaveSettings();
                     if (!OperatingSystem.IsWindows())
                         return;   // A read-only file doesn't stop a rename there.
-                    Expect(Store.SaveProblem == L.T("The file, or the folder it is in, can't be changed. It may be read-only.") && told == 1, $"{Store.SaveProblem} ({told})");
+                    Expect(Store.SaveProblem == L.T("The file or its folder is protected against changes.") && told == 1, $"{Store.SaveProblem} ({told})");
                     Store.SaveSettings();
                     Expect(told == 1, "the same problem is said once");
                     File.SetAttributes(Paths.SettingsFile, FileAttributes.Normal);
