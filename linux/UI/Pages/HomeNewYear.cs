@@ -131,10 +131,10 @@ public partial class HomeFase
         PlaceBalloon();
     }
 
-    /// <summary>The words that do something, typed anywhere but in a box.</summary>
+    /// <summary>The words that do something, typed anywhere but in a box, and the code of the arrows, from anywhere.</summary>
     private void OnSecretKey(object? sender, KeyEventArgs e)
     {
-        if (e.Source is TextBox || _listening?.FocusManager?.GetFocusedElement() is TextBox || (e.KeyModifiers & ~KeyModifiers.Shift) != 0)
+        if ((e.KeyModifiers & ~KeyModifiers.Shift) != 0)
             return;
         char key = e.Key switch
         {
@@ -150,7 +150,9 @@ public partial class HomeFase
         if (key == '\0')
             return;
         int year = NewYear.Year(NewYear.Now());
-        switch (_words.Type(key, NewYear.Now()))
+        var found = _words.Type(key, NewYear.Now(), inBox: e.Source is TextBox || _listening?.FocusManager?.GetFocusedElement() is TextBox);
+        e.Handled = _words.IsInCode;
+        switch (found)
         {
             case Secret.Fireworks or Secret.Year when !Fireworks.Sky.Grand:
                 Say(L.F($"Happy {year}!"));

@@ -3,6 +3,13 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.22.1 — O segredo das setas
+
+### Consertado
+
+- **Virada do Ano:** um dos segredos do Início, o que usa as setas do teclado, não funcionava, porque elas levavam para o
+  campo do link. Agora funciona de qualquer lugar do Início.
+
 ## 1.22.0 — Feliz Ano Novo!
 
 ### Novo estilo: Virada do Ano

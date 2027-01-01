@@ -3980,6 +3980,10 @@ Check("N2", "as palavras secretas valem no fim do que foi digitado, uma vez cada
     Expect(Type(words, "2027") == Secret.Year && Type(words, "2026") == Secret.LastYear && Type(words, "2028") == Secret.None, "anos");
     Expect(Type(words, "\u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192ba") == Secret.Gold, "código");
     Expect(Type(words, new string('a', 5000)) == Secret.None, "digitar muito");
+    Secret Box(string text) => text.Select(c => words.Type(c, now, inBox: true)).ToList().Last();
+    Expect(Box("uvas") == Secret.None && Box("fogos") == Secret.None && Box("bba") == Secret.None && !words.IsInCode, "na caixa, palavra é só palavra");
+    Expect(Box("\u2191\u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192") == Secret.None && words.IsInCode && Box("ba") == Secret.Gold, "o código dentro da caixa");
+    Expect(Type(words, "\u2191\u2191") == Secret.None && !words.IsInCode, "duas setas ainda andam pela tela");
 });
 
 Check("N3", "o céu: doze uvas chamam a meia-noite, sete ondas chamam os fogos, e clicar sem parar não enche a memória", () =>
@@ -4142,6 +4146,60 @@ Check("N6", "a janela na Virada: a lua, o Bit e as palavras respondem, e o campo
     }
 }));
 
+Check("N7", "o código das setas vale na tela de verdade: a seta para baixo não leva para o campo do link, e quem já está nele também consegue", () => Ui.Do(() =>
+{
+    try
+    {
+        Store.Settings.Style = AppStyle.Virada;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+        foreach (string start in new[] { "PlayButton", "LinkInput" })
+        {
+            var window = Ui.Hidden(new BloxCode.UI.MainWindow("Home"));
+            var page = window.Shell.PageHost.Content;
+            T Part<T>(string name) => (T)page.GetType().GetField(name, inside)!.GetValue(page)!;
+            var said = Part<System.Windows.Controls.TextBlock>("BalloonText");
+            var link = Part<System.Windows.Controls.TextBox>("LinkInput");
+            var source = System.Windows.PresentationSource.FromVisual(window)!;
+            // The whole way a key goes, with what the arrows do to the keyboard's place.
+            void Press(params System.Windows.Input.Key[] keys)
+            {
+                foreach (var key in keys)
+                {
+                    foreach (var way in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.PreviewKeyUpEvent })
+                        System.Windows.Input.InputManager.Current.ProcessInput(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = way });
+                    Ui.Settle();
+                }
+            }
+            var first = Part<System.Windows.Controls.Control>(start);
+            first.Focus();
+            Expect(System.Windows.Input.Keyboard.FocusedElement == first, $"a preparação falhou: {System.Windows.Input.Keyboard.FocusedElement}");
+            var (up, down, left, right) = (System.Windows.Input.Key.Up, System.Windows.Input.Key.Down, System.Windows.Input.Key.Left, System.Windows.Input.Key.Right);
+            Press(up, up, down, down, left, right, left, right, System.Windows.Input.Key.B, System.Windows.Input.Key.A);
+            Expect(said.Text == "A golden Bit, for a golden year!", $"de {start}: \"{said.Text}\", o teclado parou em {System.Windows.Input.Keyboard.FocusedElement}");
+            Expect(link.Text == "", $"escreveu \"{link.Text}\" no campo");
+
+            // Words written in the box are only words.
+            said.Text = "";
+            link.Focus();
+            Press(System.Windows.Input.Key.U, System.Windows.Input.Key.V, System.Windows.Input.Key.A, System.Windows.Input.Key.S);
+            Expect(said.Text == "", "o campo do link soltou a festa");
+
+            // Seven clicks on Bit, where he is.
+            var bit = Part<BloxCode.UI.BitMascot>("Bit");
+            var middle = bit.TranslatePoint(new System.Windows.Point(bit.ActualWidth / 2, bit.ActualHeight / 2), window);
+            Expect(window.InputHitTest(middle) == bit, $"o clique no Bit cai em {window.InputHitTest(middle)}");
+            for (int i = 0; i < 7; i++)
+                bit.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.UIElement.MouseLeftButtonDownEvent });
+            Expect(said.Text.StartsWith("Seven waves"), said.Text);
+            window.Close();
+        }
+    }
+    finally
+    {
+        Store.Settings.Style = AppStyle.Manual;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+    }
+}));
 // In a group of its own, which shares the one App a program may have.
 Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () => Ui.Do(() =>
 {

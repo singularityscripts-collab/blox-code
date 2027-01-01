@@ -72,12 +72,29 @@ public sealed class SecretWords
 {
     public const char Up = '↑', Down = '↓', Left = '←', Right = '→';
 
+    private const string Code = "↑↑↓↓←→←→ba";
+
     private string _typed = "";
 
+    /// <summary>
+    /// The last key went on with the code of the arrows, far enough to be no accident: it does nothing else, or the
+    /// arrows would take the keyboard all over the page meanwhile.
+    /// </summary>
+    public bool IsInCode { get; private set; }
+
     /// <summary>One more key. Without spaces in any word: with a button selected, a space presses it.</summary>
-    public Secret Type(char key, DateTime now)
+    /// <param name="inBox">Typed in a text box, where words are only words. The code still counts: nobody writes with arrows.</param>
+    public Secret Type(char key, DateTime now, bool inBox = false)
     {
-        _typed += char.ToLowerInvariant(key);
+        key = char.ToLowerInvariant(key);
+        int done = Enumerable.Range(1, Code.Length).LastOrDefault(n => (_typed + key).EndsWith(Code[..n], StringComparison.Ordinal));
+        IsInCode = done > 2;
+        if (inBox && done == 0)
+        {
+            _typed = "";
+            return Secret.None;
+        }
+        _typed += key;
         if (_typed.Length > 24)
             _typed = _typed[^24..];
         int year = NewYear.Year(now);
@@ -85,7 +102,7 @@ public sealed class SecretWords
             : Is("uvas") || Is("grapes") ? Secret.Midnight
             : Is($"{year}") ? Secret.Year
             : Is($"{year - 1}") ? Secret.LastYear
-            : Is("↑↑↓↓←→←→ba") ? Secret.Gold
+            : Is(Code) ? Secret.Gold
             : Secret.None;
         if (found != Secret.None)
             _typed = "";
