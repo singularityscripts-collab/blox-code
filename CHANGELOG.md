@@ -3,6 +3,38 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.22.0 — Feliz Ano Novo!
+
+### Novo estilo: Virada do Ano
+
+- **O Início vira uma praia na noite da virada,** com fogos no céu, o Pão de Açúcar, o mar, o calçadão e o Bit de chapéu
+  de festa. No escuro é meia-noite; no claro, o primeiro nascer do sol do ano. Escolha em **Aparência**.
+- **No dia 31 de dezembro** o céu faz a contagem para a meia-noite, e na hora certa começa o show.
+- **Tem surpresas escondidas.** Clique no céu, na lua, no mar e no Bit, e experimente digitar umas palavras no Início.
+- Quem desligou as animações em Aparência continua sem movimento.
+
+### Consertado
+
+- **Histórico:** uma visita curta, em que você sai antes de o nome do jogo chegar, não se perde mais.
+- **Programas que abrem com o Roblox** não fecham mais quando você reabre o Roblox logo em seguida.
+- **Modo de energia:** se não der para voltar ao de antes, o Blox Code tenta de novo depois, em vez de esquecer.
+- **Backup:** um arquivo com nome que o Windows não aceita, ou um histórico estragado, não para mais a restauração.
+- **Atalho de um jogo** não apaga mais outro atalho com o mesmo nome.
+- **Discord:** trocar rápido de jogo não mostra mais o jogo anterior.
+- **Foto do jogo** que não carregou de primeira é pedida de novo.
+- **Outro Blox Code aberto como administrador** não causa mais erro.
+- **Linux:** as animações não ficam mais paradas depois de você trocar de janela.
+
+### Interface
+
+- **Cronômetros:** o campo que falta preencher fica marcado, e um cronômetro repetido é avisado.
+- **Opções do Roblox:** arrastar um controle grava uma vez só, quando você para.
+- **Reinstalar o Roblox na próxima abertura** agora pode ser desfeito.
+- **Perguntas que não dão para desfazer** começam no Cancelar.
+- **Avisos** não somem com o mouse em cima deles, e Esc fecha uma anotação.
+- **Editor de Fast Flags:** a flag nova aparece na tela, e apagar uma avisa.
+- **Sobre:** botão para ler as novidades da versão também no Windows.
+- **Leitor de tela e teclado:** mais botões dizem a que se referem, e os resultados são lidos em voz alta.
 ## 1.21.1 — Jogos que passavam batido, e muitos ajustes
 
 ### Consertado
