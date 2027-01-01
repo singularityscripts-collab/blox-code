@@ -251,7 +251,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             await downloads.WaitAsync(failed.Token);
             try
             {
-                await DownloadPackage(versionGuid, package, bytes => Progress(index, bytes, L.F($"Downloading {package.Name}")),
+                await DownloadPackage(http, versionGuid, package, bytes => Progress(index, bytes, L.F($"Downloading {package.Name}")),
                     bytes => rate.Add(bytes, clock.Elapsed), failed.Token);
             }
             finally
@@ -327,9 +327,11 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
     /// <summary>The wait after the first failure; twice that after the second, and so on. The tests don't wait.</summary>
     public static TimeSpan RetryDelay { get; set; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>One package into the download cache, whole and checked.</summary>
     /// <param name="onBytes">How much of the package is here so far.</param>
     /// <param name="onNetwork">How much just came over the network.</param>
-    private async Task DownloadPackage(string versionGuid, Package package, Action<long> onBytes, Action<long> onNetwork, CancellationToken ct)
+    /// <param name="pace">At most this many bytes a second; null for as fast as it comes.</param>
+    public static async Task DownloadPackage(HttpClient http, string versionGuid, Package package, Action<long> onBytes, Action<long> onNetwork, CancellationToken ct, long? pace = null)
     {
         const string ident = "Bootstrapper::DownloadPackage";
 
@@ -405,6 +407,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
                     var buffer = new byte[1 << 16];
                     long reported = read;
+                    var clock = Stopwatch.StartNew();
                     int n;
                     while ((n = await source.ReadAsync(buffer, stall.Token)) > 0)
                     {
@@ -417,6 +420,12 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                             onNetwork(read - reported);
                             onBytes(read);
                             reported = read;
+                        }
+                        // Left unread, the rest waits at Roblox's servers, and the line is free for the game.
+                        if (pace is { } most && TimeSpan.FromSeconds((double)(read - had) / most) - clock.Elapsed is { Ticks: > 0 } early)
+                        {
+                            await Task.Delay(early, ct);
+                            stall.CancelAfter(StallTimeout);
                         }
                     }
                     onBytes(read);

@@ -89,6 +89,9 @@ public static class ActivityWatcher
         // There even when turned off: it can be turned on in the middle of the game. It connects when there is something to show.
         using var discord = Updater.DiscordAppId is { } appId ? new DiscordRpc(appId) : null;
         bool tookOver = false;
+        // A Roblox update that came out meanwhile is fetched while you play, slowly (on a weak PC, once you stop).
+        using var playing = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+        var fetching = Optimizer.DownloadsWait ? Task.FromResult(false) : PrefetchAsync(http, whilePlaying: true, playing.Token);
         using var probe = new SessionProbe();
         var optimizer = new PlaySession(launchedAt) { Probe = probe.Sample };
 
@@ -131,29 +134,38 @@ public static class ActivityWatcher
             {
                 try { await discord.SetActivityAsync(null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
             }
-            // On a weak PC the next Roblox waited for the game to end. Still giving way: to a newer
-            // watcher (the token) and to any launch that starts.
-            if (!tookOver && Optimizer.DownloadsWait)
-                await PrefetchAfterPlayingAsync(http, cts.Token);
+            // The line is free now: what is missing of the next Roblox comes at full speed.
+            playing.Cancel();
+            if (!await fetching && !tookOver)
+                await PrefetchAsync(http, whilePlaying: false, cts.Token);
             stopWait.Unregister(null);
             gate.Release();
             Logger.Info(ident, tookOver ? "Handed over to a newer launch" : "Stopped");
         }
     }
 
-    private static async Task PrefetchAfterPlayingAsync(HttpClient http, CancellationToken stop)
+    /// <summary>Gives way to a newer watcher (the token) and to any launch that starts, which goes on from where it was.</summary>
+    /// <returns>Whether there is nothing left to fetch.</returns>
+    private static async Task<bool> PrefetchAsync(HttpClient http, bool whilePlaying, CancellationToken stop)
     {
-        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        var download = Prefetch.RunAsync(http, ended.Token);
         try
         {
+            if (whilePlaying)
+                await Task.Delay(Prefetch.Delay, stop);
+            using var ended = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            var download = Prefetch.RunAsync(http, ended.Token, whilePlaying: whilePlaying);
             while (await Task.WhenAny(download, Task.Delay(1000, CancellationToken.None)) != download)
                 if (LaunchGate.IsTaken(LaunchGate.Launch))
                     ended.Cancel();
             await download;
+            return true;
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { Logger.Warn("ActivityWatcher::Prefetch", ex.Message); }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            Logger.Warn("ActivityWatcher::Prefetch", ex.Message);
+            return false;
+        }
     }
 
     /// <summary>One run of the watcher: a follower per player log, and the sessions they report.</summary>
@@ -179,17 +191,7 @@ public static class ActivityWatcher
         public async Task RunAsync(CancellationToken ct)
         {
             var started = DateTime.UtcNow;
-            // A Roblox update that came out meanwhile is fetched while you play, once per run (on a weak PC, once you stop).
-            if (!Optimizer.DownloadsWait) _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await Task.Delay(Prefetch.Delay, ct);
-                    await Prefetch.RunAsync(http, ct);
-                }
-                catch (OperationCanceledException) { }
-                catch (Exception ex) { Logger.Warn("ActivityWatcher::Prefetch", ex.Message); }
-            }, ct);
+
             try
             {
                 while (true)

@@ -2849,9 +2849,7 @@ Check("Y3", "pacote do Roblox preso por um antivírus na hora de conferir é bai
     using var http = new HttpClient(new Answers(_ => new HttpResponseMessage { Content = new ByteArrayContent(content) }));
     var held = new FileStream(package.DownloadPath, FileMode.Open, FileAccess.Read, FileShare.None);
     var letGo = Task.Run(async () => { await Task.Delay(700); held.Dispose(); });
-    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-    Action<long> nothing = _ => { };
-    ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, nothing, nothing, CancellationToken.None })!).GetAwaiter().GetResult();
+    Bootstrapper.DownloadPackage(http, "version-00000000000000aa", package, _ => { }, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
     letGo.Wait();
     Expect(File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não baixou");
     File.Delete(package.DownloadPath);
@@ -3081,7 +3079,6 @@ Check("Z5", "download que cai continua de onde parou, e um pedaço estragado com
     byte[] content = new byte[3_000_000];
     new Random(5).NextBytes(content);
     string sum = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content));
-    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
     Directory.CreateDirectory(Paths.Downloads);
     (long Sent, int Asked, long Last, Exception? Error) Run(Package package, Func<HttpRequestMessage, int, (long From, long Length, bool Ranged)> answer, bool other = false)
     {
@@ -3098,10 +3095,9 @@ Check("Z5", "download que cai continua de onde parou, e um pedaço estragado com
                 body.Headers.ContentRange = new(from, content.Length - 1, content.Length);
             return reply;
         }));
-        Action<long> here = b => last = b, network = _ => { };
         try
         {
-            ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, here, network, CancellationToken.None })!).GetAwaiter().GetResult();
+            Bootstrapper.DownloadPackage(http, "version-00000000000000aa", package, b => last = b, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
             return (sent, asked, last, null);
         }
         catch (Exception ex) { return (sent, asked, last, ex); }
@@ -4433,6 +4429,61 @@ Check("C1", "programa que pergunta se quer salvar, ou demora salvando, não é e
             using (process)
                 if (!process.HasExited)
                     process.Kill();
+    }
+});
+
+Check("C2", "o próximo Roblox vem devagar enquanto se joga, para ao ser desligado, e depois continua de onde parou", () =>
+{
+    Store.Load();
+    var (version, pace) = (Store.State.VersionGuid, Prefetch.Pace);
+    byte[] content = new byte[3 << 20];
+    new Random(7).NextBytes(content);
+    var package = new Package("RobloxApp.zip", Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content)), content.Length, content.Length);
+    string part = package.DownloadPath + ".part";
+    long sent = 0;
+    using var http = new HttpClient(new Answers(request =>
+    {
+        string path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("versionStudio", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("version-012732894899482c") };
+        if (path.Contains("client-version", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("{\"version\":\"0.1\",\"clientVersionUpload\":\"version-00000000000000c2\"}", System.Text.Encoding.UTF8, "application/json") };
+        if (path.EndsWith("rbxPkgManifest.txt", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent($"v0\n{package.Name}\n{package.Signature}\n{content.Length}\n{content.Length}\n") };
+        int from = (int)(request.Headers.Range?.Ranges.Single().From ?? 0);
+        sent += content.Length - from;
+        var body = new ByteArrayContent(content, from, content.Length - from);
+        if (from > 0)
+            body.Headers.ContentRange = new(from, content.Length - 1, content.Length);
+        return new HttpResponseMessage(from > 0 ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = body };
+    }));
+    try
+    {
+        Store.State.VersionGuid = "version-0000000000000001";
+        Store.Settings.PrefetchUpdates = true;
+        Prefetch.Pace = 1 << 20;
+        var run = Task.Run(() => Prefetch.RunAsync(http, CancellationToken.None, whilePlaying: true));
+        Expect(SpinWait.SpinUntil(() => File.Exists(part), TimeSpan.FromSeconds(10)), "não começou");
+        Thread.Sleep(1000);
+        Expect(!run.IsCompleted, "baixou tudo de uma vez, no meio do jogo");
+        Store.Settings.PrefetchUpdates = false;
+        Expect(run.Wait(3000) && run.Result == 0, "desligado no meio do jogo, continuou baixando");
+        long came = new FileInfo(part).Length;
+        Expect(came is > 200_000 and < 2_500_000, $"{came:N0} bytes em cerca de um segundo, com o limite de um milhão");
+
+        // The game is over.
+        Store.Settings.PrefetchUpdates = true;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        sent = 0;
+        Expect(Prefetch.RunAsync(http, CancellationToken.None).GetAwaiter().GetResult() == 1 && File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não terminou depois do jogo");
+        Expect(sent == content.Length - came && !File.Exists(part), $"começou de novo: pediu {sent:N0} de {content.Length:N0} bytes");
+        Expect(Prefetch.RunAsync(http, CancellationToken.None).GetAwaiter().GetResult() == 0, "baixou de novo o que já estava no cache");
+    }
+    finally
+    {
+        (Store.State.VersionGuid, Prefetch.Pace) = (version, pace);
+        File.Delete(package.DownloadPath);
+        File.Delete(part);
     }
 });
 
