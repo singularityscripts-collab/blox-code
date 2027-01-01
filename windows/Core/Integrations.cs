@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace BloxCode.Core;
 
 /// <summary>
-/// Programs that open together with Roblox (OBS, a FPS counter, a macro tool) and, if wanted, close
+/// Programs that open together with Roblox (OBS, an FPS counter, a macro tool) and, if wanted, close
 /// when the last Roblox window does, like Bloxstrap's custom integrations. A program that is already
 /// open isn't started twice, and only the copies Blox Code started are ever closed: each is
 /// remembered by process ID and start time, so a reused ID never closes someone else's program.

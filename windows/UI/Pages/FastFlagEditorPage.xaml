@@ -62,7 +62,7 @@
                 <ItemsControl.Template>
                     <ControlTemplate TargetType="ItemsControl">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False">
-                            <ItemsPresenter />
+                            <ItemsPresenter x:Name="Rows" />
                         </ScrollViewer>
                     </ControlTemplate>
                 </ItemsControl.Template>
@@ -105,7 +105,7 @@
                                 <TextBlock Grid.Column="3" Text="{Binding KindText}" Style="{DynamicResource Text.Muted}" Margin="12,0,0,0" VerticalAlignment="Center" />
 
                                 <Button Grid.Column="4" Style="{StaticResource Button.Ghost}" Content="&#xE74D;" FontFamily="{StaticResource Font.Icons}"
-                                        Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip="{ui:Tr Text=Delete}" AutomationProperties.Name="{ui:Tr Text=Delete}" />
+                                        Width="36" Padding="0" HorizontalAlignment="Right" Click="OnDeleteRow" ToolTip="{ui:Tr Text=Delete}" AutomationProperties.Name="{Binding DeleteName}" />
 
                                 <TextBlock x:Name="ErrorText" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Error}" Style="{DynamicResource Text.Muted}"
                                            Foreground="{DynamicResource Brush.Danger}" Margin="0,4,0,2" Visibility="Collapsed" />

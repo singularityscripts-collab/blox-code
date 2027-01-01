@@ -16,6 +16,7 @@ public partial class ToastWindow : Window
 
     private readonly string? _copy;
     private readonly Action? _run;
+    private bool _leaving;
 
     private ToastWindow(Notice notice)
     {
@@ -34,10 +35,20 @@ public partial class ToastWindow : Window
 
         _hide = new DispatcherTimer { Interval = notice.Stay ?? TimeSpan.FromSeconds(acts ? 12 : 7) };
         _hide.Tick += (_, _) => FadeOut();
+        // Not while the pointer is on it: somebody is reading, or on the way to its button.
+        MouseEnter += (_, _) => _hide.Stop();
+        MouseLeave += (_, _) =>
+        {
+            if (!_leaving)
+                _hide.Start();
+        };
         SourceInitialized += (_, _) => MakeNonActivating();
         Loaded += (_, _) =>
         {
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            if (Motion.Enabled)
+                BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            else
+                Opacity = 1;
             _hide.Start();
         };
     }
@@ -73,6 +84,12 @@ public partial class ToastWindow : Window
     private void FadeOut()
     {
         _hide.Stop();
+        _leaving = true;
+        if (!Motion.Enabled)
+        {
+            Close();
+            return;
+        }
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(260));
         fade.Completed += (_, _) => Close();
         BeginAnimation(OpacityProperty, fade);
@@ -99,7 +116,7 @@ public partial class ToastWindow : Window
             return;
         }
         ActionButton.Content = L.T("Copied");
-        // A moment to read "Copied", then out of the way.
+        // A moment to read "Copied", then out of the way, with the pointer still on the button too.
         _hide.Stop();
         _hide.Interval = TimeSpan.FromSeconds(1.5);
         _hide.Start();

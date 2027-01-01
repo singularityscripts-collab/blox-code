@@ -3955,6 +3955,7 @@ Check("A20", "o atalho de um jogo não apaga o de outro com o mesmo nome", () =>
     Expect(ShellLink.Read(theirs).Target.EndsWith("notepad.exe", StringComparison.OrdinalIgnoreCase), "trocou um atalho da pessoa");
 });
 
+const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
 // ---------- N: the New Year's Eve style and what is hidden in it ----------
 Check("N1", "a virada: qual ano, a contagem só no dia 31, e o primeiro jogo só em janeiro", () =>
 {
@@ -4084,128 +4085,239 @@ Check("N5", "todas as paletas têm as mesmas cores", () =>
         Expect(Keys(name) == first, name);
 });
 
-Check("N6", "a janela na Virada: a lua, o Bit e as palavras respondem, e o campo do link não solta fogos", () =>
+Check("N6", "a janela na Virada: a lua, o Bit e as palavras respondem, e o campo do link não solta fogos", () => Ui.Do(() =>
 {
-    const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
-    Exception? error = null;
-    var ui = new Thread(() =>
+    try
     {
-        try
+        Store.Settings.Style = AppStyle.Virada;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+        Expect(BloxCode.UI.ThemeManager.IsLevel && BloxCode.UI.ThemeManager.IsNewYear, "não é a Virada");
+        foreach (var colour in Enum.GetValues<AccentColor>().Skip(1))
+            Expect(((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(colour)).Color != ((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(AccentColor.Mint)).Color, $"{colour} sem cor própria");
+
+        void Pump(int ms)
         {
-            // Only its styles: started for real, it would open the menu.
-            var hooks = System.Windows.Threading.Dispatcher.CurrentDispatcher.Hooks;
-            void Drop(object? s, System.Windows.Threading.DispatcherHookEventArgs e) => e.Operation.Abort();
-            hooks.OperationPosted += Drop;
-            var app = new BloxCode.App();
-            hooks.OperationPosted -= Drop;
-            app.InitializeComponent();
-            app.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
-            Store.Settings.Style = AppStyle.Virada;
-            BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
-            Expect(BloxCode.UI.ThemeManager.IsLevel && BloxCode.UI.ThemeManager.IsNewYear, "não é a Virada");
-            foreach (var colour in Enum.GetValues<AccentColor>().Skip(1))
-                Expect(((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(colour)).Color != ((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(AccentColor.Mint)).Color, $"{colour} sem cor própria");
-
-            void Pump(int ms)
-            {
-                var frame = new System.Windows.Threading.DispatcherFrame();
-                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-                timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
-                timer.Start();
-                System.Windows.Threading.Dispatcher.PushFrame(frame);
-            }
-            var window = new BloxCode.UI.MainWindow("Home") { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false };
-            window.Show();
-            Pump(400);
-            var page = (BloxCode.UI.Pages.HomeFase)window.Shell.PageHost.Content;
-            T Part<T>(string name) => (T)page.GetType().GetField(name, inside)!.GetValue(page)!;
-            var sky = Part<BloxCode.UI.FireworkSky>("Fireworks").Sky;
-            var said = Part<System.Windows.Controls.TextBlock>("BalloonText");
-            Expect(sky.Home && sky.Ground > 200 && sky.MoonX > 0, $"céu sem lugar: {sky.Ground} {sky.MoonX}");
-            sky.Click(sky.MoonX, sky.MoonY);
-            Expect(said.Text == "Grape 1 of 12. Make a wish!" && said.IsVisible, said.Text);
-
-            var source = System.Windows.PresentationSource.FromVisual(window)!;
-            void Type(string word)
-            {
-                foreach (char c in word)
-                    window.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.A + (c - 'a')) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
-            }
-            Type("fogos");
-            Expect(sky.Grand && said.Text == $"Happy {NewYear.Year(DateTime.Now)}!", said.Text);
-
-            // Every page opens, and the one that was left stops listening.
-            foreach (var tab in window.Shell.Tabs.Skip(1).ToList())
-            {
-                tab.IsChecked = true;
-                Pump(60);
-                Expect(window.Shell.PageHost.Content is System.Windows.FrameworkElement { ActualHeight: > 100 }, $"{tab.Tag} não abriu");
-            }
-            said.Text = "";
-            Type("uvas");
-            Expect(said.Text == "", "ainda escuta depois de sair do Início");
-            window.Close();
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
         }
-        catch (Exception ex) { error = ex; }
-        finally { Store.Settings.Style = AppStyle.Manual; System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
-    }) { IsBackground = true };
-    ui.SetApartmentState(ApartmentState.STA);
-    ui.Start();
-    Expect(ui.Join(TimeSpan.FromSeconds(30)), "não respondeu");
-    if (error is not null) throw error;
-});
-// In a group of its own: a program has only one App.
-Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () =>
+        var window = new BloxCode.UI.MainWindow("Home") { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        Pump(400);
+        var page = (BloxCode.UI.Pages.HomeFase)window.Shell.PageHost.Content;
+        T Part<T>(string name) => (T)page.GetType().GetField(name, inside)!.GetValue(page)!;
+        var sky = Part<BloxCode.UI.FireworkSky>("Fireworks").Sky;
+        var said = Part<System.Windows.Controls.TextBlock>("BalloonText");
+        Expect(sky.Home && sky.Ground > 200 && sky.MoonX > 0, $"céu sem lugar: {sky.Ground} {sky.MoonX}");
+        sky.Click(sky.MoonX, sky.MoonY);
+        Expect(said.Text == "Grape 1 of 12. Make a wish!" && said.IsVisible, said.Text);
+
+        var source = System.Windows.PresentationSource.FromVisual(window)!;
+        void Type(string word)
+        {
+            foreach (char c in word)
+                window.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.A + (c - 'a')) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+        }
+        Type("fogos");
+        Expect(sky.Grand && said.Text == $"Happy {NewYear.Year(DateTime.Now)}!", said.Text);
+
+        // Every page opens, and the one that was left stops listening.
+        foreach (var tab in window.Shell.Tabs.Skip(1).ToList())
+        {
+            tab.IsChecked = true;
+            Pump(60);
+            Expect(window.Shell.PageHost.Content is System.Windows.FrameworkElement { ActualHeight: > 100 }, $"{tab.Tag} não abriu");
+        }
+        said.Text = "";
+        Type("uvas");
+        Expect(said.Text == "", "ainda escuta depois de sair do Início");
+        window.Close();
+    }
+    finally
+    {
+        Store.Settings.Style = AppStyle.Manual;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+    }
+}));
+
+// In a group of its own, which shares the one App a program may have.
+Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () => Ui.Do(() =>
 {
-    Exception? error = null;
-    var ui = new Thread(() =>
+    using var http = new HttpClient(new Asked());
+    var boot = new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>());
+    var starting = typeof(BloxCode.UI.BootstrapperWindow).GetField("_starting", inside)!;
+    BloxCode.UI.BootstrapperWindow Open(out Func<bool> closed)
     {
-        try
-        {
-            // Only its styles: started for real, it would open the menu.
-            var hooks = System.Windows.Threading.Dispatcher.CurrentDispatcher.Hooks;
-            void Drop(object? s, System.Windows.Threading.DispatcherHookEventArgs e) => e.Operation.Abort();
-            hooks.OperationPosted += Drop;
-            var app = new BloxCode.App();
-            hooks.OperationPosted -= Drop;
-            app.InitializeComponent();
-            BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+        var window = BloxCode.UI.BootstrapperWindow.ForSearch();
+        bool gone = false;
+        window.Closed += (_, _) => gone = true;
+        closed = () => gone;
+        Ui.Hidden(window);
+        starting.SetValue(window, boot);
+        return window;
+    }
 
-            const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            using var http = new HttpClient(new Asked());
-            var boot = new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>());
-            var starting = typeof(BloxCode.UI.BootstrapperWindow).GetField("_starting", inside)!;
-            BloxCode.UI.BootstrapperWindow Open(out Func<bool> closed)
-            {
-                var window = BloxCode.UI.BootstrapperWindow.ForSearch();
-                (window.WindowStartupLocation, window.Left, window.Top, window.ShowInTaskbar, window.ShowActivated) = (System.Windows.WindowStartupLocation.Manual, -4000, -4000, false, false);
-                bool gone = false;
-                window.Closed += (_, _) => gone = true;
-                closed = () => gone;
-                window.Show();
-                starting.SetValue(window, boot);
-                return window;
-            }
+    var early = Open(out var earlyClosed);
+    early.Close();
+    Expect(earlyClosed(), "antes de o Roblox abrir, fechar devia cancelar");
 
-            var early = Open(out var earlyClosed);
-            early.Close();
-            Expect(earlyClosed(), "antes de o Roblox abrir, fechar devia cancelar");
+    typeof(Bootstrapper).GetField("_pastStopping", inside)!.SetValue(boot, true);
+    var late = Open(out var lateClosed);
+    late.Close();
+    Expect(!lateClosed() && !late.IsVisible, "fechou, e ninguém seguiria o jogo");
+    starting.SetValue(late, null);   // It finished opening Roblox.
+    late.Close();
+    Expect(lateClosed(), "ficou escondida para sempre");
+}));
 
-            typeof(Bootstrapper).GetField("_pastStopping", inside)!.SetValue(boot, true);
-            var late = Open(out var lateClosed);
-            late.Close();
-            Expect(!lateClosed() && !late.IsVisible, "fechou, e ninguém seguiria o jogo");
-            starting.SetValue(late, null);   // It finished opening Roblox.
-            late.Close();
-            Expect(lateClosed(), "ficou escondida para sempre");
-        }
-        catch (Exception ex) { error = ex; }
-    }) { IsBackground = true };
-    ui.SetApartmentState(ApartmentState.STA);
-    ui.Start();
-    Expect(ui.Join(TimeSpan.FromSeconds(20)), "não respondeu");
-    if (error is not null) throw error;
-});
+Check("H2", "editor de flags: a flag nova aparece na tela numa lista comprida, e apagar uma avisa", () => Ui.Do(() =>
+{
+    var before = Store.Settings.FastFlags;
+    Store.Settings.FastFlags = Enumerable.Range(0, 400).ToDictionary(i => $"DFIntTeste{i:000}", i => $"{i}");
+    System.Windows.Window? window = null;
+    try
+    {
+        var page = new BloxCode.UI.Pages.FastFlagEditorPage(null!);
+        window = Ui.Hidden(new System.Windows.Window { Content = page, Width = 900, Height = 640 });
+        T Part<T>(string name) where T : class => (T)page.FindName(name);
+        var list = Part<System.Windows.Controls.ItemsControl>("FlagList");
+        var last = (BloxCode.UI.Pages.FlagEntry)list.Items[^1]!;
+        Expect(list.ItemContainerGenerator.ContainerFromItem(last) is null, "a preparação falhou: a última linha já estava pronta");
+        page.GetType().GetMethod("ScrollTo", inside)!.Invoke(page, new object[] { last });
+        Ui.Settle();
+        Expect(list.ItemContainerGenerator.ContainerFromItem(last) is System.Windows.FrameworkElement row
+            && row.TranslatePoint(new System.Windows.Point(), list).Y is var y && y >= 0 && y < list.ActualHeight, "a flag nova ficou fora da tela");
+
+        var toast = Part<System.Windows.Controls.TextBlock>("Toast");
+        page.GetType().GetMethod("OnDeleteRow", inside)!.Invoke(page, new object[] { new System.Windows.Controls.Button { DataContext = last }, new System.Windows.RoutedEventArgs() });
+        Expect(!Store.Settings.FastFlags.ContainsKey(last.Name) && toast.Text == "Flag deleted.", $"apagou sem dizer nada: \"{toast.Text}\"");
+        page.GetType().GetMethod("ShowToast", inside)!.Invoke(page, new object[] { "x", true });
+        Expect(toast.Foreground == page.FindResource("Brush.Danger"), "um erro apareceu na cor de sucesso");
+    }
+    finally
+    {
+        window?.Close();
+        Store.Settings.FastFlags = before;
+        Store.SaveSettings();
+    }
+}));
+
+Check("H3", "perguntas: o teclado começa na saída quando não dá para desfazer, e um texto comprido rola pelas teclas", () => Ui.Do(() =>
+{
+    BloxCode.UI.MessageDialog Open(string message, bool danger) => Ui.Hidden((BloxCode.UI.MessageDialog)Activator.CreateInstance(typeof(BloxCode.UI.MessageDialog), inside, null,
+        new object?[] { null, "Apagar?", message, "Apagar", "Cancelar", danger }, null)!);
+    object? On(System.Windows.Window window) => System.Windows.Input.FocusManager.GetFocusedElement(window);
+
+    var danger = Open("Não dá para desfazer.", danger: true);
+    Expect(On(danger) == danger.FindName("SecondaryButton"), "o teclado não começou em Cancelar");
+    string name = System.Windows.Automation.AutomationProperties.GetName(danger);
+    Expect(name.Contains("Apagar?") && name.Contains("desfazer"), $"um leitor de tela só ouviria \"{name}\"");
+    danger.Close();
+
+    var notes = Open(string.Join("\n", Enumerable.Range(0, 200)), danger: false);
+    Expect(On(notes) == notes.FindName("PrimaryButton"), "o teclado não começou no botão principal");
+    var scroll = (System.Windows.Controls.ScrollViewer)notes.FindName("MessageScroll");
+    notes.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, System.Windows.PresentationSource.FromVisual(notes)!, 0, System.Windows.Input.Key.PageDown)
+        { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+    Ui.Settle();
+    Expect(scroll.VerticalOffset > 100, $"Page Down não rolou: {scroll.VerticalOffset}");
+    notes.Close();
+}));
+
+Check("H4", "um aviso não some com o mouse em cima dele", () => Ui.Do(() =>
+{
+    var toast = Ui.Hidden((BloxCode.UI.ToastWindow)Activator.CreateInstance(typeof(BloxCode.UI.ToastWindow), inside, null, new object[] { new Notice("Teste", "Aviso") }, null)!);
+    var hide = (System.Windows.Threading.DispatcherTimer)toast.GetType().GetField("_hide", inside)!.GetValue(toast)!;
+    void Mouse(System.Windows.RoutedEvent what) =>
+        toast.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = what });
+    Expect(hide.IsEnabled, "o aviso não some nunca");
+    Mouse(System.Windows.Input.Mouse.MouseEnterEvent);
+    Expect(!hide.IsEnabled, "ia sumir com o mouse em cima");
+    Mouse(System.Windows.Input.Mouse.MouseLeaveEvent);
+    Expect(hide.IsEnabled, "sem o mouse, ficou para sempre");
+    toast.Close();
+}));
+
+Check("H5", "um botão que trabalha devolve o teclado ao terminar, mas não o toma de quem foi para outro lugar", () => Ui.Do(() =>
+{
+    var work = new System.Windows.Controls.Button { Content = "1" };
+    var other = new System.Windows.Controls.Button { Content = "2" };
+    var window = Ui.Hidden(new System.Windows.Window { Width = 200, Height = 100, Content = new System.Windows.Controls.StackPanel { Children = { work, other } } });
+    work.Focus();
+    Expect(System.Windows.Input.Keyboard.FocusedElement == work, "a preparação falhou: o teclado não foi para o botão");
+    using (work.Busy())
+    {
+        Ui.Settle();
+        Expect(!work.IsEnabled && System.Windows.Input.Keyboard.FocusedElement != work, "continuou com o teclado");
+    }
+    Expect(work.IsEnabled && System.Windows.Input.Keyboard.FocusedElement == work, "o teclado não voltou");
+    using (work.Busy())
+        other.Focus();
+    Expect(System.Windows.Input.Keyboard.FocusedElement == other, "tomou o teclado de volta");
+    window.Close();
+}));
+
+Check("H6", "cronômetro: o que falta fica marcado, e um repetido é avisado em vez de sumir", () => Ui.Do(() =>
+{
+    var page = new BloxCode.UI.Pages.ToolsPage(null!);
+    T Part<T>(string name) where T : class => (T)page.FindName(name);
+    var (name, minutes, problem) = (Part<System.Windows.Controls.TextBox>("TimerName"), Part<System.Windows.Controls.TextBox>("TimerMinutes"), Part<System.Windows.Controls.TextBlock>("TimerProblem"));
+    void Add() => page.GetType().GetMethod("OnAddTimer", inside)!.Invoke(page, new object[] { page, new System.Windows.RoutedEventArgs() });
+    int before = Tools.Current.Timers.Count;
+
+    Add();
+    Expect(problem.Text == "Choose the game first.", problem.Text);
+    page.GetType().GetField("_timerGame", inside)!.SetValue(page, new GameNote { PlaceId = 7007, Game = "Jogo" });
+    (name.Text, minutes.Text) = ("Loja", "abc");
+    Add();
+    Expect(Look.GetError(minutes) && !Look.GetError(name), "não marcou os minutos");
+    minutes.Text = "5";
+    Expect(!Look.GetError(minutes), "continuou marcado depois de mudar");
+    Add();
+    Expect(Tools.Current.Timers.Count == before + 1 && name.Text == "" && problem.Text == "", "não criou");
+    (name.Text, minutes.Text) = ("Loja", "5");
+    Add();
+    Expect(Tools.Current.Timers.Count == before + 1 && problem.Text == "This timer is on the list already." && name.Text == "Loja", $"repetido: \"{problem.Text}\"");
+    Tools.Update(d => d.Timers.RemoveAll(t => t.PlaceId == 7007));
+}));
+
+Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sair da página antes disso não perde nada", () => Ui.Do(() =>
+{
+    string file = Path.Combine(sandbox, "opcoes.xml");
+    Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_SETTINGS", file);
+    if (RobloxSettingsFile.DefaultPath != file || MultiInstance.RunningPlayers() > 0)
+    {
+        // Never the real file; and with Roblox open the options are locked.
+        Console.WriteLine("      H7 pulado: só roda no grupo H, com o Roblox fechado");
+        return;
+    }
+    File.WriteAllText(file, "<roblox version=\"4\"><Item class=\"UserGameSettings\"><Properties><int name=\"FramerateCap\">-1</int><float name=\"MasterVolume\">0.5</float><float name=\"MouseSensitivity\">1</float></Properties></Item></roblox>");
+    // Only what the page asks of its window: the real one would change the taskbar's menu.
+    var menu = (BloxCode.UI.MainWindow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BloxCode.UI.MainWindow));
+    var page = new BloxCode.UI.Pages.FastFlagsPage(menu);
+    var window = Ui.Hidden(new System.Windows.Window { Content = page, Width = 900, Height = 640 });
+    var volume = (System.Windows.Controls.Slider)page.FindName("Volume");
+    Expect(volume.Value == 50, $"não leu o volume: {volume.Value}");
+
+    for (int v = 51; v <= 70; v++)
+        volume.Value = v;
+    Expect(RobloxSettingsFile.Read()!.Volume == 0.5, "gravou no meio do caminho");
+    var limit = System.Diagnostics.Stopwatch.StartNew();
+    while (RobloxSettingsFile.Read()!.Volume != 0.7 && limit.Elapsed < TimeSpan.FromSeconds(5))
+    {
+        Ui.Settle();
+        Thread.Sleep(20);
+    }
+    Expect(RobloxSettingsFile.Read()!.Volume == 0.7, "parou e não gravou");
+
+    volume.Value = 20;
+    window.Content = null;   // Another page, right away.
+    Ui.Settle();
+    Expect(RobloxSettingsFile.Read()!.Volume == 0.2, "trocar de página perdeu a mudança");
+    window.Close();
+}));
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }

@@ -35,13 +35,7 @@ public partial class AboutPage : UserControl
             Shell.Open(url, Owner);
     }
 
-    // The notes are compiled in from CHANGELOG.md, so this works with no website at all.
-    private async void OnChangelog(object? sender, RoutedEventArgs e)
-    {
-        var notes = ReleaseNotes.For(Updater.Current);
-        await MessageDialog.ShowAsync(Owner, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
-            notes?.Body ?? L.T("This build has no notes."));
-    }
+    private async void OnChangelog(object? sender, RoutedEventArgs e) => await MessageDialog.ShowNotesAsync(Owner, Updater.Current);
 
     private void OnSober(object? sender, RoutedEventArgs e) => Shell.Open("https://sober.vinegarhq.org/", Owner);
 }

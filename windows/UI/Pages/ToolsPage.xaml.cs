@@ -133,7 +133,7 @@ public partial class ToolsPage : UserControl
 
     private async void OnCheck(object sender, RoutedEventArgs e)
     {
-        CheckButton.IsEnabled = false;
+        using var busy = CheckButton.Busy();
         CheckButton.Content = L.T("Testing…");
         try
         {
@@ -151,6 +151,8 @@ public partial class ToolsPage : UserControl
             CheckNumbers.Visibility = CheckNumbers.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             CheckResult.Visibility = Visibility.Visible;
             Motion.Enter(CheckResult);
+            CheckTitle.Announce();
+            CheckAdvice.Announce();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -159,12 +161,9 @@ public partial class ToolsPage : UserControl
             (CheckTitle.Text, CheckAdvice.Text) = (L.T("The test didn't finish"), ex.Message);
             CheckNumbers.Children.Clear();
             CheckResult.Visibility = Visibility.Visible;
+            CheckTitle.Announce();
         }
-        finally
-        {
-            CheckButton.IsEnabled = true;
-            CheckButton.Content = L.T("Test again");
-        }
+        finally { CheckButton.Content = L.T("Test again"); }
     }
 
     private static UIElement Number(string value, string label) => new StackPanel
@@ -267,28 +266,48 @@ public partial class ToolsPage : UserControl
     private void OnAddTimer(object sender, RoutedEventArgs e)
     {
         string name = TimerName.Text.Trim();
-        string? problem = _timerGame is null ? L.T("Choose the game first.")
-            : name.Length == 0 ? L.T("Say what the timer is for.")
-            : !int.TryParse(TimerMinutes.Text.Trim(), out int minutes) || minutes is < 1 or > Tools.MaxMinutes ? L.T("Write the minutes, from 1 to 1440.")
-            : null;
-        TimerProblem.Text = problem ?? "";
-        Motion.Show(TimerProblem, problem is not null, atOnce: true);
-        if (problem is not null || _timerGame is not { } game)
-            return;
-
-        var timer = new GameTimer
+        if (_timerGame is not { } game)
+            Wrong(TimerGame, L.T("Choose the game first."));
+        else if (name.Length == 0)
+            Wrong(TimerName, L.T("Say what the timer is for."));
+        else if (!int.TryParse(TimerMinutes.Text.Trim(), out int minutes) || minutes is < 1 or > Tools.MaxMinutes)
+            Wrong(TimerMinutes, L.T("Write the minutes, from 1 to 1440."));
+        else
         {
-            PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game, Name = name,
-            Minutes = int.Parse(TimerMinutes.Text.Trim()), OnTheClock = CountsOnClock.IsChecked == true,
-        };
-        Change(d =>
-        {
-            if (Find(d, timer).Count == 0)
-                d.Timers.Add(timer);
-        });
-        TimerName.Text = TimerMinutes.Text = "";
-        RefreshTimers();
+            var timer = new GameTimer
+            {
+                PlaceId = game.PlaceId, UniverseId = game.UniverseId, Game = game.Game, Name = name,
+                Minutes = minutes, OnTheClock = CountsOnClock.IsChecked == true,
+            };
+            if (Find(Tools.Current, timer).Count > 0)
+            {
+                Wrong(TimerName, L.T("This timer is on the list already."));
+                return;
+            }
+            Change(d =>
+            {
+                if (Find(d, timer).Count == 0)
+                    d.Timers.Add(timer);
+            });
+            Wrong(null, "");
+            TimerName.Text = TimerMinutes.Text = "";
+            TimerName.Focus();   // For the next one.
+            RefreshTimers();
+        }
     }
+
+    /// <summary>What keeps the timer from being added, with the keyboard on what has to change.</summary>
+    private void Wrong(Control? at, string problem)
+    {
+        TimerProblem.Text = problem;
+        Motion.Show(TimerProblem, at is not null, atOnce: true);
+        TimerProblem.Announce();
+        Look.SetError(TimerName, at == TimerName);
+        Look.SetError(TimerMinutes, at == TimerMinutes);
+        at?.Focus();
+    }
+
+    private void OnTimerTyped(object sender, TextChangedEventArgs e) => Look.SetError((TextBox)sender, false);
 
     // ===== Notes =====
 
@@ -436,7 +455,7 @@ public partial class ToolsPage : UserControl
         }
         MicButton.Content = L.T("Stop");
         MicLevel.Visibility = Visibility.Visible;
-        Say(L.T("Speak: the bar should move. Nothing is recorded."));
+        Say(L.T(SpeakNow));
         var since = DateTime.UtcNow;
         float loudest = 0;
         _micTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
@@ -463,10 +482,15 @@ public partial class ToolsPage : UserControl
             MicRow.Description = L.F($"{device.Name}. The last Roblox started with another one: {used}.");
     }
 
+    private static readonly string SpeakNow = L.K("Speak: the bar should move. Nothing is recorded.");
+
     private void Say(string text)
     {
+        if (MicText.Text == text && MicText.Visibility == Visibility.Visible)
+            return;   // Said again on every step of the bar.
         MicText.Text = text;
         MicText.Visibility = Visibility.Visible;
+        MicText.Announce();
     }
 
     private void RefreshMic() => MicRow.Description = Describe(Audio.Default(microphone: true), L.T("Windows finds no microphone."));
@@ -494,11 +518,14 @@ public partial class ToolsPage : UserControl
         MicButton.Content = L.T("Test the microphone");
         MicLevel.Visibility = Visibility.Collapsed;
         MicLevel.Value = 0;
+        // Stopped before there was an answer: nobody is listening any more, and the bar is gone.
+        if (MicText.Text == L.T(SpeakNow))
+            MicText.Visibility = Visibility.Collapsed;
     }
 
     private async void OnSpeakers(object sender, RoutedEventArgs e)
     {
-        SpeakerButton.IsEnabled = false;
+        using var busy = SpeakerButton.Busy();
         try
         {
             await Task.Run(() =>
@@ -508,7 +535,6 @@ public partial class ToolsPage : UserControl
             });
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { Logger.Warn("ToolsPage::Speakers", ex.Message); }
-        finally { SpeakerButton.IsEnabled = true; }
     }
 
     private void OnVolume(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -617,7 +643,7 @@ public partial class ToolsPage : UserControl
         {
             toggle = new CheckBox { IsChecked = on, ToolTip = switchName, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             toggle.SetResourceReference(StyleProperty, "Toggle");
-            AutomationProperties.SetName(toggle, switchName);
+            AutomationProperties.SetName(toggle, switchName.Contains(title) ? switchName : $"{title}: {switchName}");   // The notes' switches all do the same.
             toggle.Checked += (_, _) => turn(true);
             toggle.Unchecked += (_, _) => turn(false);
         }

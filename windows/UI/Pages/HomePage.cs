@@ -82,8 +82,11 @@ public abstract class HomePage : UserControl
 
     private void Note(string text, bool wrong = false)
     {
+        bool news = LinkNote.Text != text;   // It comes again with every letter of a link still being written.
         LinkNote.Text = text;
         Motion.Show(LinkNote, text.Length > 0, atOnce: true);
+        if (news)
+            LinkNote.Announce();
         LinkNote.SetResourceReference(TextBlock.ForegroundProperty, wrong ? "Brush.Danger" : "Brush.TextMuted");
     }
 
@@ -239,12 +242,14 @@ public abstract class HomePage : UserControl
         Add(home.Pinned ? L.T("Unpin from Home") : L.T("Pin to Home"), () => TogglePin(game, home.Pinned));
         Add(L.T("Create a desktop shortcut"), async () => await CreateShortcutAsync(game));
         Add(L.T("Open the game page"), () => Shell.Open(RobloxGames.GamePage(game.PlaceId)));
-        Add(L.T("Remove from recent"), () =>
-        {
-            GameHistory.HideFromRecent(game.PlaceId);
-            RefreshGames();
-            JumpLists.Refresh();
-        });
+        // A pinned game that was never played isn't among them.
+        if (game.JoinedAt != default)
+            Add(L.T("Remove from recent"), () =>
+            {
+                GameHistory.HideFromRecent(game.PlaceId);
+                RefreshGames();
+                JumpLists.Refresh();
+            });
         return menu;
     }
 
@@ -302,7 +307,7 @@ public abstract class HomePage : UserControl
     private HomeBanner? Banner()
     {
         if (_updatedNotice is { } version)
-            return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesFor(version) is null ? L.T("Got it") : L.T("What's new"));
+            return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesOf(version) is null ? L.T("Got it") : L.T("What's new"));
         if (Store.State.SettingsLost != SettingsLoss.None)
             return new(L.T("Your settings file was damaged"), Store.State.SettingsLost == SettingsLoss.Copy
                 ? L.T("Blox Code used its copy. See if the last thing you changed is still there.") : L.T("Everything is back to the defaults. A backup can bring your setup back, in Settings."), L.T("Got it"));
@@ -323,8 +328,9 @@ public abstract class HomePage : UserControl
         return null;
     }
 
-    private static (string Title, string Body)? NotesFor(string version) =>
-        Version.TryParse(version, out var v) ? ReleaseNotes.For(v) : null;
+    /// <summary>The version, if there are notes of it to show.</summary>
+    private static Version? NotesOf(string version) =>
+        Version.TryParse(version, out var v) && ReleaseNotes.For(v) is not null ? v : null;
 
     /// <summary>The program in a command line, as people know it: "Bloxstrap", "Roblox".</summary>
     private static string ProgramName(string command)
@@ -347,8 +353,8 @@ public abstract class HomePage : UserControl
     {
         if (_updatedNotice is { } version)
         {
-            if (NotesFor(version) is { } notes)
-                MessageDialog.Show(_window, L.F($"What's new in v{version}") + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
+            if (NotesOf(version) is { } noted)
+                MessageDialog.ShowNotes(_window, noted);
             _updatedNotice = null;
             RefreshBanner();
             return;

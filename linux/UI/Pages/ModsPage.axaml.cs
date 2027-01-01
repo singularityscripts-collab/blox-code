@@ -19,6 +19,9 @@ public sealed record AssetRow(string Path, string Name, string Folder, string Si
 
 public partial class ModsPage : UserControl
 {
+    /// <summary>What a screen reader calls a file's bin: a list of them would all be "Remove this mod".</summary>
+    public static readonly Avalonia.Data.Converters.IValueConverter RemoveName = new Avalonia.Data.Converters.FuncValueConverter<string?, string>(path => L.F($"Remove {path ?? ""}"));
+
     private readonly MainWindow _window;
     private List<AssetEntry> _assets = new();
     private Func<AssetEntry, bool> _category = _ => true;
@@ -128,7 +131,7 @@ public partial class ModsPage : UserControl
         }
 
         var emoji = ModPresets.CurrentEmoji();
-        string emojiText = _emojiBusy ? L.T("Downloading the font...")
+        string emojiText = _emojiBusy ? L.T("Downloading the font…")
             : emoji is null ? L.T("You have your own emoji font in the Mods folder; picking one here replaces it.")
             : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
         var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => _ = PickEmojiAsync(o.Style)))));
@@ -208,7 +211,7 @@ public partial class ModsPage : UserControl
             play.Click += async (_, _) => await PlaySoundAsync(slot, current);
             buttons.Children.Add(play);
         }
-        var choose = new Button { Content = L.T("Change..."), Theme = Res.Theme("Button.Secondary") };
+        var choose = new Button { Content = L.T("Change…"), Theme = Res.Theme("Button.Secondary") };
         ToolTip.SetTip(choose, L.T("Choose a file"));
         AutomationProperties.SetName(choose, L.F($"Choose a file for {L.T(slot.Title)}"));
         choose.Click += async (_, _) => await PickAsync(slot);
@@ -416,7 +419,7 @@ public partial class ModsPage : UserControl
 
     private async Task LoadAssetsAsync()
     {
-        AssetsCard.Description = L.T("Reading Roblox's files...");
+        AssetsCard.Description = L.T("Reading Roblox's files…");
         try
         {
             var (apk, assets) = await Task.Run(() =>

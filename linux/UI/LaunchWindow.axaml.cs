@@ -166,7 +166,7 @@ public partial class LaunchWindow : Window
 
             OnProgress(new BootstrapProgress(BootstrapPhase.Installing, L.T("Updating Blox Code")));
             Updater.LaunchUpgrade(file, forwardArgs);
-            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again..."));
+            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again…"));
             await Task.Delay(900);
             App.Exit();
         }

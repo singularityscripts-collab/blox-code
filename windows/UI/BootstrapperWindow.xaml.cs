@@ -80,7 +80,7 @@ public partial class BootstrapperWindow : Window
 
             Present(new OpeningState(L.T("Updating Blox Code"), Mood: MascotMood.Work));
             Updater.LaunchUpgrade(exe, forwardArgs);
-            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again..."));
+            Succeed(L.F($"Updated to v{update.Version}"), L.T("Opening it again…"));
             await Task.Delay(900);
             Application.Current.Shutdown();
         }

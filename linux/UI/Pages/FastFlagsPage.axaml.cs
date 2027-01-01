@@ -100,7 +100,8 @@ public partial class FastFlagsPage : UserControl
         // As a text of its own: in a bare string "_" would mark a shortcut key and go away.
         var chip = new RadioButton { Content = new TextBlock { Text = name }, IsChecked = active, GroupName = "profile" + GetHashCode(), Theme = Res.Theme("Segment") };
         AutomationProperties.SetName(chip, name);
-        ToolTip.SetTip(chip, active ? L.F($"In use ({flags.Count} flags)") : L.F($"Switch to {name} ({flags.Count} flags)"));
+        string count = flags.Count == 1 ? L.T("1 flag") : L.F($"{flags.Count} flags");
+        ToolTip.SetTip(chip, active ? L.F($"In use ({count})") : L.F($"Switch to {name} ({count})"));
         chip.Click += (_, _) => ApplyProfile(name);
 
         var menu = new MenuFlyout();

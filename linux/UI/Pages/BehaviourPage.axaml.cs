@@ -22,21 +22,46 @@ public partial class BehaviourPage : UserControl
         CheckNowButton.IsEnabled = Updater.IsConfigured;
         _syncing = false;
         UpdateRow.Description = L.F($"This is version {Updater.Current}.");
-        RefreshInstall();
+        RefreshHistory();
+        _ = RefreshInstallAsync();
     }
 
-    private void RefreshInstall()
+    private async Task RefreshInstallAsync()
     {
         bool installed = DesktopIntegration.IsInstalled;
-        InstallRow.Description = installed
-            ? L.F($"Installed at {Paths.Application}, with a menu entry. Roblox links open here.")
-            : DesktopIntegration.CanInstall
-                ? L.T("Not installed. Installing copies this AppImage to ~/.local/bin/bloxcode and adds the menu entry.")
-                : L.T("This is a build folder, not the AppImage; install from BloxCode-x86_64.AppImage.");
-        RegisterButton.IsEnabled = installed;
         ReinstallButton.Content = installed ? L.T("Reinstall") : L.T("Install");
         ReinstallButton.IsEnabled = DesktopIntegration.CanInstall;
         UninstallButton.IsEnabled = installed;
+        RegisterButton.IsEnabled = false;
+        if (!installed)
+        {
+            InstallRow.Description = DesktopIntegration.CanInstall
+                ? L.T("Not installed. Installing copies this AppImage to ~/.local/bin/bloxcode and adds the menu entry.")
+                : L.T("This is a build folder, not the AppImage; install from BloxCode-x86_64.AppImage.");
+            return;
+        }
+        InstallRow.Description = L.F($"Installed at {Paths.Application}, with a menu entry.");
+        try
+        {
+            // The desktop is asked: Sober, or another program, may have taken the links.
+            bool ours = await DesktopIntegration.IsDefaultAsync();
+            InstallRow.Description = ours
+                ? L.F($"Installed at {Paths.Application}, with a menu entry. Roblox links open here.")
+                : L.F($"Installed at {Paths.Application}, with a menu entry. Something else opens Roblox links.");
+            RegisterButton.IsEnabled = !ours;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn("BehaviourPage::RefreshInstall", ex.Message);
+            RegisterButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>With no game remembered there is nothing to clear, and after clearing the button says that it did.</summary>
+    private void RefreshHistory(bool cleared = false)
+    {
+        ClearHistoryButton.IsEnabled = !cleared && GameHistory.Load().Count > 0;
+        ClearHistoryButton.Content = cleared ? L.T("Cleared") : L.T("Clear");
     }
 
     private void OnToggle(object? sender, RoutedEventArgs e)
@@ -53,13 +78,16 @@ public partial class BehaviourPage : UserControl
     private async void OnClearHistory(object? sender, RoutedEventArgs e)
     {
         if (await MessageDialog.AskAsync(_window, L.T("Clear your game history?"), L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone."), L.T("Clear"), L.T("Cancel"), danger: true))
+        {
             GameHistory.Clear();
+            RefreshHistory(cleared: true);
+        }
     }
 
     private async void OnCheckNow(object? sender, RoutedEventArgs e)
     {
         CheckNowButton.IsEnabled = false;
-        UpdateRow.Description = L.T("Checking...");
+        UpdateRow.Description = L.T("Checking…");
         try
         {
             var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
@@ -87,6 +115,7 @@ public partial class BehaviourPage : UserControl
             Logger.Warn("BehaviourPage::CheckNow", ex.Message);
             UpdateRow.Description = L.F($"Couldn't check. {Updater.Explain(ex)}");
         }
+        Motion.Say(UpdateRow);
         CheckNowButton.IsEnabled = true;
     }
 
@@ -102,6 +131,7 @@ public partial class BehaviourPage : UserControl
             Logger.Error("BehaviourPage::Register", ex);
             await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
+        await RefreshInstallAsync();
     }
 
     private async void OnReinstall(object? sender, RoutedEventArgs e)
@@ -116,7 +146,7 @@ public partial class BehaviourPage : UserControl
             Logger.Error("BehaviourPage::Reinstall", ex);
             await MessageDialog.ShowAsync(_window, L.T("Couldn't finish"), ex.Message);
         }
-        RefreshInstall();
+        await RefreshInstallAsync();
         _window.RefreshFooter();
     }
 
@@ -199,7 +229,8 @@ public partial class BehaviourPage : UserControl
 
     private async void OnExportDiagnostics(object? sender, RoutedEventArgs e)
     {
-        ReportRow.Description = L.T("Collecting...");
+        ReportButton.IsEnabled = false;   // Flatpak takes its time, and a second zip would be the same.
+        ReportRow.Description = L.T("Collecting…");
         try
         {
             string path = await Diagnostics.ExportAsync();
@@ -211,6 +242,8 @@ public partial class BehaviourPage : UserControl
             Logger.Error("BehaviourPage::ExportDiagnostics", ex);
             ReportRow.Description = L.F($"Couldn't export: {ex.Message}");
         }
+        Motion.Say(ReportRow);
+        ReportButton.IsEnabled = true;
     }
 
     private void OnOpenLogs(object? sender, RoutedEventArgs e) => Shell.Open(Paths.Logs, _window);

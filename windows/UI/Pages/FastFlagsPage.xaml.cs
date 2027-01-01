@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using BloxCode.Core;
 
 namespace BloxCode.UI.Pages;
@@ -35,14 +36,31 @@ public partial class FastFlagsPage : UserControl
         Sync();
         LoadGameSettings();
         // Roblox may have been opened or closed while the person was away from this window.
-        Loaded += (_, _) => _window.Activated += OnBack;
-        Unloaded += (_, _) => _window.Activated -= OnBack;
+        Loaded += (_, _) =>
+        {
+            _window.Activated += OnBack;
+            _window.Closing += OnLeaving;
+        };
+        Unloaded += (_, _) =>
+        {
+            _window.Activated -= OnBack;
+            _window.Closing -= OnLeaving;
+            SaveIfMoved();
+        };
+        _settingsSave.Tick += (_, _) => SaveGameSettings();
     }
 
-    private void OnBack(object? sender, EventArgs e) => LoadGameSettings();
+    private void OnBack(object? sender, EventArgs e)
+    {
+        SaveIfMoved();
+        LoadGameSettings();
+    }
+
+    private void OnLeaving(object? sender, System.ComponentModel.CancelEventArgs e) => SaveIfMoved();
 
     // ---- Roblox's own settings (GlobalBasicSettings_13.xml) --------------------------------------
 
+    private readonly DispatcherTimer _settingsSave = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool _loadingGameSettings;
 
     /// <summary>Shows Roblox's current values; read-only while a Roblox window is open (it rewrites the file when it closes).</summary>
@@ -85,6 +103,20 @@ public partial class FastFlagsPage : UserControl
         if (_loadingGameSettings || !IsLoaded)
             return;
         ShowGameSettingValues();
+        // Written once a slider stops: on every step of it the file and the open programs were gone through again.
+        _settingsSave.Stop();
+        _settingsSave.Start();
+    }
+
+    private void SaveIfMoved()
+    {
+        if (_settingsSave.IsEnabled)
+            SaveGameSettings();
+    }
+
+    private void SaveGameSettings()
+    {
+        _settingsSave.Stop();
         if (MultiInstance.RunningPlayers() > 0)
         {
             LoadGameSettings();   // Roblox was opened meanwhile: show its values, locked
@@ -116,12 +148,13 @@ public partial class FastFlagsPage : UserControl
 
     private RadioButton ProfileChip(string name, Dictionary<string, string> flags, bool active)
     {
+        string count = flags.Count == 1 ? L.T("1 flag") : L.F($"{flags.Count} flags");
         var chip = new RadioButton
         {
             Content = name,
             IsChecked = active,
             GroupName = "profile" + GetHashCode(),
-            ToolTip = active ? L.F($"In use ({flags.Count} flags)") : L.F($"Switch to {name} ({flags.Count} flags)"),
+            ToolTip = active ? L.F($"In use ({count})") : L.F($"Switch to {name} ({count})"),
         }.Styled("Segment");
         chip.Click += (_, _) => ApplyProfile(name);
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
 using System.Windows.Threading;
 using BloxCode.Core;
 
@@ -57,6 +58,8 @@ public sealed class FlagEntry(string name, string value, Action<FlagEntry> chang
     public string KindText => FastFlagValidator.Describe(Kind);
     public bool IsBool => Kind == FlagKind.Bool && Value is "True" or "False";
     public bool IsPreset => FastFlagPresets.PresetFlags.Contains(Name);
+    /// <summary>For a screen reader, which would hear a list of buttons all called "Delete".</summary>
+    public string DeleteName => L.F($"Delete {Name}");
 
     public bool BoolValue
     {
@@ -169,6 +172,7 @@ public partial class FastFlagEditorPage : UserControl
         int hiddenPresets = ShowPresets.IsChecked == true ? 0 : _entries.Count(e => e.IsPreset);
         int problems = _entries.Count(e => e.HasError);
 
+        ExportButton.IsEnabled = Store.Settings.FastFlags.Count > 0;
         DeleteButton.IsEnabled = selected > 0;
         DeleteButton.Content = selected > 0 ? L.F($"Delete {selected}") : L.T("Delete");
         SelectAll.IsChecked = visible.Count > 0 && selected == visible.Count ? true : selected == 0 ? false : null;
@@ -185,9 +189,11 @@ public partial class FastFlagEditorPage : UserControl
         Summary.Text = string.Join(", ", parts);
     }
 
-    private void ShowToast(string text)
+    private void ShowToast(string text, bool failed = false)
     {
+        Toast.SetResourceReference(TextBlock.ForegroundProperty, failed ? "Brush.Danger" : "Brush.Success");
         Toast.Text = text;
+        Toast.Announce();
         _toastTimer.Stop();
         _toastTimer.Start();
     }
@@ -232,10 +238,17 @@ public partial class FastFlagEditorPage : UserControl
         _view.Refresh();
         OnEntryChanged(last!);
         if (last is not null)
-            FlagList.Dispatcher.InvokeAsync(() => (FlagList.ItemContainerGenerator.ContainerFromItem(last) as FrameworkElement)?.BringIntoView(),
-                DispatcherPriority.Loaded);
+            Dispatcher.InvokeAsync(() => ScrollTo(last), DispatcherPriority.Loaded);
 
         ShowToast(dialog.Result.Count == 1 ? L.T("Flag added.") : L.F($"{dialog.Result.Count} flags imported."));
+    }
+
+    /// <summary>By its number: a row far down the list isn't made until the list gets there, so there is nothing yet to bring into view.</summary>
+    private void ScrollTo(FlagEntry entry)
+    {
+        if (FlagList.Template.FindName("Rows", FlagList) is ItemsPresenter rows && VisualTreeHelper.GetChildrenCount(rows) > 0
+            && VisualTreeHelper.GetChild(rows, 0) is VirtualizingPanel panel && FlagList.Items.IndexOf(entry) is >= 0 and var index)
+            panel.BringIndexIntoViewPublic(index);
     }
 
     private void OnDeleteSelected(object sender, RoutedEventArgs e)
@@ -264,6 +277,7 @@ public partial class FastFlagEditorPage : UserControl
             Revalidate();
             Save();
             RefreshChrome();
+            ShowToast(L.T("Flag deleted."));
         }
     }
 
@@ -281,7 +295,8 @@ public partial class FastFlagEditorPage : UserControl
     private void OnExport(object sender, RoutedEventArgs e)
     {
         string json = JsonSerializer.Serialize(Store.Settings.FastFlags, new JsonSerializerOptions { WriteIndented = true });
-        ShowToast(Shell.TryCopy(json) ? L.T("Copied to clipboard.") : L.T("The clipboard is busy. Try again."));
+        bool copied = Shell.TryCopy(json);
+        ShowToast(copied ? L.T("Copied to clipboard.") : L.T("The clipboard is busy. Try again."), failed: !copied);
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)

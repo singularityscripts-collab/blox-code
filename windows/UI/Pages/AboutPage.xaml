@@ -22,6 +22,7 @@
 
                     <ui:Flow Margin="0,24,0,0" Gap="8">
                         <Button x:Name="SourceButton" Style="{StaticResource Button.Secondary}" Content="Source code" Click="OnSource" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="What's new" Click="OnWhatsNew" />
                         <Button x:Name="ReportButton" Style="{StaticResource Button.Secondary}" Content="Save a report" Click="OnSaveReport"
                                 ToolTip="A zip with versions, settings and logs, to send when you ask for help. It leaves out your Windows user name and the games you play." />
                     </ui:Flow>

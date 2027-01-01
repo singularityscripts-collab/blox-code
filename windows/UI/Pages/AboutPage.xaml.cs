@@ -37,6 +37,8 @@ public partial class AboutPage : UserControl
         ReportButton.IsEnabled = true;
     }
 
+    private void OnWhatsNew(object sender, RoutedEventArgs e) => MessageDialog.ShowNotes(Window.GetWindow(this), Updater.Current);
+
     private void OnSource(object sender, RoutedEventArgs e)
     {
         if (Updater.Homepage is { } url)

@@ -11,8 +11,8 @@
                     <Button x:Name="CheckButton" Theme="{DynamicResource Button.Primary}" Content="Test now" Click="OnCheck" />
                 </ui:Section.Actions>
                 <StackPanel x:Name="CheckResult" IsVisible="False" Margin="0,14,0,0">
-                    <TextBlock x:Name="CheckTitle" Theme="{DynamicResource Text.H2}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="CheckAdvice" Theme="{DynamicResource Text.Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <TextBlock x:Name="CheckTitle" AutomationProperties.LiveSetting="Polite" Theme="{DynamicResource Text.H2}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CheckAdvice" AutomationProperties.LiveSetting="Polite" Theme="{DynamicResource Text.Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     <ui:Flow x:Name="CheckNumbers" Gap="44" Margin="0,16,0,0" />
                 </StackPanel>
             </ui:Section>
@@ -48,11 +48,11 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="What for" Theme="{DynamicResource Text.Muted}" Margin="0,0,0,4" />
-                            <TextBox x:Name="TimerName" Theme="{DynamicResource Input}" Width="200" MaxLength="60" Watermark="Shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" />
+                            <TextBox x:Name="TimerName" Theme="{DynamicResource Input}" Width="200" MaxLength="60" Watermark="Shop, boss…" AutomationProperties.Name="What the timer is for" KeyDown="OnTimerKey" TextChanged="OnTimerTyped" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Minutes" Theme="{DynamicResource Text.Muted}" Margin="0,0,0,4" />
-                            <TextBox x:Name="TimerMinutes" Theme="{DynamicResource Input}" Width="104" MaxLength="4" Watermark="e.g. 15" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" />
+                            <TextBox x:Name="TimerMinutes" Theme="{DynamicResource Input}" Width="104" MaxLength="4" Watermark="e.g. 15" AutomationProperties.Name="Minutes" KeyDown="OnTimerKey" TextChanged="OnTimerTyped" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Count" Theme="{DynamicResource Text.Muted}" Margin="0,0,0,4" />
@@ -63,7 +63,7 @@
                         </StackPanel>
                     </ui:Flow>
                     <Button Theme="{DynamicResource Button.Primary}" Content="Add timer" HorizontalAlignment="Left" Margin="0,12,0,0" Click="OnAddTimer" />
-                    <TextBlock x:Name="TimerProblem" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" IsVisible="False" />
+                    <TextBlock x:Name="TimerProblem" AutomationProperties.LiveSetting="Polite" Theme="{DynamicResource Text.Muted}" Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" IsVisible="False" />
                 </StackPanel>
             </ui:Section>
 

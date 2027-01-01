@@ -83,7 +83,7 @@
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
                     <ui:SettingRow ui:RowsPanel.Wide="True" Title="Open with Roblox" Description="OBS, an FPS counter… The switch closes the program together with Roblox."
-                                   ToolTip="OBS, a FPS counter… They open with Roblox; switched on, they close again when the last Roblox window does.">
+                                   ToolTip="OBS, an FPS counter… They open with Roblox; switched on, they close again when the last Roblox window does.">
                         <ui:SettingRow.Actions>
                             <Button Style="{StaticResource Button.Secondary}" Content="Add a program…" Click="OnAddIntegration" />
                         </ui:SettingRow.Actions>
@@ -121,7 +121,7 @@
                     <ui:SettingRow x:Name="ReinstallRow" ui:RowsPanel.Wide="True" Title="Repair Roblox" Description="Downloads the whole of Roblox again the next time it opens."
                                    ToolTip="Re-download and re-extract every package (cached files are re-verified).">
                         <ui:SettingRow.Actions>
-                            <Button Style="{StaticResource Button.Secondary}" Content="Reinstall next launch" Click="OnForceReinstall" />
+                            <Button x:Name="ReinstallButton" Style="{StaticResource Button.Secondary}" Content="Reinstall next launch" Click="OnForceReinstall" />
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
                 </ui:RowsPanel>

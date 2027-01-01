@@ -18,7 +18,7 @@
                 <TextBlock x:Name="TitleText" Style="{StaticResource Text.DialogTitle}" VerticalAlignment="Center" />
             </DockPanel>
             <!-- Long text (release notes) scrolls instead of growing past the screen. -->
-            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="MessageScroll" MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <TextBlock x:Name="MessageText" Style="{StaticResource Text.Body}" TextWrapping="Wrap" />
             </ScrollViewer>
             <TextBox x:Name="InputBox" Style="{StaticResource Input}" Margin="0,14,0,0" Visibility="Collapsed" />
