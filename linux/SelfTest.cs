@@ -746,6 +746,25 @@ public static class SelfTest
                 Expect(GameHistory.Load() is [{ PlaceId: 42 }], $"history: {GameHistory.Load().Count} entries");
             });
 
+            Check("a visit that ends before Roblox says the game's name still counts", () =>
+            {
+                string log = Path.Combine(sandbox, "sober_logs", "short.log");
+                File.WriteAllText(log, "[FLog::Output] first line\n");
+                Environment.SetEnvironmentVariable("BLOXCODE_SOBER_LOG", log);
+                GameHistory.Clear();
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using var http = new HttpClient(new SilentHandler());
+                var watch = SoberActivity.RunAsync(http, DateTime.UtcNow, () => clock.Elapsed.TotalSeconds < 4, (_, _, _) => { }, CancellationToken.None);
+                Thread.Sleep(1500);
+                File.AppendAllText(log,
+                    "2026-11-10T20:03:57.727Z,1.0,1b98,6 [FLog::Output] ! Joining game '0f5c3e2a-1b2c-4d5e-8f90-123456789abc' place 43 at 10.0.0.1\n"
+                    + "2026-11-10T20:03:59.000Z,1.0,1b98,6 [FLog::Network] serverId: 10.0.0.1|53260\n"
+                    + "2026-11-10T20:04:00.000Z,1.0,1b98,6 [FLog::Network] Time to disconnect replication data: 1\n");
+                Expect(watch.Wait(TimeSpan.FromSeconds(15)), "stops when Sober closes");
+                Environment.SetEnvironmentVariable("BLOXCODE_SOBER_LOG", null);
+                Expect(GameHistory.Load() is [{ PlaceId: 43, LeftAt: not null }], $"history: {GameHistory.Load().Count} entries");
+            });
+
             // Optional live check against Roblox's web APIs and ipinfo.io: BLOXCODE_LIVE_ACTIVITY=1.
             if (Environment.GetEnvironmentVariable("BLOXCODE_LIVE_ACTIVITY") == "1")
             {
@@ -941,6 +960,16 @@ public static class SelfTest
     {
         try { action(); return false; }
         catch { return true; }
+    }
+
+    /// <summary>Takes the question and never answers.</summary>
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new OperationCanceledException();
+        }
     }
 
     /// <summary>An HttpClient handler with no network: game info lookups fail fast, as offline.</summary>

@@ -103,31 +103,50 @@ public static class GameHistory
             if (game is null)
                 continue;
             if (string.IsNullOrWhiteSpace(game.Name))
-                game.Name = $"Place {game.PlaceId}";   // the same fallback as a join whose name couldn't be fetched
+                game.Name = Unnamed(game.PlaceId);
             games.Add(game);
         }
         return games;
     }
 
-    /// <summary>Records a join; returns the entry so the leave can close it.</summary>
+    /// <summary>What a visit is called until (or unless) Roblox says the game's name.</summary>
+    private static string Unnamed(long placeId) => $"Place {placeId}";
+
+    /// <summary>Records a join. Without <paramref name="game"/>, it is called what it was the last time; see <see cref="Named"/>.</summary>
     public static void Joined(GameSession session, GameInfo? game) => Update(list =>
     {
         if (list.Any(g => g.PlaceId == session.PlaceId && g.JobId == session.JobId && g.JoinedAt.ToUniversalTime() == session.JoinedAt.ToUniversalTime()))
             return;   // Its log was read again from the start.
+        var known = game is null ? list.FirstOrDefault(g => g.PlaceId == session.PlaceId && g.Name != Unnamed(g.PlaceId)) : null;
         list.Insert(0, new PlayedGame
         {
             PlaceId = session.PlaceId,
-            UniverseId = game?.UniverseId ?? session.UniverseId,
+            UniverseId = game?.UniverseId ?? session.UniverseId ?? known?.UniverseId,
             JobId = session.JobId,
-            Name = game?.Name is { Length: > 0 } name ? name : $"Place {session.PlaceId}",
-            Creator = game?.Creator,
-            IconUrl = game?.IconUrl,
+            Name = (game?.Name ?? known?.Name) is { Length: > 0 } name ? name : Unnamed(session.PlaceId),
+            Creator = game?.Creator ?? known?.Creator,
+            IconUrl = game?.IconUrl ?? known?.IconUrl,
             Kind = session.Kind,
             JoinedAt = session.JoinedAt,
         });
         if (list.Count > MaxEntries)
             MoveOlder(list, MaxEntries - MovedAtOnce);
     });
+
+    /// <summary>
+    /// The game's name and picture, which come from the internet after the join was recorded: for this
+    /// visit, which may be over by now, and for the earlier ones whose name never came.
+    /// </summary>
+    public static void Named(GameSession session, GameInfo game)
+    {
+        if (game.Name is not { Length: > 0 })
+            return;
+        Update(list =>
+        {
+            foreach (var entry in list.Where(g => g.PlaceId == session.PlaceId && (g.JobId == session.JobId || g.Name == Unnamed(g.PlaceId))))
+                (entry.UniverseId, entry.Name, entry.Creator, entry.IconUrl) = (game.UniverseId, game.Name, game.Creator, game.IconUrl ?? entry.IconUrl);
+        });
+    }
 
     /// <summary>
     /// Leaves the first <paramref name="keep"/> in the list. The others are in their file before they

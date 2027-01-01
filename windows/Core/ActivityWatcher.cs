@@ -40,9 +40,13 @@ public static class ActivityWatcher
     {
         get
         {
-            if (!Semaphore.TryOpenExisting(LockName, out var gate))
-                return false;
-            gate.Dispose();
+            try
+            {
+                if (!Semaphore.TryOpenExisting(LockName, out var gate))
+                    return false;
+                gate.Dispose();
+            }
+            catch (UnauthorizedAccessException) { }   // A Blox Code opened as administrator.
             return true;
         }
     }
@@ -451,7 +455,7 @@ public static class ActivityWatcher
                 follower.Session = session;
                 Playing = session;
             }
-            _ = OnJoinedAsync(session, showNotice: !lateAttach, follower.Work.Token);
+            _ = OnJoinedAsync(session, showNotice: !lateAttach, follower.Work.Token, ct);
             if (!lateAttach && Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
                 openNote?.Invoke(note);
         }
@@ -524,14 +528,32 @@ public static class ActivityWatcher
                 if (latest is null)
                     await discord.SetActivityAsync(null, ct);
                 else
-                    await discord.SetActivityAsync(BuildActivity(latest, await RobloxGames.GetAsync(http, latest.PlaceId, latest.UniverseId, ct)), ct);
+                {
+                    var game = await RobloxGames.GetAsync(http, latest.PlaceId, latest.UniverseId, ct);
+                    lock (_sync)
+                        if (Latest() != latest)
+                            return;   // Joined or left another meanwhile, which shows itself.
+                    await discord.SetActivityAsync(BuildActivity(latest, game), ct);
+                }
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException)
             {
             }
         }
 
-        private async Task OnJoinedAsync(GameSession session, bool showNotice, CancellationToken ct)
+        /// <summary>Into the history at once: the name takes up to twelve seconds, and the player may have left by then.</summary>
+        private async Task<GameInfo?> RememberAsync(GameSession session, CancellationToken watching)
+        {
+            GameHistory.Joined(session, null);
+            var game = await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, watching);
+            if (game is not null)
+                GameHistory.Named(session, game);
+            return game;
+        }
+
+        /// <param name="ct">Cancelled when the player leaves this game.</param>
+        /// <param name="watching">Cancelled only when this watcher stops.</param>
+        private async Task OnJoinedAsync(GameSession session, bool showNotice, CancellationToken ct, CancellationToken watching)
         {
             Logger.Info("ActivityWatcher::Joined", $"Joined place {session.PlaceId} ({session.Kind} server)");
             try
@@ -539,14 +561,10 @@ public static class ActivityWatcher
                 var location = showNotice && Store.Settings.ShowServerLocation
                     ? ServerLocation.GetAsync(http, session.Address, ct)
                     : Task.FromResult<string?>(null);
-                bool remember = showNotice && Store.Settings.RememberGames;
                 bool far = showNotice && Tools.Current.WarnFarServer;
-                var game = (discord is not null && _onDiscord) || remember || far
-                    ? RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct)
+                var game = showNotice && Store.Settings.RememberGames ? RememberAsync(session, watching)
+                    : (discord is not null && _onDiscord) || far ? RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct)
                     : Task.FromResult<GameInfo?>(null);
-
-                if (remember)
-                    GameHistory.Joined(session, await game);
 
                 string? where = await location;
                 if (far && await FarNoticeAsync(session, where, game, ct) is { } farNotice)

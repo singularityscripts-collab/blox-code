@@ -86,7 +86,7 @@ public static class SoberActivity
         {
             if (!live)
                 return;
-            _ = OnJoinedAsync(http, session, notify, showNotice: true, ForThisGame());
+            _ = OnJoinedAsync(http, session, notify, showNotice: true, ForThisGame(), ct);
             if (Tools.Current.Notes.FirstOrDefault(n => n.OpenOnJoin && n.IsFor(session.PlaceId, session.UniverseId)) is { } note)
                 openNote?.Invoke(note);
         };
@@ -98,7 +98,6 @@ public static class SoberActivity
         };
         parser.Left += session =>
         {
-            // Noted down after the leave, a visit would go on in the history until Sober closed.
             work?.Cancel();
             Logger.Info(ident, $"Left place {session.PlaceId}");
             if (live && Store.Settings.RememberGames)
@@ -116,7 +115,7 @@ public static class SoberActivity
             {
                 live = true;
                 if (parser.Current is { } current)
-                    _ = OnJoinedAsync(http, current, notify, showNotice: false, ForThisGame());
+                    _ = OnJoinedAsync(http, current, notify, showNotice: false, ForThisGame(), ct);
             });
         }
         finally
@@ -136,17 +135,27 @@ public static class SoberActivity
         notify(string.Join(", ", due.Select(t => t.Name).Distinct()), GameHistory.PlainName(due[0].Game), data.TimerSound);
     }
 
-    private static async Task OnJoinedAsync(HttpClient http, GameSession session, Action<string, string, bool> notify, bool showNotice, CancellationToken ct)
+    /// <summary>Into the history at once: the name takes up to twelve seconds, and the player may have left by then.</summary>
+    private static async Task RememberAsync(HttpClient http, GameSession session, CancellationToken watching)
+    {
+        GameHistory.Joined(session, null);
+        try
+        {
+            if (await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, watching) is { } game)
+                GameHistory.Named(session, game);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <param name="ct">Cancelled when the player leaves this game.</param>
+    /// <param name="watching">Cancelled only when the watching ends.</param>
+    private static async Task OnJoinedAsync(HttpClient http, GameSession session, Action<string, string, bool> notify, bool showNotice, CancellationToken ct, CancellationToken watching)
     {
         Logger.Info("SoberActivity::Joined", $"Joined place {session.PlaceId} ({session.Kind} server)");
         try
         {
             if (Store.Settings.RememberGames)
-            {
-                var game = await RobloxGames.GetAsync(http, session.PlaceId, session.UniverseId, ct);
-                ct.ThrowIfCancellationRequested();
-                GameHistory.Joined(session, game);
-            }
+                _ = RememberAsync(http, session, watching);
             string? where = showNotice && Store.Settings.ShowServerLocation ? await ServerLocation.GetAsync(http, session.Address, ct) : null;
             if (showNotice && Tools.Current.WarnFarServer && session.Kind == ServerKind.Public
                 && await ServerDistance.MeasureAsync(session.Address, ct) is { IsFar: true } distance)
