@@ -70,7 +70,7 @@ public sealed class NewYearSky
             rocket.Age++;
         _rockets.RemoveAll(r => r.IsOver);
         for (int i = _waves.Count - 1; i >= 0; i--)
-            if (_waves[i].Age >= WaveSteps)
+            if (_waves[i].Age >= WaveSteps - 1)
                 _waves.RemoveAt(i);
             else
                 _waves[i] = (_waves[i].X, _waves[i].Age + 1);
@@ -87,6 +87,14 @@ public sealed class NewYearSky
             _quiet = _random.Next(22, 48);
             Launch(40 + _random.NextDouble() * (Width - 80), 36 + _random.NextDouble() * Math.Max(8, Ground * .4 - 36), Any());
         }
+    }
+
+    /// <summary>Nobody is looking: what was in the air is gone, instead of standing still there until they come back.</summary>
+    public void Rest()
+    {
+        _rockets.Clear();
+        _waves.Clear();
+        (_grand, _midnight) = (0, null);
     }
 
     private void CountDown(DateTime now)

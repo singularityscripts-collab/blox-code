@@ -16,7 +16,7 @@ public sealed class FireworkSky : ThemedElement
     {
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         ClipToBounds = true;
-        _beat = new Beat(this, NewYearSky.Pace, Next, () => { });
+        _beat = new Beat(this, NewYearSky.Pace, Next, Rest);
         Loaded += (_, _) => Refresh();
         SizeChanged += (_, _) => Sky.Width = ActualWidth;
         IsHitTestVisible = false;
@@ -37,12 +37,23 @@ public sealed class FireworkSky : ThemedElement
         InvalidateVisual();
     }
 
-    private void Next()
+    private void Rest()
     {
-        Sky.Step();
+        Sky.Rest();
+        Tell();
+    }
+
+    private void Tell()
+    {
         if (Sky.Grand != _grand)
             GrandChanged?.Invoke(_grand = Sky.Grand);
         InvalidateVisual();
+    }
+
+    private void Next()
+    {
+        Sky.Step();
+        Tell();
         if (!Sky.Alive)
             _beat.Wanted = false;
     }

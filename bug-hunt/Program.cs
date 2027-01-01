@@ -3761,6 +3761,205 @@ Check("T17", "depois de o Roblox travar, o jogo antigo não volta ao reabrir", (
         Expect(ActivityWatcher.Playing is { PlaceId: 43 }, "não viu o jogo novo");
     }));
 
+// ---------- N: the New Year's Eve style and what is hidden in it ----------
+Check("N1", "a virada: qual ano, a contagem só no dia 31, e o primeiro jogo só em janeiro", () =>
+{
+    Expect(NewYear.Year(new DateTime(2026, 12, 31)) == 2027 && NewYear.Year(new DateTime(2027, 1, 1)) == 2027 && NewYear.Year(new DateTime(2027, 6, 30)) == 2027, "ano errado");
+    Expect(NewYear.Headline(new DateTime(2026, 12, 30, 23, 59, 59)) is null, "contou antes do dia 31");
+    Expect(NewYear.Headline(new DateTime(2026, 12, 31)) == "2027 in 24:00:00", $"{NewYear.Headline(new DateTime(2026, 12, 31))}");
+    Expect(NewYear.Headline(new DateTime(2026, 12, 31, 23, 59, 59, 500)) == "2027 in 00:00:01", "disse zero antes da hora");
+    Expect(NewYear.Headline(new DateTime(2027, 1, 1)) == "Happy 2027!" && NewYear.Headline(new DateTime(2027, 1, 2)) is null, "cumprimento no dia errado");
+    PlayedGame On(int year) => new() { PlaceId = 1, JoinedAt = new DateTime(year, 1, 1, 12, 0, 0, DateTimeKind.Utc) };
+    var january = new DateTime(2027, 1, 5);
+    Expect(NewYear.AwaitsFirstGame(january, new[] { On(2026) }) && !NewYear.AwaitsFirstGame(january, new[] { On(2026), On(2027) }), "primeiro jogo do ano");
+    Expect(!NewYear.AwaitsFirstGame(new DateTime(2027, 2, 1), Array.Empty<PlayedGame>()), "fevereiro não tem mais primeiro jogo");
+});
+
+Check("N2", "as palavras secretas valem no fim do que foi digitado, uma vez cada", () =>
+{
+    var now = new DateTime(2026, 12, 31);
+    Secret Type(SecretWords words, string text) => text.Select(c => words.Type(c, now)).ToList().Last();
+    var words = new SecretWords();
+    Expect(Type(words, "xxfogos") == Secret.Fireworks && Type(words, "s") == Secret.None, "fogos");
+    Expect(Type(words, "FIREWORKS") == Secret.Fireworks && Type(words, "uvas") == Secret.Midnight && Type(words, "grapes") == Secret.Midnight, "uvas");
+    Expect(Type(words, "2027") == Secret.Year && Type(words, "2026") == Secret.LastYear && Type(words, "2028") == Secret.None, "anos");
+    Expect(Type(words, "\u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192ba") == Secret.Gold, "código");
+    Expect(Type(words, new string('a', 5000)) == Secret.None, "digitar muito");
+});
+
+Check("N3", "o céu: doze uvas chamam a meia-noite, sete ondas chamam os fogos, e clicar sem parar não enche a memória", () =>
+{
+    var now = new DateTime(2026, 10, 10, 12, 0, 0);
+    try
+    {
+        NewYear.Now = () => now;
+        var said = new List<string>();
+        int turned = 0;
+        var sky = new NewYearSky(5) { Width = 1200, Ground = 480, MoonX = 480, MoonY = 68, Home = true };
+        sky.Said += said.Add;
+        sky.Turned += () => turned++;
+        void Run(double seconds) { for (double t = 0; t < seconds; t += .08) { now = now.AddMilliseconds(80); sky.Step(); } }
+
+        for (int i = 0; i < 11; i++) sky.Click(480, 68);
+        Expect(sky.Eaten == 11 && !sky.Grand && said.Count == 11, $"{sky.Eaten} uvas");
+        sky.Click(500, 80);
+        Expect(sky.Grand && turned == 0, "a contagem não começou");
+        Run(9);
+        Expect(turned == 0, "virou antes dos dez segundos");
+        sky.Click(480, 68);
+        Expect(sky.Eaten == 0, "a lua respondeu no meio da contagem");
+        Run(2);
+        Expect(turned == 1 && said.Last() == "Happy 2027!", $"{turned} {said.Last()}");
+        Run(20);
+        Expect(!sky.Grand && turned == 1, "o show não acabou");
+
+        sky.Celebrate(2027);
+        sky.Rest();
+        Expect(!sky.Grand && sky.InTheAir == 0, "o show ficou congelado na janela de trás");
+
+        for (int i = 0; i < 7; i++) sky.Jump(150);
+        Expect(sky.Jumped == 0 && said.Last().Contains("2027"), said.Last());
+        for (int i = 0; i < 500; i++) sky.Click(300, 100);
+        Expect(sky.InTheAir < 30, $"{sky.InTheAir} fogos no ar");
+
+        // Nothing it paints leaves the grid of 4, or has no colour.
+        for (int i = 0; i < 400; i++)
+        {
+            sky.Step();
+            sky.Paint((x, y, w, h, c) => Expect(x % 4 == 0 && y % 4 == 0 && w > 0 && h > 0 && c >= 0 && c < NewYearSky.Night.Length, $"{x} {y} {w} {h} {c}"));
+        }
+        Expect(NewYearSky.Night.Length == NewYearSky.Sunrise.Length, "cores faltando");
+
+        // With the animations off nothing moves, but it still answers.
+        var still = new NewYearSky(5) { Width = 1200, Ground = 480, MoonX = 480, MoonY = 68, Home = true, Still = true };
+        string? word = null;
+        still.Said += text => word = text;
+        for (int i = 0; i < 12; i++) still.Click(480, 68);
+        still.Click(300, 100);
+        Expect(!still.Alive && !still.Grand && still.InTheAir == 0 && word == "Happy 2027!", $"{word}");
+    }
+    finally { NewYear.Now = () => DateTime.Now; }
+});
+
+Check("N4", "a meia-noite de verdade: conta os dez segundos, comemora uma vez, e quem abre logo depois ainda vê", () =>
+{
+    var now = new DateTime(2026, 12, 31, 23, 59, 45);
+    try
+    {
+        NewYear.Now = () => now;
+        NewYearSky.ForgetMidnight();
+        int turned = 0;
+        NewYearSky Open()
+        {
+            var sky = new NewYearSky(1) { Width = 1200, Ground = 480, Home = true };
+            sky.Turned += () => turned++;
+            return sky;
+        }
+        void Run(NewYearSky sky, double seconds) { for (double t = 0; t < seconds; t += .08) { now = now.AddMilliseconds(80); sky.Step(); } }
+        var first = Open();
+        Run(first, 3);
+        Expect(!first.Grand, "começou cedo");
+        Run(first, 11);
+        Expect(first.Grand && turned == 0, "não contou");
+        Run(first, 3);
+        Expect(turned == 1, $"virou {turned} vezes");
+        Run(first, 60);
+        Run(Open(), 60);
+        Expect(turned == 1, "comemorou de novo na mesma sessão");
+
+        NewYearSky.ForgetMidnight();
+        now = new DateTime(2027, 1, 1, 0, 40, 0);
+        Run(Open(), 1);
+        Expect(turned == 2, "quem chegou depois ficou sem festa");
+        NewYearSky.ForgetMidnight();
+        now = new DateTime(2027, 1, 1, 9, 0, 0);
+        Run(Open(), 1);
+        Expect(turned == 2, "comemorou de manhã");
+    }
+    finally { NewYear.Now = () => DateTime.Now; NewYearSky.ForgetMidnight(); }
+});
+
+Check("N5", "todas as paletas têm as mesmas cores", () =>
+{
+    var root = new DirectoryInfo(AppContext.BaseDirectory);
+    while (root is not null && !File.Exists(Path.Combine(root.FullName, "windows", "BloxCode.csproj")))
+        root = root.Parent;
+    string Keys(string name) => string.Join(" ", System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root!.FullName, "windows", "UI", "Themes", name + ".xaml")), "x:Key=\"([^\"]+)\"").Select(m => m.Groups[1].Value).Order());
+    string first = Keys("Manual.Light");
+    foreach (string name in Enum.GetNames<AppStyle>().SelectMany(s => new[] { s + ".Light", s + ".Dark" }))
+        Expect(Keys(name) == first, name);
+});
+
+Check("N6", "a janela na Virada: a lua, o Bit e as palavras respondem, e o campo do link não solta fogos", () =>
+{
+    const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+    Exception? error = null;
+    var ui = new Thread(() =>
+    {
+        try
+        {
+            // Only its styles: started for real, it would open the menu.
+            var hooks = System.Windows.Threading.Dispatcher.CurrentDispatcher.Hooks;
+            void Drop(object? s, System.Windows.Threading.DispatcherHookEventArgs e) => e.Operation.Abort();
+            hooks.OperationPosted += Drop;
+            var app = new BloxCode.App();
+            hooks.OperationPosted -= Drop;
+            app.InitializeComponent();
+            app.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
+            Store.Settings.Style = AppStyle.Virada;
+            BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+            Expect(BloxCode.UI.ThemeManager.IsLevel && BloxCode.UI.ThemeManager.IsNewYear, "não é a Virada");
+            foreach (var colour in Enum.GetValues<AccentColor>().Skip(1))
+                Expect(((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(colour)).Color != ((System.Windows.Media.SolidColorBrush)BloxCode.UI.ThemeManager.Swatch(AccentColor.Mint)).Color, $"{colour} sem cor própria");
+
+            void Pump(int ms)
+            {
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+                timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+                timer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+            }
+            var window = new BloxCode.UI.MainWindow("Home") { WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, Left = -4000, Top = -4000, ShowInTaskbar = false, ShowActivated = false };
+            window.Show();
+            Pump(400);
+            var page = (BloxCode.UI.Pages.HomeFase)window.Shell.PageHost.Content;
+            T Part<T>(string name) => (T)page.GetType().GetField(name, inside)!.GetValue(page)!;
+            var sky = Part<BloxCode.UI.FireworkSky>("Fireworks").Sky;
+            var said = Part<System.Windows.Controls.TextBlock>("BalloonText");
+            Expect(sky.Home && sky.Ground > 200 && sky.MoonX > 0, $"céu sem lugar: {sky.Ground} {sky.MoonX}");
+            sky.Click(sky.MoonX, sky.MoonY);
+            Expect(said.Text == "Grape 1 of 12. Make a wish!" && said.IsVisible, said.Text);
+
+            var source = System.Windows.PresentationSource.FromVisual(window)!;
+            void Type(string word)
+            {
+                foreach (char c in word)
+                    window.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.A + (c - 'a')) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+            }
+            Type("fogos");
+            Expect(sky.Grand && said.Text == $"Happy {NewYear.Year(DateTime.Now)}!", said.Text);
+
+            // Every page opens, and the one that was left stops listening.
+            foreach (var tab in window.Shell.Tabs.Skip(1).ToList())
+            {
+                tab.IsChecked = true;
+                Pump(60);
+                Expect(window.Shell.PageHost.Content is System.Windows.FrameworkElement { ActualHeight: > 100 }, $"{tab.Tag} não abriu");
+            }
+            said.Text = "";
+            Type("uvas");
+            Expect(said.Text == "", "ainda escuta depois de sair do Início");
+            window.Close();
+        }
+        catch (Exception ex) { error = ex; }
+        finally { Store.Settings.Style = AppStyle.Manual; }
+    }) { IsBackground = true };
+    ui.SetApartmentState(ApartmentState.STA);
+    ui.Start();
+    Expect(ui.Join(TimeSpan.FromSeconds(30)), "não respondeu");
+    if (error is not null) throw error;
+});
 // In a group of its own: a program has only one App.
 Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () =>
 {

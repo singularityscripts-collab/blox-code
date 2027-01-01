@@ -25,7 +25,7 @@ public partial class FaseShell : ShellFrame
     /// <summary>What the menu and the title's strip can afford at this size.</summary>
     private void FitMenu()
     {
-        bool folded = ActualWidth < 1240, narrow = ActualWidth < 980, close = ActualWidth < 1120, low = ActualHeight < 600;
+        bool folded = ActualWidth < 1300, narrow = ActualWidth < 980, close = ActualWidth < 1120, low = ActualHeight < 600;
         Brand.Margin = new Thickness(narrow ? 24 : 40, 0, narrow ? 16 : 28, 0);
         foreach (var tab in Tabs)
         {
