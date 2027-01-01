@@ -32,7 +32,7 @@
 
             <ui:Section x:Name="DaysSection" Title="Every day">
                 <StackPanel>
-                    <Grid x:Name="DayChart" Height="146" Margin="0,4,0,0" />
+                    <Grid x:Name="DayChart" Height="146" Margin="0,4,0,0" KeyboardNavigation.TabNavigation="Once" />
                     <Grid x:Name="DayNames" Margin="0,8,0,0" Visibility="Collapsed" />
                     <DockPanel x:Name="ChartEnds" Margin="0,8,0,0">
                         <TextBlock DockPanel.Dock="Right" Text="today" Style="{StaticResource Text.H2}" />

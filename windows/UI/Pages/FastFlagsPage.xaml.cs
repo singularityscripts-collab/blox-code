@@ -67,7 +67,7 @@ public partial class FastFlagsPage : UserControl
     private void LoadGameSettings()
     {
         var settings = RobloxSettingsFile.Read();
-        bool open = MultiInstance.RunningPlayers() > 0;
+        bool open = !Optimizer.CanChangeRobloxSettings;
         GameSettingsCard.IsEnabled = settings is not null && !open;
         GameSettingsNote.Title = settings is null ? L.T("Roblox hasn't saved its settings on this PC yet.") : L.T("Close Roblox to change these options.");
         GameSettingsNote.Description = settings is null ? L.T("Open it once, then come back.") : L.T("It saves its own settings when it closes and would undo yours.");
@@ -117,7 +117,7 @@ public partial class FastFlagsPage : UserControl
     private void SaveGameSettings()
     {
         _settingsSave.Stop();
-        if (MultiInstance.RunningPlayers() > 0)
+        if (!Optimizer.CanChangeRobloxSettings)
         {
             LoadGameSettings();   // Roblox was opened meanwhile: show its values, locked
             return;

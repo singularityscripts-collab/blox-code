@@ -16,6 +16,15 @@ public partial class FaseShell : ShellFrame
         foreach (var tab in Tabs)
             tab.Checked += (_, _) => FitMenu();
         FitMenu();
+        foreach (var words in new[] { BandTitle, BandIntro })
+            words.SizeChanged += (_, _) => Dispatcher.BeginInvoke(MarkWords, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Tells the scene where the band's words end.</summary>
+    private void MarkWords()
+    {
+        if (Band.Visibility == Visibility.Visible && PresentationSource.FromVisual(this) is not null)
+            Sky.Words = new[] { BandTitle, BandIntro }.Where(t => t.IsVisible).Select(t => t.TranslatePoint(new Point(t.ActualWidth, 0), Sky).X).DefaultIfEmpty(0).Max();
     }
 
     private readonly RadioButton[] _more;   // The tabs that go into the menu.

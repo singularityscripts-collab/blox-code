@@ -8,6 +8,9 @@ using BloxCode.Core;
 using BloxCode.UI;
 using BugHunt;
 
+if (args is ["--window", var how, var sign])
+    return WindowProgram.Run(how, sign);
+
 string sandbox = Path.Combine(Path.GetTempPath(), "bloxcode-bughunt-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(sandbox);
 // Must happen before anything touches Paths: every file goes under the sandbox.
@@ -2846,9 +2849,7 @@ Check("Y3", "pacote do Roblox preso por um antivírus na hora de conferir é bai
     using var http = new HttpClient(new Answers(_ => new HttpResponseMessage { Content = new ByteArrayContent(content) }));
     var held = new FileStream(package.DownloadPath, FileMode.Open, FileAccess.Read, FileShare.None);
     var letGo = Task.Run(async () => { await Task.Delay(700); held.Dispose(); });
-    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-    Action<long> nothing = _ => { };
-    ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, nothing, nothing, CancellationToken.None })!).GetAwaiter().GetResult();
+    Bootstrapper.DownloadPackage(http, "version-00000000000000aa", package, _ => { }, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
     letGo.Wait();
     Expect(File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não baixou");
     File.Delete(package.DownloadPath);
@@ -3078,7 +3079,6 @@ Check("Z5", "download que cai continua de onde parou, e um pedaço estragado com
     byte[] content = new byte[3_000_000];
     new Random(5).NextBytes(content);
     string sum = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content));
-    var download = typeof(Bootstrapper).GetMethod("DownloadPackage", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
     Directory.CreateDirectory(Paths.Downloads);
     (long Sent, int Asked, long Last, Exception? Error) Run(Package package, Func<HttpRequestMessage, int, (long From, long Length, bool Ranged)> answer, bool other = false)
     {
@@ -3095,10 +3095,9 @@ Check("Z5", "download que cai continua de onde parou, e um pedaço estragado com
                 body.Headers.ContentRange = new(from, content.Length - 1, content.Length);
             return reply;
         }));
-        Action<long> here = b => last = b, network = _ => { };
         try
         {
-            ((Task)download.Invoke(new Bootstrapper(http, LaunchSettings.ForPlayer(), new Progress<BootstrapProgress>()), new object[] { "version-00000000000000aa", package, here, network, CancellationToken.None })!).GetAwaiter().GetResult();
+            Bootstrapper.DownloadPackage(http, "version-00000000000000aa", package, b => last = b, _ => { }, CancellationToken.None).GetAwaiter().GetResult();
             return (sent, asked, last, null);
         }
         catch (Exception ex) { return (sent, asked, last, ex); }
@@ -4369,12 +4368,13 @@ Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sai
 {
     string file = Path.Combine(sandbox, "opcoes.xml");
     Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_SETTINGS", file);
-    if (RobloxSettingsFile.DefaultPath != file || MultiInstance.RunningPlayers() > 0)
+    if (RobloxSettingsFile.DefaultPath != file)
     {
-        // Never the real file; and with Roblox open the options are locked.
-        Console.WriteLine("      H7 pulado: só roda no grupo H, com o Roblox fechado");
+        Console.WriteLine("      H7 pulado: só roda no grupo H, para nunca tocar no arquivo de verdade");
         return;
     }
+    // A pretend PC: on this one, another group of checks or the person may have a Roblox open, which locks the options.
+    var pc = FreshPc();
     File.WriteAllText(file, "<roblox version=\"4\"><Item class=\"UserGameSettings\"><Properties><int name=\"FramerateCap\">-1</int><float name=\"MasterVolume\">0.5</float><float name=\"MouseSensitivity\">1</float></Properties></Item></roblox>");
     // Only what the page asks of its window: the real one would change the taskbar's menu.
     var menu = (BloxCode.UI.MainWindow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BloxCode.UI.MainWindow));
@@ -4399,6 +4399,245 @@ Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sai
     Ui.Settle();
     Expect(RobloxSettingsFile.Read()!.Volume == 0.2, "trocar de página perdeu a mudança");
     window.Close();
+
+    // Opened with a change still to be written: Roblox would undo it, so the page shows what there is and locks.
+    page = new BloxCode.UI.Pages.FastFlagsPage(menu);
+    window = Ui.Hidden(new System.Windows.Window { Content = page, Width = 900, Height = 640 });
+    volume = (System.Windows.Controls.Slider)page.FindName("Volume");
+    volume.Value = 90;
+    pc.Start("RobloxPlayerBeta", DateTime.UtcNow);
+    window.Content = null;
+    Ui.Settle();
+    Expect(RobloxSettingsFile.Read()!.Volume == 0.2 && volume.Value == 20 && !volume.IsEnabled, $"com o Roblox aberto: {RobloxSettingsFile.Read()!.Volume} {volume.Value} {volume.IsEnabled}");
+    window.Close();
+}));
+
+Check("C1", "programa que pergunta se quer salvar, ou demora salvando, não é encerrado à força com o Roblox", () =>
+{
+    Store.Load();
+    (System.Diagnostics.Process Process, string Sign) Open(string kind)
+    {
+        string file = Path.Combine(sandbox, "c1-" + kind);
+        var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "--window", kind, file }, UseShellExecute = false, CreateNoWindow = true })!;
+        Store.State.IntegrationProcesses.Add(new StartedIntegration { Pid = process.Id, StartedAt = process.StartTime.ToUniversalTime(), Path = Environment.ProcessPath! });
+        return (process, file);
+    }
+    Store.State.IntegrationProcesses.Clear();
+    var (asks, saves, tray) = (Open("asks"), Open("saves"), Open("tray"));
+    Store.SaveState();
+    try
+    {
+        foreach (var (_, file) in new[] { asks, saves, tray })
+            Expect(SpinWait.SpinUntil(() => File.Exists(file + ".pronto"), TimeSpan.FromSeconds(30)), "a janela de teste não abriu");
+        CloseAllWithRobloxClosed();
+        Expect(!asks.Process.HasExited, "encerrou à força um programa com uma pergunta na tela: o que não foi salvo se perdeu");
+        Expect(saves.Process.WaitForExit(1000) && File.Exists(saves.Sign), "encerrou à força um programa que ainda estava salvando");
+        Expect(tray.Process.WaitForExit(1000), "o que só se escondeu perto do relógio ficou aberto");
+        Expect(Store.State.IntegrationProcesses.Count == 0, "a lista não foi limpa");
+    }
+    finally
+    {
+        foreach (var (process, _) in new[] { asks, saves, tray })
+            using (process)
+                if (!process.HasExited)
+                    process.Kill();
+    }
+});
+
+Check("C2", "o próximo Roblox vem devagar enquanto se joga, para ao ser desligado, e depois continua de onde parou", () =>
+{
+    Store.Load();
+    var (version, pace) = (Store.State.VersionGuid, Prefetch.Pace);
+    byte[] content = new byte[3 << 20];
+    new Random(7).NextBytes(content);
+    var package = new Package("RobloxApp.zip", Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(content)), content.Length, content.Length);
+    string part = package.DownloadPath + ".part";
+    long sent = 0;
+    using var http = new HttpClient(new Answers(request =>
+    {
+        string path = request.RequestUri!.AbsolutePath;
+        if (path.EndsWith("versionStudio", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("version-012732894899482c") };
+        if (path.Contains("client-version", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent("{\"version\":\"0.1\",\"clientVersionUpload\":\"version-00000000000000c2\"}", System.Text.Encoding.UTF8, "application/json") };
+        if (path.EndsWith("rbxPkgManifest.txt", StringComparison.Ordinal))
+            return new HttpResponseMessage { Content = new StringContent($"v0\n{package.Name}\n{package.Signature}\n{content.Length}\n{content.Length}\n") };
+        int from = (int)(request.Headers.Range?.Ranges.Single().From ?? 0);
+        sent += content.Length - from;
+        var body = new ByteArrayContent(content, from, content.Length - from);
+        if (from > 0)
+            body.Headers.ContentRange = new(from, content.Length - 1, content.Length);
+        return new HttpResponseMessage(from > 0 ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = body };
+    }));
+    try
+    {
+        Store.State.VersionGuid = "version-0000000000000001";
+        Store.Settings.PrefetchUpdates = true;
+        Prefetch.Pace = 1 << 20;
+        var run = Task.Run(() => Prefetch.RunAsync(http, CancellationToken.None, whilePlaying: true));
+        Expect(SpinWait.SpinUntil(() => File.Exists(part), TimeSpan.FromSeconds(10)), "não começou");
+        Thread.Sleep(1000);
+        Expect(!run.IsCompleted, "baixou tudo de uma vez, no meio do jogo");
+        Store.Settings.PrefetchUpdates = false;
+        Expect(run.Wait(3000) && run.Result == 0, "desligado no meio do jogo, continuou baixando");
+        long came = new FileInfo(part).Length;
+        Expect(came is > 200_000 and < 2_500_000, $"{came:N0} bytes em cerca de um segundo, com o limite de um milhão");
+
+        // The game is over.
+        Store.Settings.PrefetchUpdates = true;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        sent = 0;
+        Expect(Prefetch.RunAsync(http, CancellationToken.None).GetAwaiter().GetResult() == 1 && File.ReadAllBytes(package.DownloadPath).SequenceEqual(content), "não terminou depois do jogo");
+        Expect(sent == content.Length - came && !File.Exists(part), $"começou de novo: pediu {sent:N0} de {content.Length:N0} bytes");
+        Expect(Prefetch.RunAsync(http, CancellationToken.None).GetAwaiter().GetResult() == 0, "baixou de novo o que já estava no cache");
+    }
+    finally
+    {
+        (Store.State.VersionGuid, Prefetch.Pace) = (version, pace);
+        File.Delete(package.DownloadPath);
+        File.Delete(part);
+    }
+});
+
+Check("C3", "mods já aplicados não são lidos de novo a cada abertura, e um trocado por outro do mesmo tamanho entra", () =>
+{
+    string dir = Path.Combine(Paths.Versions, "version-00000000000000c3"), mod = Path.Combine(Paths.Modifications, "content", "c3.dds"), target = Path.Combine(dir, "content", "c3.dds");
+    foreach (string file in new[] { mod, target })
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    var stamp = new DateTime(1980, 1, 1, 12, 0, 0, DateTimeKind.Utc);   // What many zips give every file.
+    void Put(string file, string text)
+    {
+        File.WriteAllText(file, text);
+        File.SetLastWriteTimeUtc(file, stamp);
+    }
+    var apply = typeof(Bootstrapper).GetMethod("ApplyModifications", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+    void Apply() => apply.Invoke(null, new object[] { dir });
+    Store.State.ModManifest.Clear();
+    Put(mod, "mod A");
+    Thread.Sleep(50);
+    Put(target, "dele!");   // Roblox's own file, of the same size and date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod A", "não aplicou por cima de um arquivo do mesmo tamanho e data");
+    Put(target, "XXXXX");   // With the dates of the copy, only who reads it again would notice.
+    typeof(Bootstrapper).Assembly.GetType("BloxCode.Core.FileStamp")!.GetMethod("Give")!.Invoke(null, new object[] { mod, target });
+    Apply();
+    Expect(File.ReadAllText(target) == "XXXXX", "leu de novo um mod que não mudou");
+    Thread.Sleep(50);
+    Put(mod, "mod B");   // Another pack, same size, same date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "o mod trocado não entrou");
+    Put(target, "XXXXX");   // Roblox's repair, say: same size, same date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "não refez um arquivo mexido do mesmo tamanho");
+    Put(target, "tamanho diferente");
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "não refez um arquivo mexido");
+    File.Delete(mod);
+    Apply();
+    Expect(File.ReadAllText(target) == "dele!", "o original não voltou");
+    Store.State.ModManifest.Clear();
+    Directory.Delete(dir, recursive: true);
+});
+
+Check("C4", "configurações que não puderam ser gravadas: a pessoa fica sabendo, uma vez, até voltar a dar certo", () => Ui.Do(() =>
+{
+    FreshPc();
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("About"));
+    var told = new List<Notice>();   // Not as a window: it would be on the screen of who uses the PC.
+    var real = BloxCode.UI.MainWindow.Tell;
+    BloxCode.UI.MainWindow.Tell = told.Add;
+    void Change()
+    {
+        Store.Settings.BreakReminderMinutes++;
+        Store.SaveSettings();
+        Ui.Settle();
+    }
+    try
+    {
+        Change();
+        Expect(told.Count == 0, "avisou sem ter falhado");
+        for (int round = 0; round < 2; round++)
+        {
+            using (File.Open(Paths.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Change();
+                Expect(told.Count == round + 1, "não avisou que não gravou");
+                Change();
+                Expect(told.Count == round + 1, "avisou de novo a cada mudança");
+            }
+            Change();
+            Expect(told.Count == round + 1 && File.ReadAllText(Paths.SettingsFile).Contains($"\"BreakReminderMinutes\": {Store.Settings.BreakReminderMinutes}"), "não voltou a gravar");
+        }
+    }
+    finally
+    {
+        BloxCode.UI.MainWindow.Tell = real;
+        window.Close();
+    }
+}));
+
+Check("C6", "Virada com os jogos sem ser lembrados: não chama todo jogo de janeiro de primeiro do ano", () => Ui.Do(() =>
+{
+    FreshPc();
+    try
+    {
+        NewYear.Now = () => new DateTime(2027, 1, 5, 15, 0, 0);
+        Store.Settings.Style = AppStyle.Virada;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+        string Note()
+        {
+            var window = Ui.Hidden(new BloxCode.UI.MainWindow("Home"));
+            var page = (System.Windows.FrameworkElement)window.Shell.PageHost.Content;
+            string text = ((System.Windows.Controls.TextBlock)page.FindName("PlayNote")).Text;
+            window.Close();
+            return text;
+        }
+        Expect(Note() == "your first game of 2027", "não avisou do primeiro jogo: " + Note());
+        Store.Settings.RememberGames = false;
+        Expect(Note() != "your first game of 2027", "continua dizendo que é o primeiro");
+    }
+    finally
+    {
+        NewYear.Now = () => DateTime.Now;
+        Store.Settings.Style = AppStyle.Manual;
+        Store.Settings.RememberGames = true;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Light);
+    }
+}));
+
+Check("C5", "estatísticas: o tempo de cada dia se ouve e se alcança pelo teclado, na língua do programa", () => Ui.Do(() =>
+{
+    var now = DateTime.UtcNow;
+    File.WriteAllText(GameHistory.FilePath, JsonSerializer.Serialize(new[] { new PlayedGame { PlaceId = 1, Name = "A", JoinedAt = now.AddMinutes(-50), LeftAt = now.AddMinutes(-5) } }));
+    var menu = (BloxCode.UI.MainWindow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BloxCode.UI.MainWindow));
+    var culture = System.Globalization.CultureInfo.CurrentCulture;
+    try
+    {
+        foreach (var (language, pc, day) in new[] { (AppLanguage.English, "pt-BR", "ddd"), (AppLanguage.Portuguese, "en-US", "ddd") })
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new(pc);
+            L.Use(language);
+            var own = new System.Globalization.CultureInfo(language == AppLanguage.English ? "en-US" : "pt-BR");
+            var window = Ui.Hidden(new System.Windows.Window { Content = new BloxCode.UI.Pages.StatsPage(menu), Width = 900, Height = 640 });
+            var page = (System.Windows.FrameworkElement)window.Content;
+            var chart = (System.Windows.Controls.Grid)page.FindName("DayChart");
+            var names = ((System.Windows.Controls.Grid)page.FindName("DayNames")).Children.OfType<System.Windows.Controls.Border>().Select(b => ((System.Windows.Controls.TextBlock)b.Child).Text).ToList();
+            string yesterday = DateTime.Today.AddDays(-1).ToString(day, own).TrimEnd('.');
+            Expect(names.Count == 7 && names[5] == yesterday, $"{language} num PC {pc}: {string.Join(" ", names)}");
+            var days = chart.Children.OfType<System.Windows.UIElement>().Where(e => e.Focusable).ToList();
+            Expect(days.Count == 7, $"{days.Count} dias alcançáveis pelo teclado");
+            var said = days.Select(d => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(d)?.GetName() ?? "").ToList();
+            Expect(said.All(s => s.Length > 0) && said.Distinct().Count() == 7 && said[5].Contains(yesterday), "o leitor de tela diz: " + string.Join(" | ", said));
+            Expect(System.Windows.Input.KeyboardNavigation.GetTabNavigation(chart) == System.Windows.Input.KeyboardNavigationMode.Once, "o Tab para em cada dia");
+            window.Close();
+        }
+    }
+    finally
+    {
+        System.Globalization.CultureInfo.CurrentCulture = culture;
+        L.Use(AppLanguage.English);
+        File.Delete(GameHistory.FilePath);
+    }
 }));
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");

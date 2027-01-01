@@ -342,7 +342,7 @@ public sealed class GameTile : ListBoxItem
         if (GetTemplateChild("PART_More") is Button more)
         {
             more.ToolTip = L.T("More options");
-            AutomationProperties.SetName(more, L.T("More options"));
+            AutomationProperties.SetName(more, $"{Game.Name}: {L.T("More options")}");
             more.Click += (_, _) =>
             {
                 if (ContextMenu is not { } menu)

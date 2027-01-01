@@ -319,6 +319,7 @@ public partial class ToolsPage : UserControl
         {
             string first = GameNotes.FirstLine(note.PlaceId);
             var open = new Button { Content = L.T("Open"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }.Styled("Button.Secondary");
+            AutomationProperties.SetName(open, L.F($"Open {GameHistory.PlainName(note.Game)}"));
             open.Click += (_, _) => NoteWindow.Show(note);
             NoteList.Children.Add(Line(GameHistory.PlainName(note.Game), first.Length > 0 ? first : L.T("Nothing written yet"), note.OpenOnJoin,
                 L.T("Open by itself, over the game, when you join"),
@@ -576,6 +577,7 @@ public partial class ToolsPage : UserControl
             {
                 var segment = new RadioButton { Content = $"{percent}%", GroupName = "solid" + window.Handle, IsChecked = window.Opacity == percent, ToolTip = L.T("How solid it is: lower lets the game show through") };
                 segment.SetResourceReference(StyleProperty, "Segment");
+                AutomationProperties.SetName(segment, $"{window.Title}: {percent}%");
                 segment.Checked += (_, _) =>
                 {
                     bool done = false;

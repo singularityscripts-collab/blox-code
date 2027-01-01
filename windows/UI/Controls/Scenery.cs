@@ -204,6 +204,8 @@ public sealed class SceneView : ThemedElement
         nameof(Sun), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(704.0, Render));
     public static readonly DependencyProperty FreeProperty = DependencyProperty.Register(
         nameof(Free), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(double.NaN, Render));
+    public static readonly DependencyProperty WordsProperty = DependencyProperty.Register(
+        nameof(Words), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(0.0, Render));
     public static readonly DependencyProperty FreeEndProperty = DependencyProperty.Register(
         nameof(FreeEnd), typeof(double), typeof(SceneView), new FrameworkPropertyMetadata(0.0, Render));
     public static readonly DependencyProperty GrownProperty = DependencyProperty.Register(
@@ -220,6 +222,8 @@ public sealed class SceneView : ThemedElement
     public double Ground { get => (double)GetValue(GroundProperty); set => SetValue(GroundProperty, value); }
     /// <summary>Middle of the sun, across.</summary>
     public double Sun { get => (double)GetValue(SunProperty); set => SetValue(SunProperty, value); }
+    /// <summary>How far, from the left, the band has words: no star or cloud goes behind them.</summary>
+    public double Words { get => (double)GetValue(WordsProperty); set => SetValue(WordsProperty, value); }
     /// <summary>From where to where, down, the soil has nothing over it and may show stones. NaN for no stones at all.</summary>
     public double Free { get => (double)GetValue(FreeProperty); set => SetValue(FreeProperty, value); }
     public double FreeEnd { get => (double)GetValue(FreeEndProperty); set => SetValue(FreeEndProperty, value); }
@@ -276,8 +280,8 @@ public sealed class SceneView : ThemedElement
             case SceneKind.Band:
                 s.Fill(0, 0, w, h - 48, "Scene.Sky1");
                 s.Fill(0, h - 48, w, 48, "Scene.Sky2");
-                s.Stars(w, 48, h - 48, w * .55);   // Not behind the title and its words.
-                if (w > 980)
+                s.Stars(w, 48, h - 48, Math.Max(w * .55, Words + 8));
+                if (w > 980 && Words < w - 388)
                     s.Cloud(w - 380, h - 84);
                 s.Hills(w, h, 40, 2, 110, "Scene.Hill1");
                 s.Hills(w, h, 16, 3.4, 80, "Scene.Hill2");
@@ -326,7 +330,7 @@ public sealed class SceneView : ThemedElement
                 Shore.Home(s, w, h, g, Sun);
                 break;
             case SceneKind.Band:
-                Shore.Band(s, w, h);
+                Shore.Band(s, w, h, Words);
                 break;
             case SceneKind.Opening:
                 Shore.Opening(s, w, h, g, Grown);

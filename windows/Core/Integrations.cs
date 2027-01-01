@@ -66,6 +66,7 @@ public static class Integrations
         Store.SaveState();   // Another Blox Code may have opened or closed some.
         var started = Store.State.IntegrationProcesses.ToList();
         int done = 0;
+        var closing = new List<(Process Process, string Name)>();
         foreach (var entry in started)
         {
             if (Optimizer.Pc.Processes(Optimizer.PlayerProcess).Count > 0)
@@ -74,17 +75,24 @@ public static class Integrations
                 break;
             }
             done++;
+            Process? process = null;
             try
             {
-                using var process = Process.GetProcessById(entry.Pid);
-                if (process.HasExited || Math.Abs((process.StartTime.ToUniversalTime() - entry.StartedAt).TotalSeconds) > 2)
-                    continue;   // gone, or the ID now belongs to another program
-                Logger.Info("Integrations::Close", $"Closing {Path.GetFileName(entry.Path)} (PID {entry.Pid})");
-                if (!process.CloseMainWindow() || !process.WaitForExit(5000))
+                process = Process.GetProcessById(entry.Pid);
+                var since = process.StartTime.ToUniversalTime();
+                if (process.HasExited || Math.Abs((since - entry.StartedAt).TotalSeconds) > 2)
                 {
-                    process.Kill();
-                    process.WaitForExit(2000);   // Still ending, it would pass for open to a launch waiting its turn.
+                    process.Dispose();
+                    continue;   // gone, or the ID now belongs to another program
                 }
+                // Opened just now, its window may not be there to be asked yet.
+                while (DateTime.UtcNow - since < StartingUp && !IsOnScreen(process) && !process.HasExited)
+                    Thread.Sleep(100);
+                string name = $"{Path.GetFileName(entry.Path)} (PID {entry.Pid})";
+                Logger.Info("Integrations::Close", $"Asking {name} to close");
+                // One near the clock has its window hidden, and answers all the same.
+                Windows.AskToClose(new ProcessEntry(entry.Pid, process.ProcessName, since), hidden: !IsOnScreen(process));
+                closing.Add((process, name));
             }
             catch (ArgumentException)
             {
@@ -92,12 +100,49 @@ public static class Integrations
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
+                process?.Dispose();
                 Logger.Warn("Integrations::Close", $"PID {entry.Pid}: {ex.Message}");
             }
         }
+        var asked = Stopwatch.StartNew();
+        foreach (var (process, name) in closing)
+            using (process)
+                Finish(process, name, TimeToSave - asked.Elapsed);
         Store.State.IntegrationProcesses = started.Skip(done).ToList();
         Store.SaveState();
     }
+
+    /// <summary>
+    /// What is still open then is only ended when it has nothing on the screen (it hid near the clock, or never had a window).
+    /// A window still there is asking something or saving, and ending it would lose a recording or a file.
+    /// </summary>
+    private static void Finish(Process process, string name, TimeSpan patience)
+    {
+        try
+        {
+            if (process.WaitForExit(patience > TimeSpan.Zero ? patience : TimeSpan.Zero))
+                return;
+            if (IsOnScreen(process))
+            {
+                Logger.Info("Integrations::Close", $"{name} is still busy, or asking something; leaving it to the person");
+                return;
+            }
+            process.Kill();
+            process.WaitForExit(2000);   // Still ending, it would pass for open to a launch waiting its turn.
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Logger.Warn("Integrations::Close", $"{name}: {ex.Message}");
+        }
+    }
+
+    private static readonly TimeSpan TimeToSave = TimeSpan.FromSeconds(10), StartingUp = TimeSpan.FromSeconds(4);
+
+    /// <summary>The real ones: these programs were started for real too, whatever the optimizer is looking at.</summary>
+    private static readonly WindowsOptimizerSystem Windows = new();
+
+    /// <summary>It has a window to be seen. Yes too when Windows doesn't say: then nothing is ended.</summary>
+    private static bool IsOnScreen(Process process) => Windows.WindowOwners()?.Contains(process.Id) != false;
 
     public static bool WantsWatcher => Store.Settings.Integrations.Any(i => i.CloseWithRoblox);
 
