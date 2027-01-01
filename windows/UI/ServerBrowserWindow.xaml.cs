@@ -130,7 +130,7 @@ public partial class ServerBrowserWindow : Window
 
         // Players, as a number and a thin bar of how full it is.
         var count = new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players") };
-        AutomationProperties.SetName(join, $"{L.T("Join")}, {count.Text}");   // Which of them, for who hears a list of "Join".
+
         count.SetResourceReference(StyleProperty, "Text.H2");
         var full = new ProgressBar { Maximum = Math.Max(1, server.MaxPlayers), Value = server.Playing, Height = 4, Margin = new Thickness(0, 6, 0, 0), Focusable = false };
         full.SetResourceReference(StyleProperty, "Progress");
@@ -143,6 +143,7 @@ public partial class ServerBrowserWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         details.SetResourceReference(StyleProperty, "Text.Muted");
+        AutomationProperties.SetName(join, $"{L.T("Join")}, {count.Text}, {details.Text}");   // Which of them, for who hears a list of "Join".
 
         var line = new Border { Child = new DockPanel { Children = { join, players, details } }, Height = 56, BorderThickness = new Thickness(0, 0, 0, 1), Tag = server.Id };
         line.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");

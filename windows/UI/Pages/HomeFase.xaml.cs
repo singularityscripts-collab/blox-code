@@ -265,7 +265,7 @@ public sealed class GameIsle : ButtonBase
         if (GetTemplateChild("PART_More") is Button more)
         {
             more.ToolTip = L.T("More options");
-            AutomationProperties.SetName(more, L.T("More options"));
+            AutomationProperties.SetName(more, $"{_game?.Name}: {L.T("More options")}");
             more.Click += (_, e) =>
             {
                 e.Handled = true;

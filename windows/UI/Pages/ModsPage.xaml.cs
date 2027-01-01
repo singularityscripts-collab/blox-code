@@ -244,7 +244,7 @@ public partial class ModsPage : UserControl
             var info = new FileInfo(current);
             row.Status(ModPresets.OwnerOf(slot.Targets[0]) is { } preset
                 ? L.F($"In use: {preset.Title}")
-                : L.F($"Yours, {Size(info.Length)}, changed {info.LastWriteTime:d MMM}"), "Brush.Accent");
+                : L.F($"Yours, {Size(info.Length)}, changed {Dates.Short(info.LastWriteTime)}"), "Brush.Accent");
         }
 
         RowsPanel.SetWide(row, alone);

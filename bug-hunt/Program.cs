@@ -4368,12 +4368,13 @@ Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sai
 {
     string file = Path.Combine(sandbox, "opcoes.xml");
     Environment.SetEnvironmentVariable("BLOXCODE_ROBLOX_SETTINGS", file);
-    if (RobloxSettingsFile.DefaultPath != file || MultiInstance.RunningPlayers() > 0)
+    if (RobloxSettingsFile.DefaultPath != file)
     {
-        // Never the real file; and with Roblox open the options are locked.
-        Console.WriteLine("      H7 pulado: só roda no grupo H, com o Roblox fechado");
+        Console.WriteLine("      H7 pulado: só roda no grupo H, para nunca tocar no arquivo de verdade");
         return;
     }
+    // A pretend PC: on this one, another group of checks or the person may have a Roblox open, which locks the options.
+    var pc = FreshPc();
     File.WriteAllText(file, "<roblox version=\"4\"><Item class=\"UserGameSettings\"><Properties><int name=\"FramerateCap\">-1</int><float name=\"MasterVolume\">0.5</float><float name=\"MouseSensitivity\">1</float></Properties></Item></roblox>");
     // Only what the page asks of its window: the real one would change the taskbar's menu.
     var menu = (BloxCode.UI.MainWindow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BloxCode.UI.MainWindow));
@@ -4397,6 +4398,17 @@ Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sai
     window.Content = null;   // Another page, right away.
     Ui.Settle();
     Expect(RobloxSettingsFile.Read()!.Volume == 0.2, "trocar de página perdeu a mudança");
+    window.Close();
+
+    // Opened with a change still to be written: Roblox would undo it, so the page shows what there is and locks.
+    page = new BloxCode.UI.Pages.FastFlagsPage(menu);
+    window = Ui.Hidden(new System.Windows.Window { Content = page, Width = 900, Height = 640 });
+    volume = (System.Windows.Controls.Slider)page.FindName("Volume");
+    volume.Value = 90;
+    pc.Start("RobloxPlayerBeta", DateTime.UtcNow);
+    window.Content = null;
+    Ui.Settle();
+    Expect(RobloxSettingsFile.Read()!.Volume == 0.2 && volume.Value == 20 && !volume.IsEnabled, $"com o Roblox aberto: {RobloxSettingsFile.Read()!.Volume} {volume.Value} {volume.IsEnabled}");
     window.Close();
 }));
 
@@ -4526,6 +4538,72 @@ Check("C3", "mods já aplicados não são lidos de novo a cada abertura, e um tr
     Store.State.ModManifest.Clear();
     Directory.Delete(dir, recursive: true);
 });
+
+Check("C4", "configurações que não puderam ser gravadas: a pessoa fica sabendo, uma vez, até voltar a dar certo", () => Ui.Do(() =>
+{
+    FreshPc();
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("About"));
+    var told = new List<Notice>();   // Not as a window: it would be on the screen of who uses the PC.
+    var real = BloxCode.UI.MainWindow.Tell;
+    BloxCode.UI.MainWindow.Tell = told.Add;
+    void Change()
+    {
+        Store.Settings.BreakReminderMinutes++;
+        Store.SaveSettings();
+        Ui.Settle();
+    }
+    try
+    {
+        Change();
+        Expect(told.Count == 0, "avisou sem ter falhado");
+        for (int round = 0; round < 2; round++)
+        {
+            using (File.Open(Paths.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Change();
+                Expect(told.Count == round + 1, "não avisou que não gravou");
+                Change();
+                Expect(told.Count == round + 1, "avisou de novo a cada mudança");
+            }
+            Change();
+            Expect(told.Count == round + 1 && File.ReadAllText(Paths.SettingsFile).Contains($"\"BreakReminderMinutes\": {Store.Settings.BreakReminderMinutes}"), "não voltou a gravar");
+        }
+    }
+    finally
+    {
+        BloxCode.UI.MainWindow.Tell = real;
+        window.Close();
+    }
+}));
+
+Check("C6", "Virada com os jogos sem ser lembrados: não chama todo jogo de janeiro de primeiro do ano", () => Ui.Do(() =>
+{
+    FreshPc();
+    try
+    {
+        NewYear.Now = () => new DateTime(2027, 1, 5, 15, 0, 0);
+        Store.Settings.Style = AppStyle.Virada;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+        string Note()
+        {
+            var window = Ui.Hidden(new BloxCode.UI.MainWindow("Home"));
+            var page = (System.Windows.FrameworkElement)window.Shell.PageHost.Content;
+            string text = ((System.Windows.Controls.TextBlock)page.FindName("PlayNote")).Text;
+            window.Close();
+            return text;
+        }
+        Expect(Note() == "your first game of 2027", "não avisou do primeiro jogo: " + Note());
+        Store.Settings.RememberGames = false;
+        Expect(Note() != "your first game of 2027", "continua dizendo que é o primeiro");
+    }
+    finally
+    {
+        NewYear.Now = () => DateTime.Now;
+        Store.Settings.Style = AppStyle.Manual;
+        Store.Settings.RememberGames = true;
+        BloxCode.UI.ThemeManager.Apply(AppTheme.Light);
+    }
+}));
 
 Check("C5", "estatísticas: o tempo de cada dia se ouve e se alcança pelo teclado, na língua do programa", () => Ui.Do(() =>
 {

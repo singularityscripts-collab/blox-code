@@ -59,9 +59,33 @@ public partial class MainWindow : Window
             if (!_reopening)
                 App.MenuClosed();
         };
+        Store.SettingsNotSaved += TellNotSaved;
+        Store.SettingsSaved += SavedAgain;
+        Closed += (_, _) =>
+        {
+            Store.SettingsNotSaved -= TellNotSaved;
+            Store.SettingsSaved -= SavedAgain;
+        };
         JumpLists.Refresh();
         Loaded += async (_, _) => await TellOfChangedGamesAsync();
     }
+
+    /// <summary>How a notice of this window is shown.</summary>
+    public static Action<Notice> Tell { get; set; } = ToastWindow.Show;
+
+    private static bool _toldNotSaved;
+
+    private static void SavedAgain() => _toldNotSaved = false;
+
+    /// <summary>Once, not at every change: with a full disk none of them would be saved.</summary>
+    private void TellNotSaved() => Dispatcher.BeginInvoke(() =>
+    {
+        if (_toldNotSaved)
+            return;
+        _toldNotSaved = true;
+        Tell(new Notice(L.T("Your changes weren't saved"),
+            L.T("The disk may be full, or another program is using the settings file. Blox Code tries again at your next change.")));
+    });
 
     /// <summary>A box hands over its text when it loses the focus, which closing with Alt+F4 doesn't do.</summary>
     internal static void KeepTyped(DependencyObject window) => FocusManager.SetFocusedElement(window, null);
@@ -90,7 +114,7 @@ public partial class MainWindow : Window
             if (await GameWatch.CheckAsync(App.Http, now: false, CancellationToken.None) is { Count: > 0 } fresh)
             {
                 var (title, body) = GameWatch.Describe(fresh);
-                ToastWindow.Show(new Notice(title, body));
+                Tell(new Notice(title, body));
             }
         }
         catch (Exception ex) { Logger.Warn("MainWindow::ChangedGames", ex.Message); }

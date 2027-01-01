@@ -191,7 +191,6 @@ public static class ActivityWatcher
         public async Task RunAsync(CancellationToken ct)
         {
             var started = DateTime.UtcNow;
-
             try
             {
                 while (true)

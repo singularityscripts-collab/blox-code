@@ -45,7 +45,8 @@ public partial class HomeFase
             Fireworks.Sky.Jump(Canvas.GetLeft(Bit) + 8 * Bit.Unit);
             Fireworks.Refresh();
         };
-        if (NewYear.AwaitsFirstGame(NewYear.Now(), GameHistory.Load()))
+        // With nothing remembered, every game of January would be the first.
+        if (Store.Settings.RememberGames && NewYear.AwaitsFirstGame(NewYear.Now(), GameHistory.Load()))
             PlayNote.Text = L.F($"your first game of {NewYear.Now().Year}");
 
         _clock.Tick += (_, _) => RefreshClock();

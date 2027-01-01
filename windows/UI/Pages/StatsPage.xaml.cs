@@ -98,7 +98,7 @@ public partial class StatsPage : UserControl
             Grid.SetColumn(place, i);
             DayChart.Children.Add(place);
         }
-        ChartStart.Text = DateTime.Now.AddDays(-6).ToString("d MMM");
+        ChartStart.Text = Dates.Short(DateTime.Now.AddDays(-6));
     }
 
     /// <summary>One bar per day (the last 30 for "All time"), its height the time played that day; the tallest says how much that was.</summary>
@@ -124,15 +124,14 @@ public partial class StatsPage : UserControl
             bar.SetResourceReference(Border.BackgroundProperty, played ? "Brush.AccentFill" : "Brush.Border");
             if (played)
                 bar.SetResourceReference(Border.CornerRadiusProperty, "Progress.Corner");
-            // The whole column answers the pointer: a day of ten minutes is a very low bar.
-            var column = new Border { Child = bar, Background = Brushes.Transparent, Padding = Beside(i, days.Count, gap),
-                ToolTip = $"{day:ddd d MMM}: {(played ? GameHistory.Duration(time) : L.T("no play"))}" };
+            string worth = played ? GameHistory.Duration(time) : L.T("no play");
+            var column = new DayColumn($"{Dates.Weekday(day)} {Dates.Short(day)}: {worth}", $"{Dates.Long(day)}: {worth}") { Child = bar, Padding = Beside(i, days.Count, gap) };
             Grid.SetColumn(column, i);
             DayChart.Children.Add(column);
             if (named)
             {
                 bool today = i == days.Count - 1;
-                var name = new TextBlock { Text = today ? L.T("today") : day.ToString("ddd").TrimEnd('.'), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.NoWrap }
+                var name = new TextBlock { Text = today ? L.T("today") : Dates.Weekday(day), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.NoWrap }
                     .Styled(today ? "Text.H2" : "Text.Muted");
                 var under = new Border { Child = name, Padding = column.Padding };
                 Grid.SetColumn(under, i);
@@ -151,7 +150,7 @@ public partial class StatsPage : UserControl
         }
         Motion.Build(DayChart.Children.OfType<Border>().Select(column => (FrameworkElement)column.Child));
         DaysSection.Title = Days is null ? L.T("The last 30 days") : L.T("Every day");
-        ChartStart.Text = days.Count > 0 ? days[0].Day.ToString("d MMM") : "";
+        ChartStart.Text = days.Count > 0 ? Dates.Short(days[0].Day) : "";
     }
 
     /// <summary>A game: its picture, name, time and how that compares with the first one. A click plays it.</summary>
