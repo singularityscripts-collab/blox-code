@@ -188,7 +188,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>CI's UI smoke test: every page of the real menu in both styles, light and dark, then a clean exit. An error on any of them fails it.</summary>
+    /// <summary>CI's UI smoke test: every page of the real menu in every style, light and dark, then a clean exit. An error on any of them fails it.</summary>
     private static async Task TestUiAsync()
     {
         _testing = true;
@@ -201,7 +201,8 @@ public partial class App : Application
         await MotionTest.RunAsync();
         int pages = 0;
         foreach (var language in new[] { AppLanguage.English, AppLanguage.Portuguese })
-        foreach (var (nextStyle, nextTheme) in new[] { (AppStyle.Manual, AppTheme.Light), (AppStyle.Manual, AppTheme.Dark), (AppStyle.Fase, AppTheme.Dark), (AppStyle.Fase, AppTheme.Light) })
+        foreach (var (nextStyle, nextTheme) in new[] { (AppStyle.Manual, AppTheme.Light), (AppStyle.Manual, AppTheme.Dark), (AppStyle.Fase, AppTheme.Dark), (AppStyle.Fase, AppTheme.Light),
+            (AppStyle.Virada, AppTheme.Light), (AppStyle.Virada, AppTheme.Dark) })
         {
             Store.Settings.Style = nextStyle;
             bool relabelled = L.IsPortuguese != (language == AppLanguage.Portuguese);
@@ -241,7 +242,7 @@ public partial class App : Application
         (Store.Settings.Style, Store.Settings.Theme, Store.Settings.Animations) = (style, theme, animations);
         Store.SaveSettings();
         Logger.Info("App::SelfTest", $"Menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages");
-        Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 2 styles, light and dark, in 2 languages");
+        Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 3 styles, light and dark, in 2 languages");
         Exit(0);
     }
 

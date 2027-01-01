@@ -11,7 +11,7 @@ using BloxCode.Core;
 namespace BloxCode.Linux.UI;
 
 /// <summary>
-/// What pages are made of, the same in both styles: a <see cref="PageBand"/>, then a <see cref="Section"/>
+/// What pages are made of, the same in every style: a <see cref="PageBand"/>, then a <see cref="Section"/>
 /// for each group, with its <see cref="SettingRow"/>s in a <see cref="RowsPanel"/>. How each one looks is
 /// in Controls.axaml (shared) and Manual.axaml / Fase.axaml. The Windows app has the same pieces.
 /// </summary>

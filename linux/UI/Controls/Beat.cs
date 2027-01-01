@@ -44,30 +44,22 @@ internal sealed class Beat
         foreach (var visual in _above)
             visual.PropertyChanged -= OnChanged;
         _above.Clear();
-        if (_window is not null)
-        {
-            _window.Activated -= OnWindow;
-            _window.Deactivated -= OnWindow;
-        }
         _window = window;
         if (window is not null)
         {
             _above.AddRange(_of.GetSelfAndVisualAncestors());
             foreach (var visual in _above)
                 visual.PropertyChanged += OnChanged;
-            window.Activated += OnWindow;
-            window.Deactivated += OnWindow;
         }
         Sync();
     }
 
     private void OnChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty)
+        // IsActive itself: when the window says Activated, it is still false.
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty)
             Sync();
     }
-
-    private void OnWindow(object? sender, EventArgs e) => Sync();
 
     private void Sync()
     {
