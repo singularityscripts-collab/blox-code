@@ -565,6 +565,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         // A mod that can't be written (say, Roblox has the file open) is skipped and retried next
         // launch instead of failing the whole launch. The manifest only records what really happened.
         var applied = new List<string>();
+        var earlier = state.ModManifest.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (string rel in state.ModManifest.Except(mods, StringComparer.OrdinalIgnoreCase).ToList())
         {
@@ -595,7 +596,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             string target = Path.Combine(versionDir, rel), backup = Path.Combine(originals, rel);
             try
             {
-                if (File.Exists(target) && !File.Exists(backup) && !state.ModManifest.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                if (File.Exists(target) && !File.Exists(backup) && !earlier.Contains(rel))
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
                     File.Copy(target, backup);
@@ -613,7 +614,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             {
                 Logger.Warn(ident, $"Couldn't apply mod {rel}, will retry: {ex.Message}");
                 // Keep it tracked if an earlier launch did apply it, so removal still restores the original.
-                if (state.ModManifest.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                if (earlier.Contains(rel))
                     applied.Add(rel);
             }
         }
