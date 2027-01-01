@@ -19,7 +19,7 @@
                             <CheckBox x:Name="Location" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
                         </ui:SettingRow.Actions>
                     </ui:SettingRow>
-                    <ui:SettingRow Title="Remember the games I play" Description="Recent games and play time on Home. They stay only on this PC.">
+                    <ui:SettingRow Title="Remember the games I play" Description="Recent games and play time. They stay only on this PC.">
                         <ui:SettingRow.Actions>
                             <CheckBox x:Name="Remember" IsCheckedChanged="OnToggle" Theme="{StaticResource Toggle}" />
                         </ui:SettingRow.Actions>
@@ -61,7 +61,7 @@
                                    ToolTip.Tip="Versions of your distro, Flatpak, Sober and NVIDIA driver, Blox Code's and Sober's settings and recent logs. No passwords or Roblox account data.">
                         <ui:SettingRow.Actions>
                             <ui:Flow>
-                                <Button Theme="{DynamicResource Button.Secondary}" Content="Save a report" Click="OnExportDiagnostics" />
+                                <Button x:Name="ReportButton" Theme="{DynamicResource Button.Secondary}" Content="Save a report" Click="OnExportDiagnostics" />
                                 <Button Theme="{DynamicResource Button.Ghost}" Content="Open logs" Click="OnOpenLogs" />
                             </ui:Flow>
                         </ui:SettingRow.Actions>

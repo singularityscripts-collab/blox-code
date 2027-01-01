@@ -34,8 +34,8 @@ public partial class BehaviourPage : UserControl
             DiscordRow.Description = L.T("This build has no Discord app (set DiscordAppId in Directory.Build.props).");
         RefreshDiscordJoin();
         RefreshUpdateStatus();
-        if (Store.State.ForceReinstall)
-            ReinstallRow.Description = L.T("Scheduled: Roblox will be reinstalled the next time it opens.");
+        RefreshReinstall();
+        RefreshHistory();
         RefreshHandler();
         RefreshImport();
         RefreshIntegrations();
@@ -67,6 +67,7 @@ public partial class BehaviourPage : UserControl
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var remove = new Button { Content = L.T("Remove"), Margin = new Thickness(4, 0, -16, 0) }.Styled("Button.Ghost");
+            System.Windows.Automation.AutomationProperties.SetName(remove, L.F($"Remove {app.Name}"));
             remove.Click += (_, _) =>
             {
                 Store.Settings.Integrations.Remove(app);
@@ -104,8 +105,11 @@ public partial class BehaviourPage : UserControl
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L.T("Programs (*.exe)|*.exe"), Title = L.T("A program to open with Roblox") };
         if (dialog.ShowDialog(_window) != true)
             return;
-        if (Store.Settings.Integrations.Any(i => string.Equals(i.Path, dialog.FileName, StringComparison.OrdinalIgnoreCase)))
+        if (Store.Settings.Integrations.FirstOrDefault(i => string.Equals(i.Path, dialog.FileName, StringComparison.OrdinalIgnoreCase)) is { } listed)
+        {
+            MessageDialog.Show(_window, L.T("It's on the list already"), L.F($"{listed.Name} already opens with Roblox."));
             return;
+        }
         string name = System.Diagnostics.FileVersionInfo.GetVersionInfo(dialog.FileName).FileDescription is { Length: > 0 } description
             ? description
             : Path.GetFileNameWithoutExtension(dialog.FileName);
@@ -297,7 +301,15 @@ public partial class BehaviourPage : UserControl
         {
             GameHistory.Clear();
             JumpLists.Refresh();
+            RefreshHistory(cleared: true);
         }
+    }
+
+    /// <summary>With no game remembered there is nothing to clear, and after clearing the button says that it did.</summary>
+    private void RefreshHistory(bool cleared = false)
+    {
+        ClearHistoryButton.IsEnabled = !cleared && GameHistory.Load().Count > 0;
+        ClearHistoryButton.Content = cleared ? L.T("Cleared") : L.T("Clear");
     }
 
     private void OnCloseAll(object sender, RoutedEventArgs e)
@@ -349,8 +361,8 @@ public partial class BehaviourPage : UserControl
 
     private async void OnCheckUpdates(object sender, RoutedEventArgs e)
     {
-        CheckUpdatesButton.IsEnabled = false;
-        RefreshUpdateStatus(L.T("Checking…"));
+        using var busy = CheckUpdatesButton.Busy();
+        UpdateRow.Description = L.T("Checking…");
         try
         {
             var update = await Updater.CheckAsync(App.Http, TimeSpan.FromSeconds(15), CancellationToken.None);
@@ -376,10 +388,6 @@ public partial class BehaviourPage : UserControl
             Logger.Warn("BehaviourPage::OnCheckUpdates", ex.Message);
             RefreshUpdateStatus(L.F($"Couldn't check for updates. {Updater.Explain(ex)}"));
         }
-        finally
-        {
-            CheckUpdatesButton.IsEnabled = Updater.IsConfigured && Paths.IsRunningInstalled;
-        }
     }
 
     private void OnRegister(object sender, RoutedEventArgs e)
@@ -390,9 +398,18 @@ public partial class BehaviourPage : UserControl
 
     private void OnForceReinstall(object sender, RoutedEventArgs e)
     {
-        Store.State.ForceReinstall = true;
+        Store.State.ForceReinstall = !Store.State.ForceReinstall;
         Store.SaveState();
-        ReinstallRow.Description = L.T("Scheduled: Roblox will be reinstalled the next time it opens.");
+        RefreshReinstall();
+    }
+
+    private void RefreshReinstall()
+    {
+        bool scheduled = Store.State.ForceReinstall;
+        ReinstallRow.Description = scheduled
+            ? L.T("Scheduled: Roblox will be reinstalled the next time it opens.")
+            : L.T("Downloads the whole of Roblox again the next time it opens.");
+        ReinstallButton.Content = scheduled ? L.T("Don't reinstall") : L.T("Reinstall next launch");
     }
 
     private void OnUninstall(object sender, RoutedEventArgs e)

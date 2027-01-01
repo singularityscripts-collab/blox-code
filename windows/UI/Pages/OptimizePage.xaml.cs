@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using BloxCode.Core;
 
@@ -134,7 +135,7 @@ public partial class OptimizePage : UserControl
             box.SetResourceReference(StyleProperty, "Check");
             box.Checked += (_, _) => ApplyButton.IsEnabled = true;
             box.Unchecked += (_, _) => ApplyButton.IsEnabled = _plan.Any(p => p.Box.IsChecked == true);
-            System.Windows.Automation.AutomationProperties.SetName(box, item.Title);
+            AutomationProperties.SetName(box, item.Title);
             PlanItems.Children.Add(new SettingRow
             {
                 Title = item.Title,
@@ -187,6 +188,7 @@ public partial class OptimizePage : UserControl
     private void ShowResult(string text, bool good = true)
     {
         ResultText.Text = text;
+        ResultText.Announce();
         ResultTick.Visibility = good ? Visibility.Visible : Visibility.Collapsed;
         Motion.Show(ResultRow, true);
         GoalHint.Visibility = Visibility.Collapsed;
@@ -204,7 +206,7 @@ public partial class OptimizePage : UserControl
 
     private async void OnMeasure(object sender, RoutedEventArgs e)
     {
-        MeasureButton.IsEnabled = false;
+        using var busy = MeasureButton.Busy();
         try
         {
             var owners = Optimizer.Pc.WindowOwners();
@@ -248,10 +250,6 @@ public partial class OptimizePage : UserControl
         {
             Logger.Warn("OptimizePage::Measure", ex.Message);
             MeasureSection.Description = L.F($"Couldn't measure: {ex.Message}");
-        }
-        finally
-        {
-            MeasureButton.IsEnabled = true;
         }
     }
 
@@ -359,7 +357,7 @@ public partial class OptimizePage : UserControl
 
     private async Task CheckAsync()
     {
-        CheckButton.IsEnabled = false;
+        using var busy = CheckButton.Busy();
         Findings.Children.Clear();
         FindingsNote.Visibility = Visibility.Visible;
         FindingsNote.Text = L.T("Checking…");
@@ -375,10 +373,6 @@ public partial class OptimizePage : UserControl
         {
             Logger.Warn("OptimizePage::Check", ex.Message);
             FindingsNote.Text = L.F($"Couldn't check this PC: {ex.Message}");
-        }
-        finally
-        {
-            CheckButton.IsEnabled = true;
         }
     }
 
@@ -497,7 +491,10 @@ public partial class OptimizePage : UserControl
         var options = Store.Settings.Optimizer;
         var app = new BackgroundApp { Name = name, Path = path };
         if (options.BackgroundApps.Any(a => a.ProcessName.Equals(app.ProcessName, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageDialog.Show(_window, L.T("It's on the list already"), L.F($"{name} is already quieted or closed while you play."));
             return;
+        }
         options.BackgroundApps.Add(app);
         options.CalmBackgroundApps = true;   // Picking a program is the request.
         Store.SaveSettings();
@@ -513,6 +510,7 @@ public partial class OptimizePage : UserControl
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var remove = new Button { Content = L.T("Remove"), Margin = new Thickness(4, 0, -16, 0) }.Styled("Button.Ghost");
+            AutomationProperties.SetName(remove, L.F($"Remove {app.Name}"));
             remove.Click += (_, _) =>
             {
                 Store.Settings.Optimizer.BackgroundApps.Remove(app);
@@ -527,6 +525,7 @@ public partial class OptimizePage : UserControl
             foreach (var (label, close) in new[] { (L.T("Quiet"), false), (L.T("Close"), true) })
             {
                 var segment = new RadioButton { Content = label, GroupName = "program" + app.GetHashCode(), IsChecked = app.Close == close };
+                AutomationProperties.SetName(segment, $"{app.Name}: {label}");
                 segment.SetResourceReference(StyleProperty, "Segment");
                 segment.Checked += (_, _) =>
                 {
