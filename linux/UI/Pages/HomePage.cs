@@ -280,12 +280,12 @@ public abstract class HomePage : UserControl
                 L.T("Install Sober"), InstallSober);
 
         if (_updatedNotice is { } version)
-            yield return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesFor(version) is null ? L.T("Got it") : L.T("What's new"), async () =>
+            yield return new(L.F($"Updated to v{version}"), L.T("You're on the new version."), NotesOf(version) is null ? L.T("Got it") : L.T("What's new"), async () =>
             {
                 _updatedNotice = null;
                 RefreshBanners();
-                if (NotesFor(version) is { } notes)
-                    await MessageDialog.ShowAsync(_window, L.F($"What's new in v{version}") + (notes.Title.Length > 0 ? $": {notes.Title}" : ""), notes.Body);
+                if (NotesOf(version) is { } noted)
+                    await MessageDialog.ShowNotesAsync(_window, noted);
             });
 
         if (Store.State.SettingsLost != SettingsLoss.None)
@@ -320,8 +320,9 @@ public abstract class HomePage : UserControl
     protected async void CopyCommand(Button button, string command) =>
         button.Content = await Shell.CopyAsync(_window, command) ? L.T("Copied") : L.T("Copy failed");
 
-    private static (string Title, string Body)? NotesFor(string version) =>
-        Version.TryParse(version, out var v) ? ReleaseNotes.For(v) : null;
+    /// <summary>The version, if there are notes of it to show.</summary>
+    private static Version? NotesOf(string version) =>
+        Version.TryParse(version, out var v) && ReleaseNotes.For(v) is not null ? v : null;
 
     private async void InstallSober()
     {

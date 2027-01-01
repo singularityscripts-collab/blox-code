@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using BloxCode.Core;
 
@@ -39,13 +40,39 @@ public partial class MessageDialog : Window
 
         KeyDown += (_, e) =>
         {
-            if (e.Key == Avalonia.Input.Key.Escape)
+            if (e.Key == Key.Escape)
                 OnSecondary(this, new RoutedEventArgs());
         };
+        // The keyboard starts on the answer that Enter gives. On something that can't be undone, that is the way out.
+        Opened += (_, _) => (danger && secondary is not null ? SecondaryButton : PrimaryButton).Focus();
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>A long text (release notes) scrolls with the keys too; the keyboard is on the buttons under it.</summary>
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (MessageScroll.Extent.Height <= MessageScroll.Viewport.Height || InputBox.IsVisible)
+            return;
+        switch (e.Key)
+        {
+            case Key.Down: MessageScroll.LineDown(); break;
+            case Key.Up: MessageScroll.LineUp(); break;
+            case Key.PageDown: MessageScroll.PageDown(); break;
+            case Key.PageUp: MessageScroll.PageUp(); break;
+            default: return;
+        }
+        e.Handled = true;
     }
 
     public static Task ShowAsync(Window? owner, string title, string message, params string[] commands) =>
         RunAsync(owner, new MessageDialog(title, message, "OK", null, false, commands));
+
+    /// <summary>What changed in a version. The notes are compiled in from CHANGELOG.md, so this needs no website.</summary>
+    public static Task ShowNotesAsync(Window? owner, Version version)
+    {
+        var notes = ReleaseNotes.For(version);
+        return ShowAsync(owner, L.F($"What's new in v{version}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""), notes?.Body ?? L.T("This build has no notes."));
+    }
 
     public static Task<bool> AskAsync(Window? owner, string title, string message, string yes, string no, bool danger = false) =>
         RunAsync(owner, new MessageDialog(title, message, yes, no, danger, Array.Empty<string>()));
@@ -57,6 +84,10 @@ public partial class MessageDialog : Window
         dialog.InputBox.IsVisible = true;
         dialog.InputBox.Text = initial;
         Avalonia.Automation.AutomationProperties.SetName(dialog.InputBox, title);
+        // Nothing written would close it as if it had been cancelled.
+        void Ready() => dialog.PrimaryButton.IsEnabled = !string.IsNullOrWhiteSpace(dialog.InputBox.Text);
+        dialog.InputBox.TextChanged += (_, _) => Ready();
+        Ready();
         dialog.Opened += (_, _) => { dialog.InputBox.Focus(); dialog.InputBox.SelectAll(); };
         return await RunAsync(owner, dialog) && dialog.InputBox.Text?.Trim() is { Length: > 0 } text ? text : null;
     }

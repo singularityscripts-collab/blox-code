@@ -63,6 +63,12 @@ public partial class NoteWindow : Window
             if (!overGame)
                 NoteBox.Focus();
         };
+        // Like every other window here, and the only way out by keyboard: Tab writes one in the notes.
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Escape)
+                Close();
+        };
     }
 
     /// <summary>Opens a game's notes, or brings them forward when they already are open.</summary>

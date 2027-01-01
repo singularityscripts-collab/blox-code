@@ -46,12 +46,7 @@ public partial class LaunchMenuWindow : Window
 
     private void OnStudio(object sender, RoutedEventArgs e) => Finish(LaunchMenuChoice.LaunchStudio);
 
-    private void OnWhatsNew(object sender, RoutedEventArgs e)
-    {
-        var notes = ReleaseNotes.For(Updater.Current);
-        MessageDialog.Show(this, L.F($"What's new in v{Updater.Current}") + (notes is { Title.Length: > 0 } n ? $": {n.Title}" : ""),
-            notes?.Body ?? L.T("This build has no notes."));
-    }
+    private void OnWhatsNew(object sender, RoutedEventArgs e) => MessageDialog.ShowNotes(this, Updater.Current);
 
     private void OnSource(object sender, RoutedEventArgs e)
     {
