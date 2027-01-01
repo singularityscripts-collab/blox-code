@@ -23,6 +23,7 @@ recebe cada versão automaticamente na próxima vez que abrir.
 - **Discord:** trocar rápido de jogo não mostra mais o jogo anterior.
 - **Foto do jogo** que não carregou de primeira é pedida de novo.
 - **Outro Blox Code aberto como administrador** não causa mais erro.
+- **Configurações:** a caixa da versão do Roblox não cai mais por cima da opção de baixo.
 - **Linux:** as animações não ficam mais paradas depois de você trocar de janela.
 
 ### Interface

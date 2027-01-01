@@ -4283,6 +4283,30 @@ Check("H6", "cronômetro: o que falta fica marcado, e um repetido é avisado em 
     Tools.Update(d => d.Timers.RemoveAll(t => t.PlaceId == 7007));
 }));
 
+Check("H8", "configurações: o botão e a caixa da versão do Roblox ficam na linha deles, em qualquer estilo", () => Ui.Do(() =>
+{
+    try
+    {
+        foreach (var style in Enum.GetValues<AppStyle>())
+        {
+            Store.Settings.Style = style;
+            BloxCode.UI.ThemeManager.Apply(AppTheme.Dark);
+            foreach (var language in new[] { AppLanguage.Portuguese, AppLanguage.English })
+            {
+                L.Use(language);
+                var window = Ui.Hidden(new BloxCode.UI.MainWindow("Behaviour") { Width = 1240, Height = 760 });
+                var page = window.Shell.PageHost.Content;
+                System.Windows.FrameworkElement Part(string name) => (System.Windows.FrameworkElement)page.GetType().GetField(name, inside)!.GetValue(page)!;
+                var (row, box, button) = (Part("PinRow"), Part("PinBox"), Part("PinButton"));
+                double under = box.TranslatePoint(new System.Windows.Point(0, box.ActualHeight), row).Y;
+                bool level = box.TranslatePoint(default, row).X > button.TranslatePoint(default, row).X;
+                window.Close();
+                Expect(level && under <= row.ActualHeight + 1, $"{style} {language}: a caixa vai até {under:0.#} numa linha de {row.ActualHeight:0.#}");
+            }
+        }
+    }
+    finally { L.Use(AppLanguage.English); Store.Settings.Style = AppStyle.Manual; BloxCode.UI.ThemeManager.Apply(AppTheme.Dark); }
+}));
 Check("H7", "opções do próprio Roblox: arrastar grava uma vez ao parar, e sair da página antes disso não perde nada", () => Ui.Do(() =>
 {
     string file = Path.Combine(sandbox, "opcoes.xml");

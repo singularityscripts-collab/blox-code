@@ -11,16 +11,22 @@ public sealed class Flow : Panel
 
     public double Gap { get => (double)GetValue(GapProperty); set => SetValue(GapProperty, value); }
 
+    private double _room, _asked;
+
     protected override Size MeasureOverride(Size available)
     {
         foreach (UIElement child in InternalChildren)
             child.Measure(new Size(available.Width, double.PositiveInfinity));
-        return Place(available.Width, arrange: false);
+        _room = available.Width;
+        var size = Place(_room, arrange: false);
+        _asked = size.Width;
+        return size;
     }
 
     protected override Size ArrangeOverride(Size size)
     {
-        Place(size.Width, arrange: true);
+        // Rounded to whole pixels it gets a hair less than it asked for: still the same lines, or the last one would have no place.
+        Place(size.Width > _asked - 1 ? _room : size.Width, arrange: true);
         return size;
     }
 
