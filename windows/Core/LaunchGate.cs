@@ -16,9 +16,13 @@ public sealed class LaunchGate : IDisposable
     /// <summary>A launch holds this gate, or waits at it, now.</summary>
     public static bool IsTaken(string name)
     {
-        if (!Mutex.TryOpenExisting(name, out var mutex))
-            return false;
-        mutex.Dispose();
+        try
+        {
+            if (!Mutex.TryOpenExisting(name, out var mutex))
+                return false;
+            mutex.Dispose();
+        }
+        catch (UnauthorizedAccessException) { }   // Held by a Blox Code opened as administrator.
         return true;
     }
 
