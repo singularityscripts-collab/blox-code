@@ -602,11 +602,15 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                     File.Copy(target, backup);
                 }
 
-                if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length || Md5Of(target) != Md5Of(source))
+                if (!FileStamp.IsCopy(source, target))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    SafeFile.Copy(source, target);
-                    Logger.Info(ident, $"Applied mod {rel}");
+                    if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length || Md5Of(target) != Md5Of(source))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        SafeFile.Copy(source, target);
+                        Logger.Info(ident, $"Applied mod {rel}");
+                    }
+                    FileStamp.Give(source, target);   // The next launch sees at a glance that it is there.
                 }
                 applied.Add(rel);
             }
@@ -621,6 +625,7 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
         state.ModManifest = applied;
     }
+
 
     /// <summary>
     /// Points every font family at the custom game font (or drops those rewrites when it's gone),

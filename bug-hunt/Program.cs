@@ -4455,13 +4455,17 @@ Check("C3", "mods já aplicados não são lidos de novo a cada abertura, e um tr
     Put(target, "dele!");   // Roblox's own file, of the same size and date.
     Apply();
     Expect(File.ReadAllText(target) == "mod A", "não aplicou por cima de um arquivo do mesmo tamanho e data");
-    Put(target, "XXXXX");   // Only who reads it again would notice.
+    Put(target, "XXXXX");   // With the dates of the copy, only who reads it again would notice.
+    typeof(Bootstrapper).Assembly.GetType("BloxCode.Core.FileStamp")!.GetMethod("Give")!.Invoke(null, new object[] { mod, target });
     Apply();
     Expect(File.ReadAllText(target) == "XXXXX", "leu de novo um mod que não mudou");
     Thread.Sleep(50);
     Put(mod, "mod B");   // Another pack, same size, same date.
     Apply();
     Expect(File.ReadAllText(target) == "mod B", "o mod trocado não entrou");
+    Put(target, "XXXXX");   // Roblox's repair, say: same size, same date.
+    Apply();
+    Expect(File.ReadAllText(target) == "mod B", "não refez um arquivo mexido do mesmo tamanho");
     Put(target, "tamanho diferente");
     Apply();
     Expect(File.ReadAllText(target) == "mod B", "não refez um arquivo mexido");
