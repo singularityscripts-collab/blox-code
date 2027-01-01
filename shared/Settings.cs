@@ -205,6 +205,9 @@ public static class Store
     /// <summary>Raised after the settings reach the disk; the Linux app pushes Fast Flags to Sober from here.</summary>
     public static event Action? SettingsSaved;
 
+    /// <summary>Raised when they couldn't be written: what was changed is lost once the program closes, unless a later save works.</summary>
+    public static event Action? SettingsNotSaved;
+
     public static void Load()
     {
         var savedSettings = Read<Settings>(Paths.SettingsFile, out bool damaged);
@@ -363,18 +366,21 @@ public static class Store
 
     public static void SaveSettings()
     {
+        bool saved = true;
         lock (Sync)
         {
             string json = JsonSerializer.Serialize(Settings, Options);
             // Asked for on every change of page: with nothing new there is nothing to write.
             if (json != _settingsOnDisk || File.GetLastWriteTimeUtc(Paths.SettingsFile) != _settingsWritten)
             {
-                if (!Write(Paths.SettingsFile, json))
-                    return;
-                (_settingsOnDisk, _settingsWritten) = (json, File.GetLastWriteTimeUtc(Paths.SettingsFile));
+                if (saved = Write(Paths.SettingsFile, json))
+                    (_settingsOnDisk, _settingsWritten) = (json, File.GetLastWriteTimeUtc(Paths.SettingsFile));
             }
         }
-        SettingsSaved?.Invoke();
+        if (saved)
+            SettingsSaved?.Invoke();
+        else if (!Uninstalled)
+            SettingsNotSaved?.Invoke();
     }
 
     /// <summary>What Settings.json says, as this process last read or wrote it, and when that was.</summary>
