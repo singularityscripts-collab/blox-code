@@ -97,7 +97,15 @@ public sealed class FakePc : IOptimizerSystem
     /// <summary>Null: a Windows without power modes.</summary>
     public Guid? Mode;
     public Guid? PowerMode() => Mode;
-    public bool SetPowerMode(Guid mode) { BeforeChange?.Invoke(); Mode = mode; return true; }
+    public bool ModeRefuses;
+    public bool SetPowerMode(Guid mode)
+    {
+        if (ModeRefuses)
+            return false;
+        BeforeChange?.Invoke();
+        Mode = mode;
+        return true;
+    }
 
     public static readonly DisplayMode Normal = new(1920, 1080, 144);
     public DisplayMode Screen = Normal;

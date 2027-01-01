@@ -42,6 +42,15 @@ void Expect(bool condition, string what)
     if (!condition) throw new Exception(what);
 }
 
+// Whoever runs this may be playing.
+void CloseAllWithRobloxClosed()
+{
+    var real = Optimizer.Pc;
+    Optimizer.Pc = new FakePc();
+    try { BloxCode.Core.Integrations.CloseAll(); }
+    finally { Optimizer.Pc = real; }
+}
+
 const string Job = "0f5c3e2a-1b2c-4d5e-8f90-123456789abc";
 string Line(string text) => $"2026-11-10T20:03:57.727Z,348.727173,1b98,6 {text}";
 
@@ -512,7 +521,9 @@ Check("F4", "atalho de jogo na área de trabalho (com o ícone do jogo) e jogos 
 Check("F5", "programas que abrem com o Roblox: abre uma vez só e fecha só o que o Blox Code abriu", () =>
 {
     Store.Load();
-    string ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+    // A copy with a name of its own: another group's ping.exe would pass for this one, already open.
+    string ping = Path.Combine(sandbox, "f5-ping.exe");
+    File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), ping, overwrite: true);
     Store.Settings.Integrations = new()
     {
         new Integration { Name = "Ping", Path = ping, Arguments = "-n 60 127.0.0.1", CloseWithRoblox = true },
@@ -531,7 +542,7 @@ Check("F5", "programas que abrem com o Roblox: abre uma vez só e fecha só o qu
     var stranger = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ping, "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })!;
     Store.State.IntegrationProcesses.Add(new StartedIntegration { Pid = stranger.Id, StartedAt = DateTime.UtcNow.AddHours(-3), Path = ping });
 
-    BloxCode.Core.Integrations.CloseAll();
+    CloseAllWithRobloxClosed();
     Thread.Sleep(500);
     bool ours = true;
     try { using var p = System.Diagnostics.Process.GetProcessById(pid); ours = !p.HasExited; } catch (ArgumentException) { ours = false; }
@@ -769,7 +780,7 @@ Check("L3", "fechar o Roblox não desfaz o que outro Blox Code salvou enquanto o
     disk["ImportOffered"] = true;
     File.WriteAllText(Paths.StateFile, disk.ToJsonString());
     // Roblox closes: the watcher closes OBS.
-    Integrations.CloseAll();
+    CloseAllWithRobloxClosed();
     var after = JsonNode.Parse(File.ReadAllText(Paths.StateFile))!;
     Expect(after["ForceReinstall"]?.GetValue<bool>() == true, "\"Reinstall Roblox\" agendado foi perdido");
     Expect(after["ImportOffered"]?.GetValue<bool>() == true, "o banner de importar volta a aparecer");
@@ -3688,7 +3699,7 @@ Check("A17", "o volume e o mudo valem por aparelho de som, uma vez em cada", () 
 });
 
 // A Roblox made of ping, with logs of its own, and what the watcher says of it.
-void Watched(string name, Action<string> prepare, Action<string, DateTime> play)
+void Watched(string name, Action<string> prepare, Action<string, DateTime> play, System.Net.Http.HttpMessageHandler? web = null)
 {
     if (ActivityWatcher.IsRunning || MultiInstance.RunningPlayers() > 0)
         return;
@@ -3706,7 +3717,7 @@ void Watched(string name, Action<string> prepare, Action<string, DateTime> play)
     {
         var launched = DateTime.UtcNow;
         File.WriteAllText(Path.Combine(logs, "0.0_B_Player_BBBB_last.log"), "inicio\n");
-        watch = ActivityWatcher.RunAsync(new HttpClient(new Asked()), launched, _ => { }, _ => { });
+        watch = ActivityWatcher.RunAsync(new HttpClient(web ?? new Asked()), launched, _ => { }, _ => { });
         play(logs, launched);
     }
     finally
@@ -3760,6 +3771,189 @@ Check("T17", "depois de o Roblox travar, o jogo antigo não volta ao reabrir", (
         Thread.Sleep(3500);
         Expect(ActivityWatcher.Playing is { PlaceId: 43 }, "não viu o jogo novo");
     }));
+
+// ================= Os consertos da virada do ano =================
+
+Check("T18", "uma visita curta entra no histórico, e o nome do jogo chega depois", () =>
+    Watched("curta", _ => { }, (logs, _) =>
+    {
+        Thread.Sleep(2500);
+        File.AppendAllText(Path.Combine(logs, "0.0_B_Player_BBBB_last.log"), Joining(DateTime.UtcNow, 9043) + $"{DateTime.UtcNow:yyyy-MM-dd'T'HH:mm:ss.fff'Z'},351.04,1b98,7 [FLog::Network] Time to disconnect replication data: 1\n");
+        List<PlayedGame> Visits(Func<PlayedGame, bool> ready)
+        {
+            for (int i = 0; i < 80 && !GameHistory.Load().Any(ready); i++) Thread.Sleep(100);
+            return GameHistory.Load();
+        }
+        var visits = Visits(g => g.LeftAt is not null);
+        Expect(visits is [{ PlaceId: 9043, LeftAt: not null }], "a visita se perdeu: saiu antes de o nome do jogo chegar");
+        visits = Visits(g => g.Name == "Jogo lento");
+        Expect(visits is [{ Name: "Jogo lento", Creator: "Fulano" }], "o nome não chegou: " + string.Join(", ", visits.Select(g => g.Name)));
+    }, new SlowName(TimeSpan.FromSeconds(2))));
+
+Check("T19", "um Blox Code aberto como administrador conta como vigia e como launch em andamento, sem erro", () =>
+{
+    if (ActivityWatcher.IsRunning)
+        return;
+    var me = System.Security.Principal.WindowsIdentity.GetCurrent().User!;
+    string name = "bughunt-" + Guid.NewGuid().ToString("N");
+    var launch = new System.Security.AccessControl.MutexSecurity();
+    launch.AddAccessRule(new(me, System.Security.AccessControl.MutexRights.FullControl, System.Security.AccessControl.AccessControlType.Deny));
+    using (MutexAcl.Create(false, name, out _, launch))
+        Expect(LaunchGate.IsTaken(name), "o launch");
+    var watch = new System.Security.AccessControl.SemaphoreSecurity();
+    watch.AddAccessRule(new(me, System.Security.AccessControl.SemaphoreRights.FullControl, System.Security.AccessControl.AccessControlType.Deny));
+    using (SemaphoreAcl.Create(1, 1, "BloxCode-Activity", out _, watch))
+        Expect(ActivityWatcher.IsRunning, "o vigia");
+});
+
+Check("T20", "a foto do jogo que não veio de primeira é pedida de novo", () =>
+{
+    var web = new SlowName(TimeSpan.Zero) { Universe = 909044 };
+    using var http = new HttpClient(web);
+    GameInfo? Ask() => RobloxGames.GetAsync(http, 9044, 909044, CancellationToken.None).GetAwaiter().GetResult();
+    Expect(Ask() is { Name: "Jogo lento", IconUrl: null }, "sem foto");
+    web.Icon = "https://tr.rbxcdn.com/foto.png";
+    Expect(Ask()?.IconUrl == web.Icon, "ficou sem foto até o vigia acabar");
+    web.Icon = null;
+    Expect(Ask()?.IconUrl is not null, "com tudo, não se pergunta de novo");
+});
+
+Check("O25", "modo de energia que não voltou de primeira é tentado de novo", () =>
+{
+    var pc = FreshPc();
+    pc.Plans.RemoveAll(p => p.IsHighPerformance);
+    pc.Mode = Guid.Empty;
+    Optimizer.ApplyPowerPlan();
+    pc.ModeRefuses = true;
+    Optimizer.RestorePowerPlan();
+    Expect(OnDisk().PowerMode is { } undo && undo.Previous == Guid.Empty, "esqueceu o modo de antes, e o PC fica no máximo para sempre");
+    pc.ModeRefuses = false;
+    Store.Load();
+    Optimizer.Recover(watched: false);
+    Expect(pc.Mode == Guid.Empty && OnDisk().PowerMode is null, "não voltou na abertura seguinte");
+});
+
+Check("Z10", "backup feito no Linux: um mod com nome que o Windows não aceita não para a restauração", () =>
+{
+    string path = Path.Combine(sandbox, "linux.zip"), folder = Path.Combine(Paths.Modifications, "content", "linux");
+    using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        foreach (var (name, text) in new[] { (Backup.SettingsEntry, "{\"Accent\":\"Rose\"}"), ("mods/content/linux/a.txt", "a"), ("mods/content/linux/b?.txt", "b"), ("mods/content/linux/c|d/e.txt", "e"), ("mods/content/linux/z.txt", "z") })
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    try
+    {
+        var result = Backup.RestoreAsync(path).GetAwaiter().GetResult();
+        Expect(result is { Mods: 2, SkippedMods: 2 } && File.Exists(Path.Combine(folder, "z.txt")), result.ToString());
+        Expect(Store.Settings.Accent == AccentColor.Rose, "as configurações ficaram por voltar");
+    }
+    finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+});
+
+Check("Z11", "backup com o histórico estragado ainda devolve o resto", () =>
+{
+    string path = Path.Combine(sandbox, "estragado.zip");
+    using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        foreach (var (name, text) in new[] { (Backup.SettingsEntry, "{\"Accent\":\"Sky\"}"), (Backup.HistoryEntry, new string('[', 400)), (Backup.NotesFolder + "77.txt", "nota boa"), (Backup.NotesFolder + "78.txt", new string('x', 400)) })
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    byte[] bytes = File.ReadAllBytes(path);
+    foreach (string name in new[] { Backup.HistoryEntry, Backup.NotesFolder + "78.txt" })
+        // Right after its name come the packed bytes; these mean nothing to who unpacks.
+        bytes.AsSpan(bytes.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(name)) + name.Length, 4).Fill(0xFF);
+    File.WriteAllBytes(path, bytes);
+    try
+    {
+        var result = Backup.RestoreAsync(path).GetAwaiter().GetResult();
+        Expect(Store.Settings.Accent == AccentColor.Sky && result is { Visits: 0, Notes: 1 } && GameNotes.Read(77).Text == "nota boa", result.ToString());
+    }
+    finally { if (GameNotes.HasText(77)) GameNotes.Delete(77); }
+});
+
+Check("A18", "reabrir o Roblox rápido não fecha os programas que abrem com ele", () =>
+{
+    string ping = Path.Combine(sandbox, "junto", "junto.exe");
+    Directory.CreateDirectory(Path.GetDirectoryName(ping)!);
+    File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), ping);
+    System.Diagnostics.Process[] Open() => System.Diagnostics.Process.GetProcessesByName("junto");
+    var real = Optimizer.Pc;
+    var pc = FreshPc();
+    try
+    {
+        Store.Settings.Integrations = new() { new Integration { Name = "Junto", Path = ping, Arguments = "-n 60 127.0.0.1", CloseWithRoblox = true } };
+        Integrations.StartAll();
+        Expect(Open().Length == 1 && Store.State.IntegrationProcesses.Count == 1, "não abriu");
+
+        // The watcher of the last game gets to it when the next Roblox is already open.
+        var player = pc.Start(Optimizer.PlayerProcess, DateTime.UtcNow, window: true);
+        Integrations.CloseAll();
+        Expect(Open().Length == 1, "fechou o programa com o Roblox aberto");
+        Expect(OnDisk().IntegrationProcesses.Count == 1, "esqueceu de fechar quando o Roblox fechar");
+
+        // The launch gets to it while that watcher is still closing them.
+        using var closing = new ManualResetEventSlim();
+        var watcher = new Thread(() =>
+        {
+            using var turn = Store.CrossProcessLock("BloxCode-Integrations");
+            closing.Set();
+            Thread.Sleep(1500);
+            foreach (var p in Open()) { p.Kill(); p.WaitForExit(); }
+        });
+        watcher.Start();
+        closing.Wait();
+        Integrations.StartAll();
+        watcher.Join();
+        Expect(Open().Length == 1, "o launch tomou por aberto um programa que estava sendo fechado");
+
+        pc.Running.Remove(player);
+        Integrations.CloseAll();
+        Expect(Open().Length == 0 && OnDisk().IntegrationProcesses.Count == 0, "não fechou no fim");
+    }
+    finally
+    {
+        foreach (var p in Open()) { p.Kill(); p.WaitForExit(); }
+        Optimizer.Pc = real;
+    }
+});
+
+Check("A19", "trocar de jogo antes de o Discord responder não deixa uma conexão pendurada nele", () =>
+{
+    string real = DiscordRpc.PipeName;
+    DiscordRpc.PipeName = "bughunt-troca-" + Guid.NewGuid().ToString("N")[..8] + "-";
+    try
+    {
+        using var server = new System.IO.Pipes.NamedPipeServerStream(DiscordRpc.PipeName + "0", System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+        using var rpc = new DiscordRpc("1");
+        using var left = new CancellationTokenSource();
+        var showing = rpc.SetActivityAsync(new JsonObject { ["details"] = "Jogo" }, left.Token);
+        Expect(server.WaitForConnectionAsync().Wait(3000), "não conectou");
+        byte[] buffer = new byte[4096];
+        Expect(server.ReadAsync(buffer).AsTask().Wait(3000), "não se apresentou");
+        left.Cancel();
+        try { showing.Wait(3000); } catch (AggregateException) { }
+        var gone = server.ReadAsync(buffer).AsTask();
+        Expect(gone.Wait(2000) && gone.Result == 0, "a conexão continuou aberta");
+    }
+    finally { DiscordRpc.PipeName = real; }
+});
+
+Check("A20", "o atalho de um jogo não apaga o de outro com o mesmo nome", () =>
+{
+    string folder = Path.Combine(sandbox, "A20");
+    Directory.CreateDirectory(folder);
+    using var http = new System.Net.Http.HttpClient();
+    string Make(long place) => GameShortcuts.CreateAsync(http, place, "Obby", null, folder).GetAwaiter().GetResult();
+    string theirs = Path.Combine(folder, "Meu.lnk");
+    ShellLink.Create(theirs, Path.Combine(Environment.SystemDirectory, "notepad.exe"), "", "");
+    string first = Make(1), second = Make(2);
+    Expect(first != second && ShellLink.Read(first).Arguments.EndsWith("placeId=1\"") && ShellLink.Read(second).Arguments.EndsWith("placeId=2\""), $"{Path.GetFileName(first)}, {Path.GetFileName(second)}");
+    Expect(Make(1) == first && Make(2) == second && Directory.GetFiles(folder).Length == 3, "fazer de novo criou outro");
+    GameShortcuts.CreateAsync(http, 3, "Meu", null, folder).GetAwaiter().GetResult();
+    Expect(ShellLink.Read(theirs).Target.EndsWith("notepad.exe", StringComparison.OrdinalIgnoreCase), "trocou um atalho da pessoa");
+});
 
 // In a group of its own: a program has only one App.
 Check("H1", "fechar a janela enquanto o Roblox está abrindo só a esconde, até o que segue o jogo começar", () =>
@@ -3822,6 +4016,24 @@ return bugs;
 internal sealed class AtOnce(Action<BootstrapProgress> say) : IProgress<BootstrapProgress>
 {
     public void Report(BootstrapProgress value) => say(value);
+}
+
+/// <summary>Tells a game's name, but takes its time.</summary>
+internal sealed class SlowName(TimeSpan wait) : System.Net.Http.HttpMessageHandler
+{
+    public long Universe = 909043;
+    public string? Icon;
+
+    protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken ct)
+    {
+        string url = request.RequestUri!.ToString();
+        bool universe = url.Contains("/universes/");
+        if (universe)
+            await Task.Delay(wait, ct);
+        return new System.Net.Http.HttpResponseMessage { Content = new System.Net.Http.StringContent(universe ? $"{{\"universeId\":{Universe}}}"
+            : Icon is not null && url.Contains("/games/icons?") ? $"{{\"data\":[{{\"state\":\"Completed\",\"imageUrl\":\"{Icon}\"}}]}}"
+            : url.Contains("/v1/games?") ? "{\"data\":[{\"name\":\"Jogo lento\",\"creator\":{\"name\":\"Fulano\"}}]}" : "{\"data\":[]}") };
+    }
 }
 
 /// <summary>Answers every request with an empty list, and counts them.</summary>
