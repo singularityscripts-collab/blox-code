@@ -3,6 +3,34 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.23.0 — Ano novo, casa arrumada
+
+### Jogos e tempo de jogo
+
+- **Um jogo com vários lugares conta como um só,** como os mares do Blox Fruits: aparece uma vez no Início, soma o tempo
+  certo nas Estatísticas, e os cronômetros e anotações dele valem em todos os lugares.
+- **Jogar** abre o lugar por onde você entrou, e não o último em que o jogo colocou você.
+- **Uma visita estragada no histórico** não derruba mais as outras.
+- **"Ontem"** agora é ontem pelo calendário, e não "faz menos de 48 horas".
+
+### Consertado
+
+- **Programas que abrem com o Roblox** ganham tempo para fechar sozinhos, e os que mostram uma janela (perguntando se você
+  quer salvar, por exemplo) não são mais fechados à força. Uma gravação não se perde mais assim.
+- **Atualização do Roblox durante o jogo** baixa devagar, para não atrapalhar a internet, e termina quando você para.
+- **Configurações:** se não der para salvar, o programa avisa. E o que outro Blox Code aberto mudou não é mais apagado.
+- **Pacote grande de texturas** não deixa mais toda abertura do Roblox mais lenta.
+- **Desinstalar com um jogo aberto** não deixa mais o histórico para trás.
+- **Linux:** tirar um mod pergunta antes de apagar, e trocar de idioma muda também os dias da semana e os números.
+
+### Interface
+
+- **Estatísticas:** dá para ver o tempo de cada dia pelo teclado, e o leitor de tela também lê.
+- **Erros de internet, disco cheio e arquivo em uso** são explicados em português simples, com o que fazer.
+- **Fast Flags coladas com erro:** o programa diz em que linha está.
+- **Botões com o mesmo nome** dizem ao leitor de tela de quem são.
+- **Virada do Ano:** as estrelas e o Pão de Açúcar não ficam mais atrás das letras.
+
 ## 1.22.1 — O segredo das setas
 
 ### Consertado
