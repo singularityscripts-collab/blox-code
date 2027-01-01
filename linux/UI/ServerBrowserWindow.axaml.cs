@@ -1,5 +1,6 @@
 using System.Net;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -14,7 +15,7 @@ namespace BloxCode.Linux.UI;
 /// </summary>
 public partial class ServerBrowserWindow : Window
 {
-    private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. Where a server is shows once you join.");
+    private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. You see where a server is once you join.");
 
     private readonly long _placeId;
     private readonly List<ServerInfo> _servers = new();
@@ -112,7 +113,7 @@ public partial class ServerBrowserWindow : Window
         ServerList.Children.Clear();
         ServerList.Children.AddRange(shown.Select(Row));
         StatusText.Text = _servers.Count == 0 ? L.T("No public server with room right now.") : "";
-        CountText.Text = _servers.Count == 0 ? "" : L.F($"{_servers.Count} servers");
+        CountText.Text = _servers.Count switch { 0 => "", 1 => L.T("1 server"), var n => L.F($"{n} servers") };
         MoreButton.IsVisible = _cursor is not null;
     }
 
@@ -125,6 +126,8 @@ public partial class ServerBrowserWindow : Window
             Close();
         };
         DockPanel.SetDock(join, Dock.Right);
+        string count = L.F($"{server.Playing} / {server.MaxPlayers} players");
+        AutomationProperties.SetName(join, $"{L.T("Join")}, {count}");   // Which of them, for who hears a list of "Join".
 
         // Players, as a number and a thin bar of how full it is.
         var players = new StackPanel
@@ -132,7 +135,7 @@ public partial class ServerBrowserWindow : Window
             Width = 170, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players"), Theme = Res.Theme("Text.H2") },
+                new TextBlock { Text = count, Theme = Res.Theme("Text.H2") },
                 new Meter((double)server.Playing / server.MaxPlayers) { Margin = new Thickness(0, 6, 0, 0) },
             },
         };

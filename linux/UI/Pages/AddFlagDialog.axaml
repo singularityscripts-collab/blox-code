@@ -39,7 +39,7 @@
                 <!-- ===== Import JSON ===== -->
                 <StackPanel x:Name="ImportPanel" IsVisible="False">
                     <DockPanel Margin="0,0,0,6">
-                        <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Margin="0,0,-16,0" Content="Open .json file..." Click="OnLoadFile" />
+                        <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Margin="0,0,-16,0" Content="Open .json file…" Click="OnLoadFile" />
                         <TextBlock Text="Paste your flags" Theme="{DynamicResource Text.H2}" VerticalAlignment="Center" />
                     </DockPanel>
                     <TextBox x:Name="JsonBox" Theme="{DynamicResource Input}" FontFamily="{StaticResource Font.Mono}" FontWeight="Normal" FontSize="13" Height="220"

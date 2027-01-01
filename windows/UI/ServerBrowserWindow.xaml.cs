@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using BloxCode.Core;
@@ -16,7 +17,7 @@ public partial class ServerBrowserWindow : Window
     private readonly List<ServerInfo> _servers = new();
     private string? _cursor;
     private ServerSort _sort;   // The order the servers here came in: a cursor only works with its own.
-    private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. Where a server is shows once you join.");
+    private static readonly string PingNote = L.K("Ping is the server's own, an average for its players. You see where a server is once you join.");
     private CancellationTokenSource _cts = new();
     private bool _loading;
 
@@ -80,7 +81,9 @@ public partial class ServerBrowserWindow : Window
                 : ex is OperationCanceledException ? L.T("Roblox took too long to answer. Try again.")
                 : L.F($"Couldn't get the servers: {ex.Message}");
             // With servers already listed the message goes below them, and "Load more" is the way to try again.
-            (_servers.Count == 0 ? StatusText : NoteText).Text = problem;
+            var says = _servers.Count == 0 ? StatusText : NoteText;
+            says.Text = problem;
+            says.Announce();
             RetryButton.Visibility = _servers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
@@ -109,8 +112,9 @@ public partial class ServerBrowserWindow : Window
         foreach (var server in shown)
             ServerList.Children.Add(Row(server));
         StatusText.Text = _servers.Count == 0 ? L.T("No public server with room right now.") : "";
-        CountText.Text = _servers.Count == 0 ? "" : L.F($"{_servers.Count} servers");
+        CountText.Text = _servers.Count switch { 0 => "", 1 => L.T("1 server"), var n => L.F($"{n} servers") };
         MoreButton.Visibility = _cursor is null ? Visibility.Collapsed : Visibility.Visible;
+        (_servers.Count == 0 ? StatusText : CountText).Announce();
     }
 
     private UIElement Row(ServerInfo server)
@@ -126,6 +130,7 @@ public partial class ServerBrowserWindow : Window
 
         // Players, as a number and a thin bar of how full it is.
         var count = new TextBlock { Text = L.F($"{server.Playing} / {server.MaxPlayers} players") };
+        AutomationProperties.SetName(join, $"{L.T("Join")}, {count.Text}");   // Which of them, for who hears a list of "Join".
         count.SetResourceReference(StyleProperty, "Text.H2");
         var full = new ProgressBar { Maximum = Math.Max(1, server.MaxPlayers), Value = server.Playing, Height = 4, Margin = new Thickness(0, 6, 0, 0), Focusable = false };
         full.SetResourceReference(StyleProperty, "Progress");

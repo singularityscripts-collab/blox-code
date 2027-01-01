@@ -43,7 +43,7 @@
                             <DataTemplate x:DataType="x:String">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Theme="{DynamicResource Button.Ghost}" Width="36" Padding="0" Click="OnRemoveMod" Tag="{Binding}" ToolTip.Tip="{ui:Tr 'Remove this mod'}"
-                                            AutomationProperties.Name="{ui:Tr 'Remove this mod'}">
+                                            AutomationProperties.Name="{Binding Converter={x:Static pages:ModsPage.RemoveName}}">
                                         <ui:IconView Data="{StaticResource Icon.Trash}" />
                                     </Button>
                                     <TextBlock Text="{Binding}" Theme="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -62,7 +62,7 @@
                 </ui:Section.Actions>
                 <StackPanel x:Name="AssetsBody" Margin="0,8,0,0">
                     <ui:Flow x:Name="CategoryChips" />
-                    <TextBox x:Name="AssetSearch" Theme="{DynamicResource Input}" Margin="0,10,0,6" Watermark="Search files..." AutomationProperties.Name="Search files" TextChanged="OnAssetSearch" />
+                    <TextBox x:Name="AssetSearch" Theme="{DynamicResource Input}" Margin="0,10,0,6" Watermark="Search files…" AutomationProperties.Name="Search files" TextChanged="OnAssetSearch" />
                     <ListBox x:Name="AssetList" Height="300" Background="Transparent" SelectionMode="Single" SelectionChanged="OnAssetSelected" AutomationProperties.Name="Roblox's files">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="pages:AssetRow">
@@ -81,7 +81,7 @@
                     <ui:SettingRow x:Name="SelectedRow" Margin="0,10,0,0">
                         <ui:SettingRow.Actions>
                             <ui:Flow>
-                                <Button x:Name="ReplaceButton" Theme="{DynamicResource Button.Primary}" Content="Change..." IsEnabled="False" Click="OnReplace" />
+                                <Button x:Name="ReplaceButton" Theme="{DynamicResource Button.Primary}" Content="Change…" IsEnabled="False" Click="OnReplace" />
                                 <Button x:Name="RestoreButton" Theme="{DynamicResource Button.Ghost}" Content="Reset" IsEnabled="False" Click="OnRestoreSelected" />
                             </ui:Flow>
                         </ui:SettingRow.Actions>
