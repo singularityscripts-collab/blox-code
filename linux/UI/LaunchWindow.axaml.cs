@@ -24,6 +24,7 @@ public partial class LaunchWindow : Window
     private OpeningState _state = new(L.T("Getting ready"));
     private bool _finished;
     private bool _closed;
+    private SoberLauncher? _starting;
     private string[]? _continueArgs;
 
     public LaunchWindow()
@@ -38,6 +39,16 @@ public partial class LaunchWindow : Window
 
         _ticker.Tick += (_, _) => Tick();
         _ticker.Start();
+        Closing += (_, e) =>
+        {
+            // First, so that Sober either isn't opened, or was already past the point of stopping.
+            _cts.Cancel();
+            if (_starting is not { PastStopping: true } || e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+                return;
+            // Sober is opening all the same: out of sight, but what follows the game still has to start.
+            e.Cancel = true;
+            Hide();
+        };
         Closed += (_, _) => { _closed = true; _ticker.Stop(); _cts.Cancel(); };
         KeyDown += (_, e) =>
         {
@@ -108,8 +119,15 @@ public partial class LaunchWindow : Window
         {
             // Only one launch at a time; a second one waits for the first (and may be cancelled meanwhile).
             using var gate = InstanceLock.TryAcquire("launch") ?? await WaitForGateAsync();
-            var launcher = new SoberLauncher(launch, new Progress<BootstrapProgress>(OnProgress));
-            await Task.Run(() => launcher.RunAsync(_cts.Token));
+            var launcher = _starting = new SoberLauncher(launch, new Progress<BootstrapProgress>(OnProgress));
+            try
+            {
+                await Task.Run(() => launcher.RunAsync(_cts.Token));
+            }
+            finally
+            {
+                _starting = null;
+            }
             gate?.Dispose();
 
             if (launcher.SoberVersion is { } version)
@@ -128,7 +146,9 @@ public partial class LaunchWindow : Window
         catch (Exception ex)
         {
             Logger.Error("LaunchWindow::RunLaunch", ex);
-            if (ex is SoberMissingException)
+            if (_cts.IsCancellationRequested)
+                SafeClose();   // Nobody is waiting for it any more.
+            else if (ex is SoberMissingException)
                 Fail(L.T("Sober isn't ready"), ex.Message, L.T("Open Blox Code"), OpenMenu);
             else
                 Fail(Describe(ex), ex is SoberLaunchException { Output: { Length: > 0 } output } ? output.Split('\n').Last() : L.T("The log has the details."),
@@ -144,7 +164,7 @@ public partial class LaunchWindow : Window
         var watching = Task.Run(() => SoberActivity.RunAsync(App.Http, launchedAt, () => Sober.IsRunning, SoberActivity.Notify, CancellationToken.None,
             note => Dispatcher.UIThread.Post(() => NoteWindow.Show(note, overGame: true))));
         // With another watcher at it there is nothing to do, and the window still has to say that Roblox opened.
-        Task.WhenAll(watching, Task.Delay(TimeSpan.FromSeconds(2))).ContinueWith(_ => Dispatcher.UIThread.Post(() => App.Exit()));
+        Task.WhenAll(watching, Task.Delay(TimeSpan.FromSeconds(2))).ContinueWith(_ => Dispatcher.UIThread.Post(() => App.ExitOnceUnused()));
     }
 
     private async Task<InstanceLock?> WaitForGateAsync()

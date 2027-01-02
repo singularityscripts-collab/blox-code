@@ -244,6 +244,7 @@ public partial class App : Application
         Store.SaveSettings();
         Logger.Info("App::SelfTest", $"Menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages");
         Console.WriteLine($"ui ok: menu rendered at {window.Bounds.Width}x{window.Bounds.Height}, {pages} pages in 3 styles, light and dark, in 2 languages");
+        _testing = false;
         Exit(0);
     }
 
@@ -303,6 +304,11 @@ public partial class App : Application
 
     public static void Exit(int code = 0)
     {
+        if (_testing && code == 0)
+        {
+            Console.Error.WriteLine($"ui FAILED: the program ended in the middle of the test\n{Environment.StackTrace}");
+            code = 1;
+        }
         FinishFlagSync();
         _menu?.Dispose();
         _menu = null;
@@ -310,6 +316,31 @@ public partial class App : Application
             desktop.Shutdown(code);
         else
             Environment.Exit(code);
+    }
+
+    /// <summary>
+    /// The game is over and nothing is left to do in the background. A window still open (a note being written) is in
+    /// use, though: it goes when the person closes it.
+    /// </summary>
+    /// <returns>What goes on looking; null when the program is on its way out.</returns>
+    public static DispatcherTimer? ExitOnceUnused()
+    {
+        static bool InUse() => Desktop?.Windows.Any(w => w.IsVisible) == true;
+        if (!InUse())
+        {
+            Exit();
+            return null;
+        }
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            if (InUse())
+                return;
+            timer.Stop();
+            Exit();
+        };
+        timer.Start();
+        return timer;
     }
 
     /// <summary>The Bit icon as PNG bytes, for the hicolor theme.</summary>

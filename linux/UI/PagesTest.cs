@@ -13,7 +13,56 @@ internal static class PagesTest
     {
         await ModIsAskedAbout(window);
         await DaysHaveNames(window);
+        await LaunchGoesOnUnseen();
+        await NoteOutlivesTheGame(window);
         window.Navigate("Home");
+    }
+
+    /// <summary>Cancel once Sober is starting stops nothing: the window goes, and what watches the game still has to come.</summary>
+    private static async Task LaunchGoesOnUnseen()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Paths.Cache, "self-test")).FullName;
+        // Anything that goes on running for a while, like Sober does, and answers `flatpak info`.
+        bool windows = OperatingSystem.IsWindows();
+        string fake = Path.Combine(folder, windows ? "flatpak.cmd" : "flatpak.sh"), up = Path.Combine(folder, "up");
+        File.WriteAllText(fake, windows
+            ? $"@if \"%1\"==\"info\" (echo Version: 1.0& exit /b 0)\r\n@echo up> \"{up}\"\r\n@ping -n 3 127.0.0.1 > nul\r\n"
+            : "[ \"$1\" = info ] && { echo Version: 1.0; exit 0; }\necho up > '" + up + "'\nsleep 2\n");
+        string? real = Environment.GetEnvironmentVariable("BLOXCODE_FLATPAK");
+        Environment.SetEnvironmentVariable("BLOXCODE_FLATPAK", windows ? fake : "sh|" + fake);
+        var (remember, location) = (Store.Settings.RememberGames, Store.Settings.ShowServerLocation);
+        (Store.Settings.RememberGames, Store.Settings.ShowServerLocation) = (false, false);   // Nothing to watch: this window is what is tested.
+        try
+        {
+            var launch = LaunchWindow.ForLaunch(LaunchSettings.ForPlayer());
+            bool closed = false;
+            launch.Closed += (_, _) => closed = true;
+            launch.Show();
+            await Until(() => File.Exists(up), "the stand-in for Sober didn't start");
+            launch.Close();
+            Expect(!launch.IsVisible && !closed, $"closed while Sober starts: on screen {launch.IsVisible}, gone {closed}");
+            await Until(() => closed, "the hidden window never went away", tries: 400);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("BLOXCODE_FLATPAK", real);
+            (Store.Settings.RememberGames, Store.Settings.ShowServerLocation) = (remember, location);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Roblox closing ends the program that watched it, but not a note somebody is reading.</summary>
+    private static async Task NoteOutlivesTheGame(MainWindow window)
+    {
+        var note = NoteWindow.Show(new GameNote { PlaceId = 1, Game = "self-test" }, overGame: true);
+        window.Hide();
+        var waiting = App.ExitOnceUnused();
+        await Task.Delay(1300);
+        bool stayed = note.IsVisible;
+        waiting?.Stop();
+        window.Show();
+        note.Close();
+        Expect(waiting is not null && stayed, "the note went with the game");
     }
 
     /// <summary>Removing a mod deletes the person's file: never at one click.</summary>
@@ -66,9 +115,9 @@ internal static class PagesTest
         }
     }
 
-    private static async Task Until(Func<bool> done, string otherwise)
+    private static async Task Until(Func<bool> done, string otherwise, int tries = 100)
     {
-        for (int i = 0; i < 100; i++, await Task.Delay(30))
+        for (int i = 0; i < tries; i++, await Task.Delay(30))
             if (done())
                 return;
         throw new InvalidOperationException(otherwise);

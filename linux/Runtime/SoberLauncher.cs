@@ -16,6 +16,10 @@ public sealed class SoberLauncher(LaunchSettings launch, IProgress<BootstrapProg
     /// <summary>When Sober was started (null when it wasn't); its log is written from then on.</summary>
     public DateTime? LaunchedAt { get; private set; }
 
+    /// <summary>Sober is being opened: cancelling from now on changes nothing.</summary>
+    public bool PastStopping => _pastStopping;
+    private volatile bool _pastStopping;
+
     public List<string> FailedMods { get; private set; } = new();
 
     public async Task RunAsync(CancellationToken ct)
@@ -53,8 +57,16 @@ public sealed class SoberLauncher(LaunchSettings launch, IProgress<BootstrapProg
             Logger.Info(ident, "Sober is already running; new settings apply the next time it starts");
 
         Report(BootstrapPhase.Launching, L.T("Starting Sober"), 1);
+        // In this order: whoever cancels looks at it after cancelling, so one of the two always sees the other.
+        _pastStopping = true;
+        Interlocked.MemoryBarrier();
+        if (ct.IsCancellationRequested)
+        {
+            _pastStopping = false;
+            ct.ThrowIfCancellationRequested();
+        }
         LaunchedAt = DateTime.UtcNow;
-        await Sober.LaunchAsync(launch.RobloxArgs, ct);
+        await Sober.LaunchAsync(launch.RobloxArgs);
         Report(BootstrapPhase.Done, L.T("Roblox is running"), 1);
     }
 

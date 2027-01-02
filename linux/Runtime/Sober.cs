@@ -184,9 +184,9 @@ public static partial class Sober
     /// <summary>
     /// Starts Sober with an optional roblox:// link. Its output goes to Logs/sober.log (never to a
     /// pipe of ours that would break when Blox Code exits), and the call returns once Sober is
-    /// clearly up, or throws if it quits straight away.
+    /// clearly up, or throws if it quits straight away. There is no cancelling it: once started, Sober opens.
     /// </summary>
-    public static async Task LaunchAsync(string robloxArgs, CancellationToken ct)
+    public static async Task LaunchAsync(string robloxArgs)
     {
         const string ident = "Sober::Launch";
         var (file, prefix) = Flatpak ?? throw new SoberLaunchException(L.T("Flatpak isn't installed."));
@@ -199,13 +199,16 @@ public static partial class Sober
         if (robloxArgs.Length > 0)
             command.Add(robloxArgs);
 
+        bool wasRunning = IsRunning;
         Directory.CreateDirectory(Paths.Logs);
         ProcessStartInfo psi;
         if (!OperatingSystem.IsWindows() && Proc.Which("sh") is { } sh)
         {
             // sh opens the log for Sober; the arguments travel as positional parameters, so nothing is re-parsed.
+            // A Sober that is already open goes on writing there: the log starts anew only without one, and is only added to.
             psi = new ProcessStartInfo(sh) { UseShellExecute = false };
-            foreach (string arg in new[] { "-c", "log=$1; shift; exec \"$@\" >\"$log\" 2>&1 </dev/null", "bloxcode-sober", SoberLog, file })
+            string script = "log=$1; shift; " + (wasRunning ? "" : ": >\"$log\"; ") + "exec \"$@\" >>\"$log\" 2>&1 </dev/null";
+            foreach (string arg in new[] { "-c", script, "bloxcode-sober", SoberLog, file })
                 psi.ArgumentList.Add(arg);
         }
         else
@@ -215,7 +218,6 @@ public static partial class Sober
         foreach (string arg in command)
             psi.ArgumentList.Add(arg);
 
-        bool wasRunning = IsRunning;
         Logger.Info(ident, $"Starting {file} {string.Join(' ', command)}{(wasRunning ? " (Sober is already running)" : "")}");
         using var process = Process.Start(psi) ?? throw new SoberLaunchException(L.T("Couldn't start flatpak."));
 
@@ -238,7 +240,7 @@ public static partial class Sober
             }
             if (started.Elapsed > TimeSpan.FromSeconds(2) && IsRunning)
                 break;
-            await Task.Delay(250, ct);
+            await Task.Delay(250);
         }
         Logger.Info(ident, $"Sober is running (pid {process.Id})");
     }
