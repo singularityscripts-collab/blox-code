@@ -34,7 +34,7 @@ public static class RobloxSettingsFile
         path ??= DefaultPath;
         try
         {
-            return File.Exists(path) && Properties(XDocument.Load(path)).TryGetValue("FramerateCap", out var e)
+            return File.Exists(path) && Properties(XDocument.Parse(SafeFile.ReadText(path))).TryGetValue("FramerateCap", out var e)
                 && int.TryParse(e.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int cap) ? cap : null;
         }
         catch (Exception ex) when (ex is XmlException or IOException or UnauthorizedAccessException)
@@ -59,7 +59,7 @@ public static class RobloxSettingsFile
             return null;
         try
         {
-            var doc = XDocument.Load(path, LoadOptions.PreserveWhitespace);
+            var doc = XDocument.Parse(SafeFile.ReadText(path), LoadOptions.PreserveWhitespace);
             var props = Properties(doc);
             double Float(string name, double fallback) => props.TryGetValue(name, out var e) && double.TryParse(e.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : fallback;
             bool Bool(string name) => props.TryGetValue(name, out var e) && e.Value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
@@ -103,21 +103,29 @@ public static class RobloxSettingsFile
             return false;
         try
         {
+            // Only the text inside each setting's tag changes; every other byte stays as Roblox wrote it.
+            string text = SafeFile.ReadText(path);
             string backup = path + ".bloxcode-backup";
             if (!File.Exists(backup))
                 File.Copy(path, backup);
-
-            // Only the text inside each setting's tag changes; every other byte stays as Roblox wrote it.
-            string text = File.ReadAllText(path);
             void Set(string name, string value) =>
                 text = System.Text.RegularExpressions.Regex.Replace(text,
                     "(<(\\w+) name=\"" + name + "\">)[^<]*(</\\2>)", m => m.Groups[1].Value + value + m.Groups[3].Value);
             change(Set);
 
             XDocument.Parse(text);   // still well-formed before it replaces the original
-            string temp = path + ".tmp";
-            File.WriteAllText(temp, text, new System.Text.UTF8Encoding(false));
-            File.Move(temp, path, overwrite: true);
+            // Some make it read only, so that Roblox keeps their FPS: it stays so after the change.
+            bool locked = new FileInfo(path).IsReadOnly;
+            try
+            {
+                SafeFile.AllowChanges(path);
+                SafeFile.WriteText(path, text);
+            }
+            finally
+            {
+                if (locked)
+                    File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+            }
             Logger.Info("RobloxSettingsFile::Write", $"Saved Roblox's settings: {what}");
             return true;
         }
