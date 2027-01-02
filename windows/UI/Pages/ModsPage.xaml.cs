@@ -17,6 +17,7 @@ public partial class ModsPage : UserControl
     private static readonly string AllTab = L.K("All"), PresetsTab = L.K("Ready-made"), AdvancedTab = L.K("Your files");
 
     private readonly MainWindow _window;
+    private readonly KeyboardPlace _place;
     private readonly MediaPlayer _player = new();
     private const int MaxListed = 200;
     private string _tab = AllTab;
@@ -26,6 +27,7 @@ public partial class ModsPage : UserControl
     public ModsPage(MainWindow window)
     {
         _window = window;
+        _place = new(this);
         InitializeComponent();
         Localizer.Apply(this);
         RowTexts.ShowPath(FolderPath, Paths.Modifications);
@@ -63,6 +65,8 @@ public partial class ModsPage : UserControl
         Unloaded += (_, _) => _player.Close();
         CleanPreviews();
         Refresh();
+        if (EmojiBusy)
+            _ = FollowEmojiAsync(asked: false);
     }
 
     /// <summary>Font and sound previews leave copies in the cache; clear the old ones (in-use ones stay).</summary>
@@ -82,7 +86,9 @@ public partial class ModsPage : UserControl
         }
     }
 
-    private void Refresh()
+    private void Refresh() => _place.Keep(Build);
+
+    private void Build()
     {
         BuildPresets();
         BuildSlots();
@@ -117,7 +123,9 @@ public partial class ModsPage : UserControl
 
     // ===== Presets (Bloxstrap's, see ModPresets) =====
 
-    private bool _emojiBusy;
+    /// <summary>The emoji font coming down, whichever page asked for it: each visit makes a new one, and a second download would race the first.</summary>
+    private static Task? _emoji;
+    private static bool EmojiBusy => _emoji is { IsCompleted: false };
 
     private void BuildPresets()
     {
@@ -136,11 +144,11 @@ public partial class ModsPage : UserControl
         }
 
         var emoji = ModPresets.CurrentEmoji();
-        string emojiText = _emojiBusy ? L.T("Downloading the font…")
+        string emojiText = EmojiBusy ? L.T("Downloading the font…")
             : emoji is null ? L.T("You have your own emoji font in the Mods folder; picking one here replaces it.")
             : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
         var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => PickEmoji(o.Style)))));
-        emojiChoices.IsEnabled = !_emojiBusy;
+        emojiChoices.IsEnabled = !EmojiBusy;
         var row = new SettingRow { Title = L.T("Emoji style"), Description = emojiText, Content = emojiChoices };
         RowsPanel.SetWide(row, true);
         PresetRows.Children.Add(row);
@@ -168,25 +176,40 @@ public partial class ModsPage : UserControl
         return panel;
     }
 
-    private async void PickEmoji(EmojiStyle style)
+    private void PickEmoji(EmojiStyle style)
     {
-        _emojiBusy = true;
+        if (EmojiBusy)
+            return;
+        _emoji = SetEmojiAsync(style);
+        _ = FollowEmojiAsync(asked: true);
+    }
+
+    private static async Task SetEmojiAsync(EmojiStyle style)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await ModPresets.SetEmojiAsync(style, App.Http, cts.Token);
+    }
+
+    /// <summary>Shows that the font is coming, and then what came. Only the page that asked tells what went wrong, so it is told once.</summary>
+    private async Task FollowEmojiAsync(bool asked)
+    {
         Refresh();
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            await ModPresets.SetEmojiAsync(style, App.Http, cts.Token);
+            await _emoji!;
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            Logger.Warn("ModsPage::PickEmoji", ex.Message);
-            MessageDialog.Show(_window, L.T("Couldn't change the emoji font"), ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex.Message);
+            if (asked)
+            {
+                Logger.Warn("ModsPage::PickEmoji", ex.Message);
+                if (_window.IsVisible)
+                    MessageDialog.Show(_window, L.T("Couldn't change the emoji font"),
+                        ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.")
+                        : ex is HttpRequestException ? L.T("No connection. Check your internet and try again.") : SafeFile.Explain(ex));
+            }
         }
-        finally
-        {
-            _emojiBusy = false;
-            Refresh();
-        }
+        Refresh();
     }
 
     // ===== Slots =====
@@ -274,7 +297,7 @@ public partial class ModsPage : UserControl
     }
 
     /// <summary>A 44 px tile with what the slot really looks like: the cursor's image, or "Aa" in the chosen font. Otherwise none.</summary>
-    private static FrameworkElement? Preview(ModSlot slot, string? current)
+    private FrameworkElement? Preview(ModSlot slot, string? current)
     {
         FrameworkElement? content = slot.Kind switch
         {
@@ -328,12 +351,23 @@ public partial class ModsPage : UserControl
         }
     }
 
-    private static TextBlock FontSample(string font)
+    // The page is made again at every change: each time with another copy of the font would fill the cache.
+    private (string Font, long Size, DateTime Written) _sampled;
+    private FontFamily? _sample;
+
+    private TextBlock FontSample(string font)
     {
         var sample = new TextBlock { Text = "Aa", FontSize = 20 };
         sample.SetResourceReference(TextBlock.ForegroundProperty, "Brush.OnSurface");
         try
         {
+            var file = new FileInfo(font);
+            var now = (font, file.Length, file.LastWriteTimeUtc);
+            if (_sample is not null && _sampled == now)
+            {
+                sample.FontFamily = _sample;
+                return sample;
+            }
             // WPF keeps font files open, so it reads a throwaway copy rather than the mod itself.
             string dir = Path.Combine(Paths.Cache, "font-preview", DateTime.UtcNow.Ticks.ToString());
             Directory.CreateDirectory(dir);
@@ -341,7 +375,8 @@ public partial class ModsPage : UserControl
             File.Copy(font, copy);
             var face = new GlyphTypeface(new Uri(copy));
             string family = face.FamilyNames.Values.FirstOrDefault() ?? "";
-            sample.FontFamily = new FontFamily(new Uri(dir + "\\"), "./#" + family);
+            sample.FontFamily = _sample = new FontFamily(new Uri(dir + "\\"), "./#" + family);
+            _sampled = now;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileFormatException or ArgumentException)
         {
