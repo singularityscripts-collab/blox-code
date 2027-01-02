@@ -54,6 +54,10 @@ public static class ModSync
 
         lock (Gate)
         {
+            // A launch from a link is another Blox Code: one at a time, and with what the other noted down since.
+            using var _ = Store.CrossProcessLock("BloxCode-Mods", seconds: 5);
+            Store.SaveState();
+
             var mods = ListMods(modsDir);
             var wanted = mods.ToHashSet(StringComparer.Ordinal);
             var previous = Store.State.ModManifest.Where(IsSafe).ToHashSet(StringComparer.Ordinal);
