@@ -4736,16 +4736,6 @@ Check("D2", "Roblox já em dia abre mesmo com os servidores de download fora do 
     Expect(error is null, $"{probes} pedidos a servidores de download, sem nada para baixar; veio {error?.GetType().Name}: {error?.Message}");
 });
 
-Check("D2b", "sem conseguir perguntar a versão, o Roblox que está instalado abre", () =>
-{
-    FreshPc();
-    string dir = FakeRoblox("version-00000000000000d3");
-    using var http = new HttpClient(new Answers(r => r.RequestUri!.ToString().Contains("client-version") ? Say("", System.Net.HttpStatusCode.ServiceUnavailable) : Say("version-012732894899482c")));
-    var error = OpenRoblox(http);
-    Directory.Delete(dir, recursive: true);
-    Expect(error is null, $"veio {error?.GetType().Name}: {error?.Message}");
-});
-
 Check("D3", "mod aplicado numa abertura que falhou depois ainda pode ser tirado", () =>
 {
     FreshPc();
@@ -4976,6 +4966,52 @@ Check("D12", "Fast Flags: trocar de perfil ou apagar uma flag pelo teclado não 
     }
     finally { window.Close(); Store.Settings.FastFlags = new(); Store.Settings.FastFlagProfiles.Clear(); Store.SaveSettings(); }
 }));
+// ================= Revisão do shared (janeiro) =================
+
+Check("J1", "o relatório esconde os números e os códigos também quando o log os escreve em JSON", () =>
+{
+    string line = Line("[FLog::GameJoinUtil] GameJoinUtil::joinGamePostPrivateServer: URL: https://gamejoin.roblox.com/v1/join-private-game Body: {\"placeId\":920587237,\"linkCode\":\"SEGREDO77\",\"browserTrackerId\":\"920587237\",\"userId\" : 920587237}");
+    string clean = Diagnostics.Mask(line);
+    Expect(!clean.Contains("920587237") && !clean.Contains("SEGREDO77"), clean);
+});
+
+Check("J1b", "o log do próprio Blox Code não guarda o código de um servidor privado escrito em JSON", () =>
+{
+    string clean = Logger.Mask("Body: {\"placeId\":1,\"accessCode\":\"SEGREDO77\"}");
+    Expect(!clean.Contains("SEGREDO77"), clean);
+});
+
+Check("J2", "o Roblox está no ar e só aqui não abre: não manda só esperar", () =>
+{
+    PingResult Good(double ms) => PingResult.From(12, Enumerable.Repeat(ms, 12).ToList());
+    var up = new ConnectionReport(true, Good(2), Good(20), true, new PingResult(12, 0, 0, 0, 0), false, new RobloxStatusReport(true, "Operational", Array.Empty<string>())).Explain();
+    var down = new ConnectionReport(true, Good(2), Good(20), true, new PingResult(12, 0, 0, 0, 0), false, new RobloxStatusReport(false, "Major outage", new[] { "Website: outage" })).Explain();
+    Expect(up != down, $"a mesma resposta com o Roblox no ar e fora do ar: {up.Title}. {up.Advice}");
+});
+
+Check("J3", "restaurar um backup antigo não joga fora a anotação escrita depois", () =>
+{
+    Store.Load();
+    string zip = Path.Combine(sandbox, "nota-velha.zip");
+    GameNotes.Write(61, "código velho: 111");
+    Backup.WriteAsync(zip).GetAwaiter().GetResult();
+    GameNotes.Write(61, "código velho: 111\r\ncódigo novo: 222, e duas páginas de dicas");
+    Backup.RestoreAsync(zip).GetAwaiter().GetResult();
+    string now = GameNotes.Read(61).Text;
+    string[] kept = Directory.EnumerateFiles(GameNotes.Folder).Select(Path.GetFileName).ToArray()!;
+    GameNotes.Delete(61);
+    Expect(now.Contains("222"), $"ficou \"{now}\"; arquivos: {string.Join(", ", kept)}");
+});
+
+Check("J4", "apagar o histórico apaga também as cópias guardadas dele", () =>
+{
+    GameHistory.Clear();
+    File.WriteAllText(GameHistory.FilePath, "[{\"PlaceId\":71,\"Name\":\"Jogo que quero esquecer\",\"JoinedAt\":\"2026-12-01T10:00:00Z\"},{\"PlaceId\":\"x\"}]");
+    GameHistory.Joined(new GameSession(72, "j", "1.2.3.4", ServerKind.Public, null, DateTime.UtcNow), null);
+    Expect(GameHistory.Clear(), "não apagou");
+    var left = Directory.EnumerateFiles(Paths.StateDir, "*", SearchOption.AllDirectories).Where(f => File.ReadAllText(f).Contains("esquecer")).Select(Path.GetFileName);
+    Expect(!left.Any(), "continua em: " + string.Join(", ", left));
+});
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }

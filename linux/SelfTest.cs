@@ -527,6 +527,67 @@ public static class SelfTest
                 Expect(ModSync.ListMods(mods).Count == 0, "a copy cut short isn't a mod");
             });
 
+            Check("a mod another Blox Code applied meanwhile isn't taken for the user's own file", () =>
+            {
+                string mods = Path.Combine(sandbox, "m2"), overlay = Path.Combine(sandbox, "o2"), kept = Path.Combine(sandbox, "k2");
+                Directory.CreateDirectory(mods);
+                string mod = Path.Combine(mods, "a.png"), target = Path.Combine(overlay, "a.png");
+                Store.Load();
+                Store.State.ModManifest.Clear();
+                Store.SaveState();   // This is the menu, open and knowing of no mods.
+
+                // A link opened from the browser meanwhile: another Blox Code applies the mod and notes it down.
+                File.WriteAllText(mod, "first version");
+                Directory.CreateDirectory(overlay);
+                File.Copy(mod, target);
+                File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(mod));
+                var other = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Paths.StateFile))!.AsObject();
+                other["ModManifest"] = new JsonArray("a.png");
+                File.WriteAllText(Paths.StateFile, other.ToJsonString());
+
+                // Back in the menu, the person changes the mod, and later takes it off.
+                File.WriteAllText(mod, "the second version");
+                ModSync.Sync(mods, overlay, kept);
+                File.Delete(mod);
+                ModSync.Sync(mods, overlay, kept);
+                string? left = File.Exists(target) ? File.ReadAllText(target) : null;
+                Store.State.ModManifest.Clear();
+                Store.SaveState();
+                Expect(left is null, $"the removed mod is still in Sober: '{left}'");
+            });
+
+            Check("Cancel once Sober is already starting doesn't leave its game unwatched", () =>
+            {
+                string link = "roblox://experiences/start?placeId=42";
+                // Anything that goes on running, like Sober does, and answers `flatpak info`.
+                bool windows = OperatingSystem.IsWindows();
+                string fake = Path.Combine(sandbox, windows ? "flatpak.cmd" : "flatpak.sh"), up = Path.Combine(sandbox, "sober-is-up");
+                File.WriteAllText(fake, windows
+                    ? $"@if \"%1\"==\"info\" (echo Version: 1.0& exit /b 0)\r\n@echo up> \"{up}\"\r\n@ping -n 6 127.0.0.1 > nul\r\n"
+                    : "[ \"$1\" = info ] && { echo Version: 1.0; exit 0; }\necho up > '" + up + "'\nsleep 5\n");
+                Environment.SetEnvironmentVariable("BLOXCODE_FLATPAK", windows ? fake : "sh|" + fake);
+                try
+                {
+                    using var cancel = new CancellationTokenSource();
+                    var launcher = new SoberLauncher(LaunchSettings.Parse(new[] { link }), new Progress<BootstrapProgress>());
+                    var launching = launcher.RunAsync(cancel.Token);
+                    for (int i = 0; i < 100 && !File.Exists(up); i++)
+                        Thread.Sleep(50);
+                    Expect(File.Exists(up), "the stand-in for Sober didn't start");
+                    cancel.Cancel();
+                    bool gaveUp = false;
+                    try { launching.GetAwaiter().GetResult(); } catch (OperationCanceledException) { gaveUp = true; }
+                    Expect(!gaveUp, $"Sober was started at {launcher.LaunchedAt:HH:mm:ss} and is open, but the launch ends as cancelled: nobody watches the game");
+                }
+                finally { Environment.SetEnvironmentVariable("BLOXCODE_FLATPAK", null); }
+            });
+
+            Check("what is shown with a Copy button for the terminal is a command", () =>
+            {
+                foreach (string os in new[] { "ID=fedora\n", "ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n", "ID=nobara\nID_LIKE=\"rhel centos fedora\"\n" })
+                    Expect(Distro.Load(os).InstallFlatpakCommand.StartsWith("sudo "), $"{os.Split('\n')[0]}: '{Distro.Load(os).InstallFlatpakCommand}'");
+            });
+
             Check("APK assets are listed safely", () =>
             {
                 string apk = Path.Combine(Sober.PackagesDir, "x86_64", "com.roblox.client", "base.apk");
