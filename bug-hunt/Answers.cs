@@ -17,3 +17,14 @@ public sealed class Silence : HttpMessageHandler
         throw new InvalidOperationException();
     }
 }
+
+/// <summary>Never answers, and says when it is asked.</summary>
+public sealed class Never(Action asked) : HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        asked();
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new InvalidOperationException();
+    }
+}

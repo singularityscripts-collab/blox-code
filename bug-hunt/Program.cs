@@ -4662,6 +4662,321 @@ Check("C5", "estatísticas: o tempo de cada dia se ouve e se alcança pelo tecla
     }
 }));
 
+// ---------- D: second review of the Windows side ----------
+HttpResponseMessage Say(string text, System.Net.HttpStatusCode code = System.Net.HttpStatusCode.OK) => new(code) { Content = new StringContent(text) };
+Exception? OpenRoblox(HttpClient http)
+{
+    try { new Bootstrapper(http, LaunchSettings.Parse(new[] { "-player", "-nolaunch" }), new Progress<BootstrapProgress>()).RunAsync(CancellationToken.None).GetAwaiter().GetResult(); return null; }
+    catch (Exception ex) { return ex; }
+}
+string FakeRoblox(string version)
+{
+    string dir = Path.Combine(Paths.Versions, version);
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, "RobloxPlayerBeta.exe"), "x");
+    Store.State.VersionGuid = version;
+    Store.State.ForceReinstall = false;
+    Store.SaveState();
+    return dir;
+}
+
+Check("D1", "gráficos escolhidos para um jogo de vários lugares aparecem na dica e valem ao voltar ao mesmo servidor", () =>
+{
+    FreshPc();
+    var now = DateTime.UtcNow;
+    var history = new List<PlayedGame>
+    {
+        new() { PlaceId = 12, UniverseId = 1, Name = "Mapa", JoinedAt = now.AddMinutes(-20), LeftAt = now.AddMinutes(-5), JobId = Job },
+        new() { PlaceId = 11, UniverseId = 1, Name = "Entrada", JoinedAt = now.AddMinutes(-21), LeftAt = now.AddMinutes(-20) },
+    };
+    File.WriteAllText(GameHistory.FilePath, JsonSerializer.Serialize(history));
+    try
+    {
+        var home = BloxCode.UI.Pages.HomePage.GamesToShow(Array.Empty<PinnedGame>(), history).Single();
+        GameProfiles.Set(home.Place, GameProfiles.PresetPrefix + "Lowest");   // What the "Graphics for this game" menu does.
+        Expect(home.Details.Contains("Lowest"), $"a dica diz só: {home.Details}");
+    }
+    finally { File.Delete(GameHistory.FilePath); }
+});
+
+Check("D1b", "\"Voltar ao mesmo servidor\" usa os gráficos do jogo", () =>
+{
+    FreshPc();
+    var now = DateTime.UtcNow;
+    File.WriteAllText(GameHistory.FilePath, JsonSerializer.Serialize(new List<PlayedGame>
+    {
+        new() { PlaceId = 12, UniverseId = 1, Name = "Mapa", JoinedAt = now.AddMinutes(-20), LeftAt = now.AddMinutes(-5), JobId = Job },
+        new() { PlaceId = 11, UniverseId = 1, Name = "Entrada", JoinedAt = now.AddMinutes(-21), LeftAt = now.AddMinutes(-20) },
+    }));
+    try
+    {
+        GameProfiles.Set(11, GameProfiles.PresetPrefix + "Lowest");
+        GameProfiles.FlagsForLaunch($"roblox://experiences/start?placeId=12&gameInstanceId={Job}", out string? used);   // HomePage's link: the place of the last visit.
+        Expect(used == "Lowest preset", $"abriu com: {used ?? "as flags de sempre"}");
+    }
+    finally { File.Delete(GameHistory.FilePath); }
+});
+
+Check("D2", "Roblox já em dia abre mesmo com os servidores de download fora do ar", () =>
+{
+    FreshPc();
+    const string version = "version-00000000000000d2";
+    string dir = FakeRoblox(version);
+    int probes = 0;
+    using var http = new HttpClient(new Answers(r =>
+    {
+        string url = r.RequestUri!.ToString();
+        if (url.Contains("client-version"))
+            return Say($"{{\"version\":\"1\",\"clientVersionUpload\":\"{version}\",\"bootstrapperVersion\":\"1\"}}");
+        Interlocked.Increment(ref probes);
+        return Say("", System.Net.HttpStatusCode.ServiceUnavailable);
+    }));
+    var error = OpenRoblox(http);
+    Directory.Delete(dir, recursive: true);
+    Expect(error is null, $"{probes} pedidos a servidores de download, sem nada para baixar; veio {error?.GetType().Name}: {error?.Message}");
+});
+
+Check("D2b", "sem conseguir perguntar a versão, o Roblox que está instalado abre", () =>
+{
+    FreshPc();
+    string dir = FakeRoblox("version-00000000000000d3");
+    using var http = new HttpClient(new Answers(r => r.RequestUri!.ToString().Contains("client-version") ? Say("", System.Net.HttpStatusCode.ServiceUnavailable) : Say("version-012732894899482c")));
+    var error = OpenRoblox(http);
+    Directory.Delete(dir, recursive: true);
+    Expect(error is null, $"veio {error?.GetType().Name}: {error?.Message}");
+});
+
+Check("D3", "mod aplicado numa abertura que falhou depois ainda pode ser tirado", () =>
+{
+    FreshPc();
+    const string version = "version-00000000000000d4";
+    string dir = FakeRoblox(version);
+    string mod = Path.Combine(Paths.Modifications, "content", "d3.txt"), target = Path.Combine(dir, "content", "d3.txt"), flags = Path.Combine(dir, "ClientSettings", "ClientAppSettings.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(mod)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(flags)!);
+    File.WriteAllText(mod, "mod");   // A file Roblox doesn't have.
+    File.WriteAllText(flags, "{}");
+    using var http = new HttpClient(new Answers(r => Say(r.RequestUri!.ToString().Contains("client-version")
+        ? $"{{\"version\":\"1\",\"clientVersionUpload\":\"{version}\",\"bootstrapperVersion\":\"1\"}}" : "version-012732894899482c")));
+    Exception? first;
+    using (File.Open(flags, FileMode.Open, FileAccess.ReadWrite, FileShare.None))   // An antivirus, or an editor.
+        first = OpenRoblox(http);
+    Expect(first is not null && File.Exists(target), $"a preparação falhou: {first?.Message}");
+    Store.Load();   // The person tries again: another Blox Code.
+    Expect(OpenRoblox(http) is null, "a segunda não abriu");
+    File.Delete(mod);
+    Store.Load();
+    Expect(OpenRoblox(http) is null, "a terceira não abriu");
+    bool stayed = File.Exists(target);
+    Directory.Delete(dir, recursive: true);
+    Store.State.ModManifest.Clear();
+    Expect(!stayed, "o mod foi apagado da pasta de mods e continua no Roblox");
+});
+
+Check("D4", "Discord que recusou uma vez e depois aceitou volta a mostrar o jogo quando é reaberto", () =>
+{
+    string real = DiscordRpc.PipeName;
+    DiscordRpc.PipeName = "bughunt-discord-" + Guid.NewGuid().ToString("N")[..8] + "-";
+    System.IO.Pipes.NamedPipeServerStream Discord() => new(DiscordRpc.PipeName + "0", System.IO.Pipes.PipeDirection.InOut, 2, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+    static async Task Answer(System.IO.Pipes.NamedPipeServerStream pipe, int op, string text)
+    {
+        await pipe.WaitForConnectionAsync();
+        byte[] head = new byte[8];
+        await pipe.ReadExactlyAsync(head);
+        await pipe.ReadExactlyAsync(new byte[BitConverter.ToInt32(head, 4)]);
+        byte[] body = System.Text.Encoding.UTF8.GetBytes(text);
+        await pipe.WriteAsync(BitConverter.GetBytes(op).Concat(BitConverter.GetBytes(body.Length)).Concat(body).ToArray());
+    }
+    try
+    {
+        using var rpc = new DiscordRpc("1");
+        using (var starting = Discord())
+        {
+            var no = Answer(starting, 2, "{\"code\":1000,\"message\":\"still starting\"}");
+            rpc.SetActivityAsync(new JsonObject { ["details"] = "A" }, CancellationToken.None).Wait(5000);
+            Expect(!rpc.IsConnected && no.Wait(5000), "a preparação falhou");
+        }
+        using (var open = Discord())
+        {
+            var yes = Answer(open, 1, "{\"evt\":\"READY\",\"data\":{\"user\":{\"username\":\"fulano\"}}}");
+            rpc.SetActivityAsync(new JsonObject { ["details"] = "B" }, CancellationToken.None).Wait(5000);
+            Expect(rpc.IsConnected, "a preparação falhou: não conectou");
+        }
+        for (int i = 0; i < 50 && rpc.IsConnected; i++) Thread.Sleep(50);
+        using var again = Discord();   // The person restarted Discord in the middle of the game.
+        Expect(rpc.CanCatchUp, "o Discord está aberto de novo e o jogo não será mostrado nele");
+    }
+    finally { DiscordRpc.PipeName = real; }
+});
+
+static IEnumerable<T> Inside<T>(System.Windows.DependencyObject of) where T : System.Windows.DependencyObject
+{
+    for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(of); i++)
+    {
+        var child = System.Windows.Media.VisualTreeHelper.GetChild(of, i);
+        if (child is T t) yield return t;
+        foreach (var deeper in Inside<T>(child)) yield return deeper;
+    }
+}
+static string NameOf(object? control) => control is System.Windows.DependencyObject d && System.Windows.Automation.AutomationProperties.GetName(d) is { Length: > 0 } name ? name : $"{control?.GetType().Name ?? "nada"}";
+// Lets the window go on by itself until that, or for that long.
+static bool Until(Func<bool> done, double seconds)
+{
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    while (!done() && clock.Elapsed.TotalSeconds < seconds)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+    return done();
+}
+
+Check("D5", "Mods: ligar um interruptor pelo teclado deixa o teclado nele, e não copia a fonte de novo", () => Ui.Do(() =>
+{
+    FreshPc();
+    string font = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf");
+    ModCatalog.Apply(ModCatalog.Font, font);
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("Mods"));
+    try
+    {
+        var page = (System.Windows.FrameworkElement)window.Shell.PageHost.Content;
+        string copies = Path.Combine(Paths.Cache, "font-preview");
+        int Copies() => Directory.Exists(copies) ? Directory.GetDirectories(copies).Length : 0;
+        int before = Copies();
+        var toggle = Inside<System.Windows.Controls.CheckBox>(page).First();
+        string name = NameOf(toggle);
+        toggle.Focus();
+        Expect(System.Windows.Input.Keyboard.FocusedElement == toggle, "a preparação falhou");
+        for (int i = 0; i < 4; i++)
+        {
+            Inside<System.Windows.Controls.CheckBox>(page).First().IsChecked = i % 2 == 0;
+            Ui.Settle();
+        }
+        string now = NameOf(System.Windows.Input.Keyboard.FocusedElement);
+        Expect(now == name && Copies() == before, $"o teclado estava em \"{name}\" e foi para \"{now}\"; {Copies() - before} cópias novas da fonte");
+    }
+    finally { window.Close(); ModCatalog.Reset(ModCatalog.Font); }
+}));
+
+Check("D6", "Otimizar: jogo fechado durante a contagem do FPS é explicado, na língua do programa", () => Ui.Do(() =>
+{
+    var pc = FreshPc();
+    pc.Start(Optimizer.PlayerProcess, DateTime.UtcNow, window: true);   // A process that isn't there any more when the counting starts.
+    L.Use(AppLanguage.Portuguese);
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("Optimize"));
+    try
+    {
+        var page = (System.Windows.FrameworkElement)window.Shell.PageHost.Content;
+        var button = (System.Windows.Controls.Button)page.FindName("MeasureButton");
+        button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Expect(!button.IsEnabled, "a preparação falhou");
+        Until(() => button.IsEnabled, 12);
+        string said = ((BloxCode.UI.Block)page.FindName("MeasureSection")).Description;
+        Expect(!said.Contains("Process") && !said.Contains("running"), said);
+    }
+    finally { window.Close(); L.Use(AppLanguage.English); }
+}));
+
+Check("D7", "Otimizar: a data das medições se lê na língua do programa", () => Ui.Do(() =>
+{
+    FreshPc();
+    var culture = System.Globalization.CultureInfo.CurrentCulture;
+    Store.State.FrameReadings.Insert(0, new FrameReading { At = new DateTime(2027, 1, 2, 15, 40, 0), Fps = 60, LowFps = 40, Setup = "Low" });
+    System.Globalization.CultureInfo.CurrentCulture = new("en-US");   // A Windows in English, with Blox Code in Portuguese.
+    L.Use(AppLanguage.Portuguese);
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("Optimize"));
+    try
+    {
+        var texts = Inside<System.Windows.Controls.TextBlock>((System.Windows.FrameworkElement)((System.Windows.FrameworkElement)window.Shell.PageHost.Content).FindName("Readings")).Select(t => t.Text).ToList();
+        Expect(!texts.Any(t => t.Contains("1/2/2027")), "2 de janeiro aparece como: " + texts.Last());
+    }
+    finally { window.Close(); System.Globalization.CultureInfo.CurrentCulture = culture; L.Use(AppLanguage.English); Store.State.FrameReadings.Clear(); }
+}));
+
+
+Check("D10", "configurações do Roblox marcadas como \"somente leitura\" ou presas por um instante ainda podem ser mudadas", () =>
+{
+    string file = Path.Combine(sandbox, "d10", "GlobalBasicSettings_13.xml");
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(file, "<roblox><Item class=\"UserGameSettings\"><Properties><int name=\"FramerateCap\">60</int></Properties></Item></roblox>");
+    var held = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    var letGo = Task.Run(async () => { await Task.Delay(300); held.Dispose(); });   // An antivirus looking at it.
+    bool first = RobloxSettingsFile.WriteFrameCap(240, file);
+    letGo.Wait();
+    File.SetAttributes(file, FileAttributes.ReadOnly);   // What guides tell people to do, so Roblox keeps their FPS.
+    bool second = RobloxSettingsFile.WriteFrameCap(120, file);
+    bool stillLocked = File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly);
+    string left = string.Join(", ", Directory.GetFiles(Path.GetDirectoryName(file)!).Select(Path.GetFileName));
+    File.SetAttributes(file, FileAttributes.Normal);
+    Expect(first && second && stillLocked, $"presa por 300 ms: {first}; somente leitura: {second}, continuou somente leitura: {stillLocked}; arquivos: {left}");
+});
+
+Check("D11", "fonte de emoji baixando: sair da página e voltar não deixa começar outra por cima", () => Ui.Do(() =>
+{
+    FreshPc();
+    var handler = typeof(HttpMessageInvoker).GetField("_handler", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    var real = handler.GetValue(BloxCode.App.Http);
+    int asked = 0;
+    handler.SetValue(BloxCode.App.Http, new Never(() => asked++));   // No real internet here.
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("Mods"));
+    try
+    {
+        void Pick(string emoji)
+        {
+            var page = (System.Windows.FrameworkElement)window.Shell.PageHost.Content;
+            var choice = Inside<System.Windows.Controls.RadioButton>(page).Single(r => r.Content as string == emoji);
+            if (choice.IsEnabled)
+                choice.IsChecked = true;
+            Ui.Settle();
+        }
+        Pick("Catmoji");
+        Expect(asked == 1, $"a preparação falhou: {asked}");
+        window.Navigate("Stats");
+        Ui.Settle();
+        window.Navigate("Mods");
+        Ui.Settle();
+        Pick("Windows 11");
+        Expect(asked == 1, $"{asked} downloads ao mesmo tempo; o último a chegar fica, não o último escolhido");
+    }
+    finally { window.Close(); handler.SetValue(BloxCode.App.Http, real); }
+}));
+
+
+Check("D12", "Fast Flags: trocar de perfil ou apagar uma flag pelo teclado não faz o teclado voltar ao começo da janela", () => Ui.Do(() =>
+{
+    FreshPc();
+    Store.Settings.FastFlags = new() { ["DFIntUm"] = "1", ["DFIntDois"] = "2", ["DFIntTres"] = "3" };
+    Store.Settings.FastFlagProfiles["A"] = new() { ["DFIntUm"] = "1" };
+    Store.Settings.FastFlagProfiles["B"] = new(Store.Settings.FastFlags);
+    var window = Ui.Hidden(new BloxCode.UI.MainWindow("Home"));
+    var where = new List<string>();
+    try
+    {
+        void Press(System.Windows.Controls.Primitives.ButtonBase button)
+        {
+            button.Focus();
+            Expect(System.Windows.Input.Keyboard.FocusedElement == button, "a preparação falhou");
+            button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Ui.Settle();
+            if (System.Windows.Input.Keyboard.FocusedElement is null or System.Windows.Window)
+                where.Add(button is System.Windows.Controls.RadioButton ? "trocar de perfil" : "apagar uma flag");
+        }
+        var flags = new BloxCode.UI.Pages.FastFlagsPage(window);
+        window.ShowPage(flags);
+        Ui.Settle();
+        Press(((System.Windows.Controls.Panel)flags.FindName("ProfileChips")).Children.OfType<System.Windows.Controls.RadioButton>().First());
+        var editor = new BloxCode.UI.Pages.FastFlagEditorPage(window);
+        window.ShowPage(editor);
+        Ui.Settle();
+        Press(Inside<System.Windows.Controls.Button>((System.Windows.DependencyObject)editor.FindName("FlagList")).First(b => NameOf(b).StartsWith("Delete ")));
+        Expect(where.Count == 0, "o teclado volta ao começo da janela ao: " + string.Join(", ", where));
+    }
+    finally { window.Close(); Store.Settings.FastFlags = new(); Store.Settings.FastFlagProfiles.Clear(); Store.SaveSettings(); }
+}));
+
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
 try { Directory.Delete(sandbox, recursive: true); } catch { }
 return bugs;
