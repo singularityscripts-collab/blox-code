@@ -58,7 +58,7 @@
             </Border>
 
             <ItemsControl x:Name="FlagList" Grid.Row="3" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling"
-                          ScrollViewer.CanContentScroll="True" ScrollViewer.ScrollChanged="OnListScroll">
+                          ScrollViewer.CanContentScroll="True" ScrollViewer.ScrollChanged="OnListScroll" PreviewKeyDown="OnListKeyDown">
                 <ItemsControl.Template>
                     <ControlTemplate TargetType="ItemsControl">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True" Focusable="False">

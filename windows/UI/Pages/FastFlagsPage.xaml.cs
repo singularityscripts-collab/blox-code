@@ -141,10 +141,15 @@ public partial class FastFlagsPage : UserControl
             : active is null
                 ? L.T("Your current flags don't match a saved profile. Click one to switch; right-click for more.")
                 : L.F($"Using {active}. Click another to switch; right-click for more.");
-        ProfileChips.Children.Clear();
-        foreach (var (name, flags) in profiles.OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase))
-            ProfileChips.Children.Add(ProfileChip(name, flags, name == active));
+        (_place ??= new(ProfileChips)).Keep(() =>
+        {
+            ProfileChips.Children.Clear();
+            foreach (var (name, flags) in profiles.OrderBy(p => p.Key, StringComparer.CurrentCultureIgnoreCase))
+                ProfileChips.Children.Add(ProfileChip(name, flags, name == active));
+        });
     }
+
+    private KeyboardPlace? _place;
 
     private RadioButton ProfileChip(string name, Dictionary<string, string> flags, bool active)
     {

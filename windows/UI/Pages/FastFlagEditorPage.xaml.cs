@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using BloxCode.Core;
@@ -272,15 +273,34 @@ public partial class FastFlagEditorPage : UserControl
 
     private void OnDeleteRow(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: FlagEntry entry })
+        if (sender is FrameworkElement { DataContext: FlagEntry entry } button)
         {
+            bool keyboard = button.IsKeyboardFocused;
+            int at = FlagList.Items.IndexOf(entry);
             _entries.Remove(entry);
             Revalidate();
             Save();
             RefreshChrome();
             ShowToast(L.T("Flag deleted."));
+            if (keyboard)
+                FocusDelete(at);
         }
     }
+
+    /// <summary>The button went with its row, and the keyboard would go back to the top of the window: on to the row that is there now.</summary>
+    private void FocusDelete(int at)
+    {
+        at = Math.Min(at, FlagList.Items.Count - 1);
+        FlagList.UpdateLayout();
+        if (at >= 0 && FlagList.ItemContainerGenerator.ContainerFromIndex(at) is { } row && Access.Inside<Button>(row).LastOrDefault() is { } next)
+            next.Focus();
+        else if (!SearchBox.Focus())
+            AddButton.Focus();
+    }
+
+    /// <summary>The keyboard goes from one Delete to the next, so Enter held down a moment too long would delete them all.</summary>
+    private void OnListKeyDown(object sender, KeyEventArgs e) =>
+        e.Handled = e is { IsRepeat: true, Key: Key.Enter, OriginalSource: Button };
 
     private void OnSelectAll(object sender, RoutedEventArgs e)
     {
