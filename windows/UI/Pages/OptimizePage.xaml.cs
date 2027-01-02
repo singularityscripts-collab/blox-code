@@ -222,9 +222,12 @@ public partial class OptimizePage : UserControl
                 await Task.Delay(1000);
             }
             MeasureSection.Description = L.F($"Counting frames for {MeasureFor.TotalSeconds:0} seconds. Stay in the game…");
-            IntPtr window;
-            using (var process = System.Diagnostics.Process.GetProcessById(player.Pid))
-                window = process.MainWindowHandle;
+            var window = WindowOf(player.Pid);
+            if (window == IntPtr.Zero)
+            {
+                MeasureSection.Description = L.T("Open a game first, then come back and click Measure FPS.");
+                return;
+            }
             var times = await FrameMeter.MeasureAsync(window, MeasureFor);
             if (times is null)
             {
@@ -249,7 +252,21 @@ public partial class OptimizePage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("OptimizePage::Measure", ex.Message);
-            MeasureSection.Description = L.F($"Couldn't measure: {ex.Message}");
+            MeasureSection.Description = L.T("Couldn't measure this time. Try again with the game on the screen.");
+        }
+    }
+
+    /// <summary>Zero when that program isn't open any more.</summary>
+    private static IntPtr WindowOf(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.MainWindowHandle;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return IntPtr.Zero;
         }
     }
 
@@ -269,7 +286,7 @@ public partial class OptimizePage : UserControl
             Cell(84, new TextBlock { Text = L.F($"{reading.Fps:0} FPS") }.Styled("Text.H2"));
             Cell(150, Muted(L.F($"slowest at {reading.LowFps:0}")));
             Cell(170, Muted(L.F($"Quality: {L.T(reading.Setup)}")));
-            Cell(0, Muted($"{reading.At:g}"));
+            Cell(0, Muted(Dates.Moment(reading.At)));
             Readings.Children.Add(row);
         }
     }
@@ -278,7 +295,7 @@ public partial class OptimizePage : UserControl
     {
         if (Store.State.LastSession is not { } last)
             return;
-        var parts = new List<string> { $"{last.StartedAt.ToLocalTime():g}", L.F($"{last.Minutes:0} min") };
+        var parts = new List<string> { Dates.Moment(last.StartedAt.ToLocalTime()), L.F($"{last.Minutes:0} min") };
         if (last.Gpu is { } gpu)
             parts.Add(L.F($"graphics card {gpu * 100:0}%"));
         if (last.Cpu is { } cpu)
@@ -372,7 +389,7 @@ public partial class OptimizePage : UserControl
         catch (Exception ex)
         {
             Logger.Warn("OptimizePage::Check", ex.Message);
-            FindingsNote.Text = L.F($"Couldn't check this PC: {ex.Message}");
+            FindingsNote.Text = L.T("Couldn't check this PC this time. Try again in a moment.");
         }
     }
 

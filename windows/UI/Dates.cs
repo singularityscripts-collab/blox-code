@@ -23,6 +23,9 @@ internal static class Dates
     /// <summary>"31 Dec"</summary>
     public static string Short(DateTime day) => day.ToString("d MMM", Culture);
 
+    /// <summary>"31/12/2026 15:40"</summary>
+    public static string Moment(DateTime at) => at.ToString("g", Culture);
+
     /// <summary>"Thursday, 31 December", to be heard.</summary>
     public static string Long(DateTime day) => day.ToString(L.IsPortuguese ? "dddd, d 'de' MMMM" : "dddd, d MMMM", Culture);
 }
