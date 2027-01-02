@@ -79,7 +79,7 @@ public partial class BehaviourPage : UserControl
 
     private async void OnClearHistory(object? sender, RoutedEventArgs e)
     {
-        if (await MessageDialog.AskAsync(_window, L.T("Clear your game history?"), L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone."), L.T("Clear"), L.T("Cancel"), danger: true))
+        if (await MessageDialog.AskAsync(_window, L.T("Clear your game history?"), GameHistory.ClearWarning, L.T("Clear"), L.T("Cancel"), danger: true))
         {
             bool cleared = GameHistory.Clear();
             RefreshHistory(cleared);

@@ -154,6 +154,7 @@ public static class Backup
         using var zip = Open(path);
         var (settings, count, flags, skipped) = ReadSettings(zip);
         var (visits, tools, notes) = ReadPersonal(zip);
+        var saved = zip.GetEntry(SettingsEntry)!.LastWriteTime.Date;
         // Checked before anything changes, so a bad file can't leave half a restore behind.
         var mods = zip.Entries.Where(e => e.FullName.Replace('\\', '/').StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase) && !e.FullName.EndsWith('/') && !e.FullName.EndsWith('\\')).ToList();
         if (mods.Count > MaxFiles || mods.Sum(e => e.Length) > MaxTotal)
@@ -190,7 +191,7 @@ public static class Backup
                 copied++;
             }
             foreach (var (place, text) in notes)
-                GameNotes.Write(place, text);
+                JoinNote(place, text, saved);
             if (tools is not null)
                 Tools.Merge(tools);
             int played = visits.Count > 0 ? GameHistory.Merge(visits) : 0;
@@ -198,6 +199,30 @@ public static class Backup
             Logger.Info("Backup::Restore", $"{count} settings, {flags} flags ({skipped} skipped), {copied} mod files ({left} left out), {played} visits, {notes.Count} notes");
             return new BackupResult(count, flags, skipped, copied, left, played, notes.Count);
         });
+    }
+
+    /// <summary>A note of a backup, which may be older than the one here: nothing written here is lost, and restoring again adds nothing.</summary>
+    private static void JoinNote(long place, string text, DateTime saved)
+    {
+        static string Plain(string note) => note.ReplaceLineEndings("\n").Trim();
+        try
+        {
+            string here = GameNotes.Read(place).Text;
+            if (Plain(here).Contains(Plain(text), StringComparison.Ordinal))
+                return;
+            if (!Plain(text).Contains(Plain(here), StringComparison.Ordinal))
+            {
+                string above = $"{here.TrimEnd()}\r\n\r\n{L.F($"From the backup of {saved:yyyy-MM-dd}:")}\r\n";
+                if (above.Length >= GameNotes.MaxLength)
+                    return;   // No room left, and what is here comes first.
+                text = above + (text.Length > GameNotes.MaxLength - above.Length ? text[..(GameNotes.MaxLength - above.Length)] : text);
+            }
+            GameNotes.Write(place, text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn("Backup::JoinNote", ex.Message);   // The one here can't be read or changed now: it stays as it is, and the rest still comes back.
+        }
     }
 
     private static ZipArchive Open(string path)

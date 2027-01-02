@@ -277,8 +277,17 @@ public static class GameHistory
     public static bool Clear() => Update(list =>
     {
         list.Clear();
-        File.Delete(OlderPath);
+        // The copies kept of a damaged one have the games in them too, and a damaged one isn't written over when nothing in it can be read.
+        foreach (string path in new[] { OlderPath, FilePath })
+        {
+            File.Delete(path + ".corrupt");
+            File.Delete(path);
+        }
     });
+
+    /// <summary>What clearing does, for the question before it. The copy a restore left is the person's own way back, so it is told about and not deleted.</summary>
+    public static string ClearWarning => L.T("Your recent games and all your play time, in Stats too, are erased. This can't be undone.")
+        + (File.Exists(Backup.BeforeRestore) ? "\n\n" + L.F($"The copy kept when you last restored a backup may still have them: {Backup.BeforeRestore}") : "");
 
     // ===== Games of several places =====
 
