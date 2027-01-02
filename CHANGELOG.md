@@ -3,6 +3,44 @@
 Todas as versões do Blox Code, da mais nova para a mais antiga. Quem tem o Blox Code instalado
 recebe cada versão automaticamente na próxima vez que abrir.
 
+## 1.24.0 — Nada preso pelo caminho
+
+### Novo
+
+- **Internet ou Roblox?** Quando o Roblox está no ar e só não abre na sua rede (escola, trabalho, VPN), o programa diz
+  isso, em vez de mandar só esperar.
+- **Aparência:** os três estilos ficam lado a lado também na janela pequena.
+
+### Consertado
+
+Alguns assuntos já apareceram em versões antigas. Aqui são casos que ainda escapavam.
+
+- **Servidores de download fora do ar** não impedem mais de abrir um Roblox que já está atualizado.
+- **Mods:** se a abertura do Roblox parar no meio, um mod não fica mais preso nele, nem some um arquivo do próprio Roblox.
+- **Gráficos escolhidos para um jogo** valem em todos os lugares dele, também ao voltar para o mesmo servidor. E a dica do
+  jogo, no Início, mostra a escolha.
+- **Restaurar um backup** não apaga mais as anotações que você escreveu depois: a antiga entra embaixo, com a data.
+- **Apagar o histórico** apaga também as cópias estragadas que tinham ficado, e avisa quando ainda existe uma cópia de um
+  backup restaurado.
+- **Limite de FPS, sensibilidade e volume do Roblox** podem ser mudados mesmo com o arquivo marcado como somente leitura.
+- **Discord:** se ele recusar uma vez, o jogo volta a aparecer quando o Discord abre de novo.
+- **Fonte de emoji:** sair da página e voltar não começa mais um segundo download.
+- **Medir FPS:** um jogo fechado durante a contagem é explicado em português simples.
+- **Relatório e log** escondem mais números: também os de jogo, conta e servidor privado escritos em outro formato.
+
+### Interface
+
+- **Mods e Fast Flags pelo teclado:** depois de cada escolha, o teclado continua no mesmo lugar.
+- **Otimizar:** as datas seguem o idioma do programa.
+
+### Linux
+
+- **Cancelar com o Sober já abrindo** não deixa mais o jogo sem acompanhamento.
+- **Uma anotação aberta** continua aberta quando o jogo fecha.
+- **Fedora e openSUSE:** o comando para instalar o Flatpak aparece pronto para copiar.
+- **Abrir um segundo jogo** não apaga mais o log do primeiro, e um mod aplicado por outro Blox Code aberto não é mais
+  confundido com um arquivo seu.
+
 ## 1.23.0 — Ano novo, casa arrumada
 
 ### Jogos e tempo de jogo
