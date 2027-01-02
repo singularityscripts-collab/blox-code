@@ -56,9 +56,6 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
         const string ident = "Bootstrapper::Run";
         Logger.Info(ident, $"Starting (args: '{launch.RobloxArgs}')");
 
-        Report(BootstrapPhase.Connecting, L.T("Connecting to Roblox"));
-        await Deployment.InitializeConnectivity(http, ct);
-
         Report(BootstrapPhase.Checking, L.T("Checking for updates"));
         var (channel, info) = await ResolveVersion(ct);
         VersionGuid = info.VersionGuid;
@@ -75,6 +72,8 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
 
         if (!upToDate)
         {
+            // Only now: a Roblox that is up to date opens without the download servers.
+            await Deployment.InitializeConnectivity(http, ct);
             await InstallVersion(info.VersionGuid, versionDir, ct);
             if (Studio)
             {
@@ -599,9 +598,11 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             }
         }
 
+        // Roblox's own files are set aside first, and what will be there is noted down before any of it is: if this
+        // launch stops halfway, the next one must not take a mod for Roblox's file, nor the other way round.
+        var ready = new List<string>();
         foreach (string rel in mods)
         {
-            string source = Path.Combine(Paths.Modifications, rel);
             string target = Path.Combine(versionDir, rel), backup = Path.Combine(originals, rel);
             try
             {
@@ -610,7 +611,21 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
                     Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
                     File.Copy(target, backup);
                 }
+                ready.Add(rel);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.Warn(ident, $"Couldn't keep Roblox's own {rel}, its mod will be retried: {ex.Message}");
+            }
+        }
+        NoteMods(applied.Concat(ready).ToList());
 
+        foreach (string rel in ready)
+        {
+            string source = Path.Combine(Paths.Modifications, rel);
+            string target = Path.Combine(versionDir, rel);
+            try
+            {
                 if (!FileStamp.IsCopy(source, target))
                 {
                     if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length || Md5Of(target) != Md5Of(source))
@@ -632,7 +647,16 @@ public sealed partial class Bootstrapper(HttpClient http, LaunchSettings launch,
             }
         }
 
-        state.ModManifest = applied;
+        NoteMods(applied);
+    }
+
+    /// <summary>Which of Roblox's files are ours, on the disk at once. Nearly every launch finds them as they were.</summary>
+    private static void NoteMods(List<string> manifest)
+    {
+        if (manifest.SequenceEqual(Store.State.ModManifest))
+            return;
+        Store.State.ModManifest = manifest;
+        Store.SaveState();
     }
 
     /// <summary>

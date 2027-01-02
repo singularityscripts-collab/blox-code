@@ -4713,6 +4713,8 @@ Check("D1b", "\"Voltar ao mesmo servidor\" usa os gráficos do jogo", () =>
         GameProfiles.Set(11, GameProfiles.PresetPrefix + "Lowest");
         GameProfiles.FlagsForLaunch($"roblox://experiences/start?placeId=12&gameInstanceId={Job}", out string? used);   // HomePage's link: the place of the last visit.
         Expect(used == "Lowest preset", $"abriu com: {used ?? "as flags de sempre"}");
+        GameProfiles.Set(12, null);   // "My usual flags", on a Home that now opens the game by its other place.
+        Expect(GameProfiles.ChoiceFor(11) is null && GameProfiles.ChoiceFor(12) is null, "as flags de sempre não voltaram");
     }
     finally { File.Delete(GameHistory.FilePath); }
 });
@@ -4761,6 +4763,31 @@ Check("D3", "mod aplicado numa abertura que falhou depois ainda pode ser tirado"
     Directory.Delete(dir, recursive: true);
     Store.State.ModManifest.Clear();
     Expect(!stayed, "o mod foi apagado da pasta de mods e continua no Roblox");
+});
+
+Check("D3b", "mod tirado numa abertura que falhou depois devolve o arquivo do Roblox, e ele continua lá", () =>
+{
+    FreshPc();
+    const string version = "version-00000000000000d5";
+    string dir = FakeRoblox(version);
+    string mod = Path.Combine(Paths.Modifications, "content", "d3b.txt"), target = Path.Combine(dir, "content", "d3b.txt"), flags = Path.Combine(dir, "ClientSettings", "ClientAppSettings.json");
+    foreach (string file in new[] { mod, target, flags })
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    File.WriteAllText(mod, "mod");
+    File.WriteAllText(target, "Roblox");
+    File.WriteAllText(flags, "{}");
+    using var http = new HttpClient(new Answers(r => Say(r.RequestUri!.ToString().Contains("client-version")
+        ? $"{{\"version\":\"1\",\"clientVersionUpload\":\"{version}\",\"bootstrapperVersion\":\"1\"}}" : "version-012732894899482c")));
+    Expect(OpenRoblox(http) is null && File.ReadAllText(target) == "mod", "a preparação falhou");
+    File.Delete(mod);
+    using (File.Open(flags, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        Expect(OpenRoblox(http) is not null, "a preparação falhou: abriu");
+    Store.Load();
+    Expect(OpenRoblox(http) is null, "a segunda não abriu");
+    string now = File.Exists(target) ? File.ReadAllText(target) : "(apagado)";
+    Directory.Delete(dir, recursive: true);
+    Store.State.ModManifest.Clear();
+    Expect(now == "Roblox", $"o arquivo do Roblox ficou: {now}");
 });
 
 Check("D4", "Discord que recusou uma vez e depois aceitou volta a mostrar o jogo quando é reaberto", () =>
@@ -4840,10 +4867,16 @@ Check("D5", "Mods: ligar um interruptor pelo teclado deixa o teclado nele, e nã
         string name = NameOf(toggle);
         toggle.Focus();
         Expect(System.Windows.Input.Keyboard.FocusedElement == toggle, "a preparação falhou");
-        for (int i = 0; i < 4; i++)
+        for (int i = 0, tries = 0; i < 4; i++)
         {
             Inside<System.Windows.Controls.CheckBox>(page).First().IsChecked = i % 2 == 0;
             Ui.Settle();
+            // Nothing at all has it: another program's window took the keyboard just now. Once more.
+            if (System.Windows.Input.Keyboard.FocusedElement is null && tries++ < 5)
+            {
+                Inside<System.Windows.Controls.CheckBox>(page).First().Focus();
+                i = -1;
+            }
         }
         string now = NameOf(System.Windows.Input.Keyboard.FocusedElement);
         Expect(now == name && Copies() == before, $"o teclado estava em \"{name}\" e foi para \"{now}\"; {Copies() - before} cópias novas da fonte");
@@ -4951,7 +4984,7 @@ Check("D12", "Fast Flags: trocar de perfil ou apagar uma flag pelo teclado não 
             Expect(System.Windows.Input.Keyboard.FocusedElement == button, "a preparação falhou");
             button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Ui.Settle();
-            if (System.Windows.Input.Keyboard.FocusedElement is null or System.Windows.Window)
+            if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Window)
                 where.Add(button is System.Windows.Controls.RadioButton ? "trocar de perfil" : "apagar uma flag");
         }
         var flags = new BloxCode.UI.Pages.FastFlagsPage(window);
@@ -4962,6 +4995,7 @@ Check("D12", "Fast Flags: trocar de perfil ou apagar uma flag pelo teclado não 
         window.ShowPage(editor);
         Ui.Settle();
         Press(Inside<System.Windows.Controls.Button>((System.Windows.DependencyObject)editor.FindName("FlagList")).First(b => NameOf(b).StartsWith("Delete ")));
+        Expect(System.Windows.Input.Keyboard.FocusedElement is not { } next || NameOf(next).StartsWith("Delete "), $"depois de apagar, o teclado está em {NameOf(System.Windows.Input.Keyboard.FocusedElement)}");
         Expect(where.Count == 0, "o teclado volta ao começo da janela ao: " + string.Join(", ", where));
     }
     finally { window.Close(); Store.Settings.FastFlags = new(); Store.Settings.FastFlagProfiles.Clear(); Store.SaveSettings(); }
