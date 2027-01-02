@@ -17,7 +17,7 @@ public sealed record PingResult(int Sent, int Received, double Best, double Aver
         : new(sent, times.Count, times.Min(), times.Average(), times.Count < 2 ? 0 : times.Zip(times.Skip(1), (a, b) => Math.Abs(a - b)).Average());
 }
 
-public enum ConnectionVerdict { NoNetwork, HomeNetwork, HomeUnstable, Internet, InternetUnstable, Roblox, RobloxReports, WayToRoblox, AllGood }
+public enum ConnectionVerdict { NoNetwork, HomeNetwork, HomeUnstable, Internet, InternetUnstable, Roblox, RobloxBlocked, RobloxReports, WayToRoblox, AllGood }
 
 /// <summary>What was measured. A null router: there is none to ask, or it doesn't answer pings (many don't).</summary>
 public sealed record ConnectionReport(bool HasNetwork, PingResult? Router, PingResult Internet, bool InternetWorks,
@@ -41,8 +41,8 @@ public sealed record ConnectionReport(bool HasNetwork, PingResult? Router, PingR
                 return Router is null ? ConnectionVerdict.HomeNetwork : ConnectionVerdict.Internet;
             bool shakyHome = Router is { } router && (router.Lost >= SomeLost || router.Average > 40 || router.Jitter > 25);
             bool shaky = Internet.Answered && (Internet.Lost >= SomeLost || Internet.Jitter > 40 || Internet.Average > 200);
-            if (!RobloxWorks)
-                return ConnectionVerdict.Roblox;
+            if (!RobloxWorks)   // Its status page is on another address, and answers where Roblox itself is blocked.
+                return Status is { AllGood: true } ? ConnectionVerdict.RobloxBlocked : ConnectionVerdict.Roblox;
             if (shaky)
                 return shakyHome ? ConnectionVerdict.HomeUnstable : ConnectionVerdict.InternetUnstable;
             if (Status is { AllGood: false })
@@ -65,6 +65,7 @@ public sealed record ConnectionReport(bool HasNetwork, PingResult? Router, PingR
         ConnectionVerdict.Internet => (L.T("It's your internet"), L.T("The router answers, but nothing beyond it does. Restart it; if it goes on, call your provider.")),
         ConnectionVerdict.InternetUnstable => (L.T("It's your internet: it is unstable"), L.T("Close downloads and videos, on the other devices too. If it goes on, call your provider.")),
         ConnectionVerdict.Roblox => (L.T("It's Roblox"), L.T("Your internet works and Roblox doesn't answer. All there is to do is wait.")),
+        ConnectionVerdict.RobloxBlocked => (L.T("Roblox is up, but it doesn't open on this network"), L.T("A school or work network, a VPN or a filter may be blocking Roblox. Try another network.")),
         ConnectionVerdict.RobloxReports => (L.T("It's Roblox: it reports a problem"), Status!.Problems.Count > 0 ? string.Join("; ", Status.Problems.Take(2)) : Status.Summary),
         ConnectionVerdict.WayToRoblox => (L.T("It's the way from your internet to Roblox"), L.T("Other sites answer well and Roblox fails. It usually passes; if it doesn't, call your provider.")),
         _ => (L.T("All good right now"), L.T("If the game still lags, it is that game's server. Try another one.")),

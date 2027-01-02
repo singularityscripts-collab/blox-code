@@ -2138,7 +2138,9 @@ Check("T3", "internet ou Roblox: cada situação tem a resposta certa", () =>
     Is(ConnectionVerdict.Internet, new(true, Good(2), none, false, PingResult.None, false, null));
     Is(ConnectionVerdict.HomeUnstable, new(true, Bad(2), Bad(20), true, Good(40), true, ok));
     Is(ConnectionVerdict.InternetUnstable, new(true, Good(2), Bad(20), true, Bad(40), true, down));
-    Is(ConnectionVerdict.Roblox, new(true, Good(2), Good(20), true, none, false, ok));
+    Is(ConnectionVerdict.Roblox, new(true, Good(2), Good(20), true, none, false, down));
+    Is(ConnectionVerdict.Roblox, new(true, Good(2), Good(20), true, none, false, null));
+    Is(ConnectionVerdict.RobloxBlocked, new(true, Good(2), Good(20), true, none, false, ok));
     Is(ConnectionVerdict.RobloxReports, new(true, Good(2), Good(20), true, Good(40), true, down));
     Is(ConnectionVerdict.WayToRoblox, new(true, Good(2), Good(20), true, Bad(40), true, ok));
     Is(ConnectionVerdict.AllGood, new(true, null, Good(20), true, Good(40), true, ok));
@@ -4991,6 +4993,7 @@ Check("D12", "Fast Flags: trocar de perfil ou apagar uma flag pelo teclado não 
         window.ShowPage(flags);
         Ui.Settle();
         Press(((System.Windows.Controls.Panel)flags.FindName("ProfileChips")).Children.OfType<System.Windows.Controls.RadioButton>().First());
+        Store.Settings.FastFlags = new(Store.Settings.FastFlagProfiles["B"]);
         var editor = new BloxCode.UI.Pages.FastFlagEditorPage(window);
         window.ShowPage(editor);
         Ui.Settle();
@@ -5007,6 +5010,8 @@ Check("J1", "o relatório esconde os números e os códigos também quando o log
     string line = Line("[FLog::GameJoinUtil] GameJoinUtil::joinGamePostPrivateServer: URL: https://gamejoin.roblox.com/v1/join-private-game Body: {\"placeId\":920587237,\"linkCode\":\"SEGREDO77\",\"browserTrackerId\":\"920587237\",\"userId\" : 920587237}");
     string clean = Diagnostics.Mask(line);
     Expect(!clean.Contains("920587237") && !clean.Contains("SEGREDO77"), clean);
+    foreach (string inside in new[] { "{\\\"placeId\\\":920587237,\\\"linkCode\\\":\\\"SEGREDO77\\\"}", "body=%7B%22placeId%22%3A920587237%2C%22linkCode%22%3A%22SEGREDO77%22%7D" })
+        Expect(Diagnostics.Mask(inside) is var hidden && !hidden.Contains("920587237") && !hidden.Contains("SEGREDO77"), hidden);
 });
 
 Check("J1b", "o log do próprio Blox Code não guarda o código de um servidor privado escrito em JSON", () =>
@@ -5033,8 +5038,20 @@ Check("J3", "restaurar um backup antigo não joga fora a anotação escrita depo
     Backup.RestoreAsync(zip).GetAwaiter().GetResult();
     string now = GameNotes.Read(61).Text;
     string[] kept = Directory.EnumerateFiles(GameNotes.Folder).Select(Path.GetFileName).ToArray()!;
+    // Another text altogether: both stay, and restoring again adds nothing.
+    GameNotes.Write(61, "só o que escrevi aqui");
+    Backup.RestoreAsync(zip).GetAwaiter().GetResult();
+    string both = GameNotes.Read(61).Text;
+    Backup.RestoreAsync(zip).GetAwaiter().GetResult();
+    string again = GameNotes.Read(61).Text;
+    // Full: what is here isn't cut to make room.
+    string full = new('x', GameNotes.MaxLength);
+    GameNotes.Write(61, full);
+    Backup.RestoreAsync(zip).GetAwaiter().GetResult();
+    bool whole = GameNotes.Read(61).Text == full;
     GameNotes.Delete(61);
     Expect(now.Contains("222"), $"ficou \"{now}\"; arquivos: {string.Join(", ", kept)}");
+    Expect(both.StartsWith("só o que escrevi aqui") && both.EndsWith("código velho: 111") && again == both && whole, $"ficou \"{both}\", de novo \"{again}\", cheia inteira: {whole}");
 });
 
 Check("J4", "apagar o histórico apaga também as cópias guardadas dele", () =>
@@ -5045,6 +5062,8 @@ Check("J4", "apagar o histórico apaga também as cópias guardadas dele", () =>
     Expect(GameHistory.Clear(), "não apagou");
     var left = Directory.EnumerateFiles(Paths.StateDir, "*", SearchOption.AllDirectories).Where(f => File.ReadAllText(f).Contains("esquecer")).Select(Path.GetFileName);
     Expect(!left.Any(), "continua em: " + string.Join(", ", left));
+    File.WriteAllText(GameHistory.FilePath, "[{\"PlaceId\":71,\"Name\":\"Jogo que quero esquecer\",");   // Cut in the middle: nothing in it can be read.
+    Expect(GameHistory.Clear() && !left.Any(), "estragado inteiro, continua em: " + string.Join(", ", left));
 });
 
 Console.WriteLine($"\n{bugs} bug(s) reproduzido(s), {ok} verificação(ões) ok. Sandbox: {sandbox}");
