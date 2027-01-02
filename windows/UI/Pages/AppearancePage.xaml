@@ -5,7 +5,6 @@
     <UserControl.Resources>
         <!-- A style to pick: its picture over its name -->
         <Style x:Key="StyleChoice" TargetType="RadioButton" BasedOn="{StaticResource Segment}">
-            <Setter Property="Width" Value="232" />
             <Setter Property="Height" Value="150" />
             <Setter Property="GroupName" Value="Style" />
             <Setter Property="Template">
@@ -40,11 +39,16 @@
 
             <ui:Section Title="Style">
                 <ui:RowsPanel>
-                    <ui:Flow ui:RowsPanel.Wide="True" Gap="12">
-                        <RadioButton x:Name="StyleManual" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" Checked="OnStyleChanged" />
-                        <RadioButton x:Name="StyleFase" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" Checked="OnStyleChanged" />
-                        <RadioButton x:Name="StyleVirada" Style="{StaticResource StyleChoice}" AutomationProperties.Name="New Year's Eve" Checked="OnStyleChanged" />
-                    </ui:Flow>
+                    <Grid ui:RowsPanel.Wide="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="244" />
+                            <ColumnDefinition Width="*" MaxWidth="244" />
+                            <ColumnDefinition Width="*" MaxWidth="244" />
+                        </Grid.ColumnDefinitions>
+                        <RadioButton Margin="0,0,12,0" x:Name="StyleManual" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Assembly manual" Checked="OnStyleChanged" />
+                        <RadioButton Grid.Column="1" Margin="0,0,12,0" x:Name="StyleFase" Style="{StaticResource StyleChoice}" AutomationProperties.Name="Bit's level" Checked="OnStyleChanged" />
+                        <RadioButton Grid.Column="2" Margin="0,0,12,0" x:Name="StyleVirada" Style="{StaticResource StyleChoice}" AutomationProperties.Name="New Year's Eve" Checked="OnStyleChanged" />
+                    </Grid>
                     <ui:SettingRow x:Name="ThemeRow" ui:RowsPanel.Wide="True" Title="Theme" Description="System follows Windows' app mode.">
                         <ui:SettingRow.Actions>
                             <Border Style="{StaticResource Segmented}">
