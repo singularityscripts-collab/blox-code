@@ -282,7 +282,7 @@ public abstract class HomePage : UserControl
     {
         if (_sober?.State == SoberState.NoFlatpak)
             yield return new(L.T("Sober needs Flatpak"), Distro.Current.InstallFlatpakCommand is null
-                    ? L.T("Roblox runs on Linux through Sober, which comes from Flathub. First install the \"flatpak\" package with your distro's package manager.")
+                    ? L.T("Install the \"flatpak\" package with your distro's package manager. Roblox runs on Linux through Sober, which needs it.")
                     : L.F($"Roblox runs on Linux through Sober, which comes from Flathub. Install Flatpak on {Distro.Current.Name} first; this asks for your password."),
                 L.T("Check again"), () => _ = RefreshAsync(), Distro.Current.InstallFlatpakCommand);
         else if (_sober?.State == SoberState.NotInstalled)
