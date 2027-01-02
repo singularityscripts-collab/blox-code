@@ -80,6 +80,8 @@ public partial class ModsPage : UserControl
         BuildSlots();
         RefreshMods();
         AttachedToVisualTree += async (_, _) => await LoadAssetsAsync();
+        if (EmojiBusy)
+            _ = FollowEmojiAsync(asked: false);
     }
 
     // ===== Pick-a-file slots =====
@@ -113,7 +115,9 @@ public partial class ModsPage : UserControl
 
     // ===== Presets (Bloxstrap's, see ModPresets) =====
 
-    private bool _emojiBusy;
+    /// <summary>The emoji font coming down, whichever page asked for it: each visit makes a new one, and a second download would race the first.</summary>
+    private static Task? _emoji;
+    private static bool EmojiBusy => _emoji is { IsCompleted: false };
 
     private void BuildPresets()
     {
@@ -131,11 +135,11 @@ public partial class ModsPage : UserControl
         }
 
         var emoji = ModPresets.CurrentEmoji();
-        string emojiText = _emojiBusy ? L.T("Downloading the font…")
+        string emojiText = EmojiBusy ? L.T("Downloading the font…")
             : emoji is null ? L.T("You have your own emoji font in the Mods folder; picking one here replaces it.")
             : L.T("Emoji in chat and names. The fonts download from Bloxstrap's server when you pick one.");
-        var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => _ = PickEmojiAsync(o.Style)))));
-        emojiChoices.IsEnabled = !_emojiBusy;
+        var emojiChoices = Choices(ModPresets.EmojiOptions.Select(o => (o.Label, o.Style == emoji, (Action)(() => PickEmoji(o.Style)))));
+        emojiChoices.IsEnabled = !EmojiBusy;
         var row = new SettingRow { Title = L.T("Emoji style"), Description = emojiText, Content = emojiChoices };
         RowsPanel.SetWide(row, true);
         PresetRows.Children.Add(row);
@@ -176,26 +180,45 @@ public partial class ModsPage : UserControl
         ApplyToSober();
     }
 
-    private async Task PickEmojiAsync(EmojiStyle style)
+    private void PickEmoji(EmojiStyle style)
     {
-        _emojiBusy = true;
+        if (EmojiBusy)
+            return;
+        _emoji = SetEmojiAsync(style);
+        _ = FollowEmojiAsync(asked: true);
+    }
+
+    private static async Task SetEmojiAsync(EmojiStyle style)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await ModPresets.SetEmojiAsync(style, App.Http, cts.Token);
+    }
+
+    /// <summary>Shows that the font is coming, and then what came. Only the page that asked applies it and tells what went wrong, so it happens once.</summary>
+    private async Task FollowEmojiAsync(bool asked)
+    {
         BuildSlots();
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-            await ModPresets.SetEmojiAsync(style, App.Http, cts.Token);
+            await _emoji!;
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            Logger.Warn("ModsPage::PickEmoji", ex.Message);
-            await MessageDialog.ShowAsync(_window, L.T("Couldn't change the emoji font"),
-                ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex is HttpRequestException ? L.T("No connection. Check your internet and try again.") : SafeFile.Explain(ex));
+            if (asked)
+            {
+                Logger.Warn("ModsPage::PickEmoji", ex.Message);
+                if (_window.IsVisible)
+                    await MessageDialog.ShowAsync(_window, L.T("Couldn't change the emoji font"),
+                        ex is OperationCanceledException ? L.T("The download took too long. Check your connection and try again.") : ex is HttpRequestException ? L.T("No connection. Check your internet and try again.") : SafeFile.Explain(ex));
+            }
         }
-        finally
+        if (asked)
+            ApplyToSober();
+        else
         {
-            _emojiBusy = false;
+            BuildSlots();
+            RefreshMods();
         }
-        ApplyToSober();
     }
 
     private Flow SlotButtons(ModSlot slot, string? current)
