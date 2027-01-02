@@ -38,7 +38,7 @@ public sealed record HomeGame(PlayedGame Info, bool Pinned)
 
     /// <summary>The full name, who made it and the graphics it starts with.</summary>
     public string Details => Info.Name + (Info.Creator is { Length: > 0 } by ? L.F($" by {by}") : "")
-        + (GameProfiles.Describe(GameProfiles.ChoiceFor(Info.PlaceId)) is { } graphics ? L.F($"\nGraphics: {graphics}") : "");
+        + (GameProfiles.Describe(GameProfiles.ChoiceFor(Place)) is { } graphics ? L.F($"\nGraphics: {graphics}") : "");
 
     /// <summary>Its picture; nothing is painted until it has loaded. Null when it has none.</summary>
     public ImageBrush? Picture()

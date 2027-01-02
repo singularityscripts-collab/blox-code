@@ -21,18 +21,40 @@ public static partial class GameProfiles
     public static long? PlaceIdOf(string robloxArgs) =>
         PlaceIdRegex().Match(robloxArgs) is { Success: true } m && long.TryParse(m.Groups[1].Value, out long id) ? id : null;
 
-    /// <summary>The choice saved for a game: "preset:Low", "profile:Max FPS", or null (also when that profile is gone).</summary>
+    /// <summary>
+    /// The choice saved for a game: "preset:Low", "profile:Max FPS", or null (also when that profile is gone). A game
+    /// of several places has one for all of them: it opens by one place and is rejoined at another.
+    /// </summary>
     public static string? ChoiceFor(long placeId) =>
+        SavedFor(placeId) ?? OtherPlacesOf(placeId).Select(SavedFor).FirstOrDefault(c => c is not null);
+
+    private static string? SavedFor(long placeId) =>
         Store.Settings.GameProfiles.TryGetValue(placeId, out var choice)
         && (!choice.StartsWith(ProfilePrefix, StringComparison.Ordinal) || Store.Settings.FastFlagProfiles.ContainsKey(choice[ProfilePrefix.Length..])) ? choice : null;
+
+    /// <summary>The places with a choice that belong to the same game as this one, as far as the history and the pinned games say.</summary>
+    private static List<long> OtherPlacesOf(long placeId)
+    {
+        var others = Store.Settings.GameProfiles.Keys.Where(p => p != placeId).ToList();
+        if (others.Count == 0)
+            return others;
+        var universes = GameHistory.Universes(GameHistory.Load());
+        foreach (var pin in Store.Settings.PinnedGames)
+            if (pin.UniverseId is { } universe)
+                universes.TryAdd(pin.PlaceId, universe);
+        return universes.TryGetValue(placeId, out long game) ? others.Where(p => universes.TryGetValue(p, out long its) && its == game).ToList() : new();
+    }
 
     /// <summary>Saves (or with null clears) a game's choice.</summary>
     public static void Set(long placeId, string? choice)
     {
+        bool had = false;
+        foreach (long other in OtherPlacesOf(placeId))   // Left there, it would come back in place of this one.
+            had |= Store.Settings.GameProfiles.Remove(other);
         if (choice is null)
         {
             // A preset that pinned the quality left Roblox remembering that level for this game.
-            if (Store.Settings.GameProfiles.Remove(placeId) && !Paths.IsXdg)
+            if ((Store.Settings.GameProfiles.Remove(placeId) | had) && !Paths.IsXdg)
             {
                 Store.State.ResetQualityCache = true;
                 Store.SaveState();
