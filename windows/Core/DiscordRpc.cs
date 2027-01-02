@@ -67,6 +67,7 @@ public sealed class DiscordRpc : IDisposable
                 {
                     UserName = reply!["data"]?["user"]?["username"]?.GetValue<string>();
                     _pipe = pipe;
+                    _refused = false;   // Discord still starting refuses too, and then takes us.
                     _readLoop = new CancellationTokenSource();
                     _ = ReadLoopAsync(pipe, _readLoop.Token);
                     Logger.Info("DiscordRpc::Connect", $"Connected on {name}");
