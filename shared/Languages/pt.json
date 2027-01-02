@@ -392,7 +392,7 @@
   "Freed {0}.": "{0} liberados.",
   "Frees the memory of the copy left in the tray. Roblox takes a little longer to open next time, and won't notify you from the tray.": "Libera a memória da cópia que fica perto do relógio. O Roblox demora um pouco mais para abrir na próxima vez e não avisa mais nada por ali.",
   "From Flathub, for your user": "Do Flathub, para o seu usuário",
-  "From the backup of {0:yyyy-MM-dd}:": "Do backup de {0:yyyy-MM-dd}:",
+  "From the backup of {0:yyyy-MM-dd}:": "Do backup de {0:dd'/'MM'/'yyyy}:",
   "From when I join": "Desde que eu entro",
   "From {0}": "Do {0}",
   "Game": "Jogo",
