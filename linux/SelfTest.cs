@@ -585,7 +585,8 @@ public static class SelfTest
             Check("what is shown with a Copy button for the terminal is a command", () =>
             {
                 foreach (string os in new[] { "ID=fedora\n", "ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n", "ID=nobara\nID_LIKE=\"rhel centos fedora\"\n" })
-                    Expect(Distro.Load(os).InstallFlatpakCommand.StartsWith("sudo "), $"{os.Split('\n')[0]}: '{Distro.Load(os).InstallFlatpakCommand}'");
+                    Expect(Distro.Load(os).InstallFlatpakCommand?.StartsWith("sudo ") == true, $"{os.Split('\n')[0]}: '{Distro.Load(os).InstallFlatpakCommand}'");
+                Expect(Distro.Load("ID=void\n").InstallFlatpakCommand is null, "a command for a distro that isn't known");
             });
 
             Check("APK assets are listed safely", () =>
@@ -634,7 +635,7 @@ public static class SelfTest
                 Expect(Distro.Load("ID=arch\n").Family == DistroFamily.Arch, "Arch");
                 Expect(Distro.Load("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n").Family == DistroFamily.Debian, "Mint is Debian");
                 Expect(Distro.Load("ID=debian\nVERSION_ID=\"12\"\n").Family == DistroFamily.Debian, "Debian");
-                Expect(Distro.Load("ID=fedora\n").Family == DistroFamily.Other, "Fedora is other");
+                Expect(Distro.Load("ID=fedora\n").Family == DistroFamily.Fedora, "Fedora");
                 Expect(Distro.Load("PRETTY_NAME='Pop!_OS 22.04'\nID=pop\nID_LIKE=\"ubuntu debian\"").Name == "Pop!_OS 22.04", "quotes");
             });
 

@@ -1,7 +1,7 @@
 using BloxCode.Core;
 namespace BloxCode.Linux.Platform;
 
-public enum DistroFamily { Arch, Debian, Other }
+public enum DistroFamily { Arch, Debian, Fedora, Suse, Other }
 
 /// <summary>
 /// Which distro we're on, from /etc/os-release (ID and ID_LIKE). Blox Code never runs sudo itself;
@@ -12,15 +12,20 @@ public sealed record Distro(string Id, string[] IdLike, string Name, string Vers
     public DistroFamily Family =>
         Is("arch") ? DistroFamily.Arch
         : Is("debian") || Is("ubuntu") ? DistroFamily.Debian
+        : Is("fedora") || Is("rhel") || Is("centos") ? DistroFamily.Fedora
+        : Is("suse") || Is("opensuse") ? DistroFamily.Suse
         : DistroFamily.Other;
 
     private bool Is(string id) => Id == id || IdLike.Contains(id);
 
-    public string InstallFlatpakCommand => Family switch
+    /// <summary>Null where the command isn't known: it is there to be pasted in the terminal, so it is never a sentence.</summary>
+    public string? InstallFlatpakCommand => Family switch
     {
         DistroFamily.Arch => "sudo pacman -S --needed flatpak",
         DistroFamily.Debian => "sudo apt install flatpak",
-        _ => L.T("Install the \"flatpak\" package with your distro's package manager"),
+        DistroFamily.Fedora => "sudo dnf install flatpak",
+        DistroFamily.Suse => "sudo zypper install flatpak",
+        _ => null,
     };
 
     public const string AddFlathubCommand =
